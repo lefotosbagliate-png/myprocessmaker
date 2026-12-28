@@ -1,0 +1,657 @@
+{
+ "parametri": [],
+ "attivita": {
+  "compila": {
+   "al_richiedente": true,
+   "annullabile": true,
+   "ripropone": true,
+   "istruzioni": "Se il documento ti è stato rimandato, allega la nuova versione e aggiorna il numero.",
+   "campi": [
+    {
+     "nome": "oggetto",
+     "etichetta": "Titolo del documento",
+     "tipo": "testo",
+     "obbligatorio": true
+    },
+    {
+     "nome": "tipo_documento",
+     "etichetta": "Tipo",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "aspetto": "menu",
+     "larghezza": "meta",
+     "scelte": [
+      [
+       "procedura",
+       "Procedura"
+      ],
+      [
+       "relazione",
+       "Relazione"
+      ],
+      [
+       "atto",
+       "Atto"
+      ],
+      [
+       "modulo",
+       "Modulo"
+      ],
+      [
+       "altro",
+       "Altro"
+      ]
+     ]
+    },
+    {
+     "nome": "versione",
+     "etichetta": "Versione",
+     "tipo": "testo",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "documento",
+     "etichetta": "Documento",
+     "tipo": "allegato",
+     "obbligatorio": true
+    },
+    {
+     "nome": "descrizione",
+     "etichetta": "Descrizione delle modifiche",
+     "tipo": "testo_lungo"
+    }
+   ]
+  },
+  "revisione": {
+   "non_richiedente": true,
+   "campo_esito": "esito_revisione",
+   "campi": [
+    {
+     "nome": "esito_revisione",
+     "etichetta": "Esito della revisione",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "conforme",
+       "Conforme"
+      ],
+      [
+       "correggere",
+       "Da correggere"
+      ]
+     ]
+    },
+    {
+     "nome": "completo",
+     "etichetta": "È completo in tutte le sue parti",
+     "tipo": "casella"
+    },
+    {
+     "nome": "riferimenti",
+     "etichetta": "I riferimenti a norme e regolamenti sono aggiornati",
+     "tipo": "casella"
+    },
+    {
+     "nome": "osservazioni",
+     "etichetta": "Osservazioni del revisore",
+     "tipo": "testo_lungo",
+     "obbligatorio_se": {
+      "campo": "esito_revisione",
+      "valori": [
+       "correggere"
+      ]
+     }
+    }
+   ]
+  },
+  "validazione": {
+   "non_richiedente": true,
+   "diverso_da": [
+    "revisione"
+   ],
+   "campo_esito": "esito_validazione",
+   "campi": [
+    {
+     "nome": "esito_validazione",
+     "etichetta": "Esito della validazione",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "valida",
+       "Valida"
+      ],
+      [
+       "rimanda",
+       "Rimanda per correzioni"
+      ],
+      [
+       "respinge",
+       "Respinge"
+      ]
+     ]
+    },
+    {
+     "nome": "nota_validazione",
+     "etichetta": "Nota del validatore",
+     "tipo": "testo_lungo",
+     "aiuto": "Obbligatoria se non validi.",
+     "obbligatorio_se": {
+      "campo": "esito_validazione",
+      "valori": [
+       "rimanda",
+       "respinge"
+      ]
+     }
+    }
+   ]
+  },
+  "protocolla": {
+   "campi": [
+    {
+     "nome": "numero_protocollo",
+     "etichetta": "Numero di protocollo",
+     "tipo": "testo",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "data_protocollo",
+     "etichetta": "Data di protocollo",
+     "tipo": "data",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "collocazione",
+     "etichetta": "Dove è archiviato",
+     "tipo": "testo"
+    }
+   ]
+  }
+ },
+ "documenti": [
+  {
+   "nome": "verbale",
+   "titolo": "Verbale di validazione",
+   "dopo": "protocolla",
+   "pie": "Documento creato da MyProcessMaker",
+   "contenuto": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 1,
+       "textAlign": "center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Verbale di validazione"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Protocollo n. "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:numero_protocollo"
+        }
+       },
+       {
+        "type": "text",
+        "text": " del "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:data_protocollo"
+        }
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "justify"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Si attesta che il documento descritto qui sotto è stato rivisto e validato."
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "attrs": {
+       "bordi": true
+      },
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Titolo"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:oggetto"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Tipo"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:tipo_documento"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Versione"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:versione"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Redatto da"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "richiedente:nome"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Archiviato in"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:collocazione"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 3,
+       "textAlign": null
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Passaggi"
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Revisione: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:revisione:persona"
+            }
+           },
+           {
+            "type": "text",
+            "text": ", il "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:revisione:data"
+            }
+           },
+           {
+            "type": "text",
+            "text": " alle "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:revisione:ora"
+            }
+           },
+           {
+            "type": "text",
+            "text": ". Esito: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:revisione:esito"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Validazione: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:validazione:persona"
+            }
+           },
+           {
+            "type": "text",
+            "text": ", il "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:validazione:data"
+            }
+           },
+           {
+            "type": "text",
+            "text": " alle "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:validazione:ora"
+            }
+           },
+           {
+            "type": "text",
+            "text": ". Esito: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:validazione:esito"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Osservazioni del revisore: "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:osservazioni"
+        }
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": []
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Il validatore"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "attivita:validazione:persona"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

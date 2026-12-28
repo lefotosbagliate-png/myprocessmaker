@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titolo %}{{ documento.titolo }}{% endblock %}
+{% block contenuto %}
+<p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
+<div class="testata"><div><h1>{{ documento.titolo }}</h1>
+<p class="tenue">Creato il {{ documento.creato|date:"j F Y, H:i"|lower }}, al termine di «{{ documento.attivita.nome }}»</p></div>
+<div class="azioni"><a class="bottone secondario" href="{% url 'documento_pdf' documento.pk %}" target="_blank">Apri a tutta pagina</a><a class="bottone" href="{% url 'documento_pdf' documento.pk %}?scarica">Scarica PDF</a></div></div>
+<iframe class="pdf" src="{% url 'documento_pdf' documento.pk %}" title="{{ documento.titolo }}"></iframe>
+{% endblock %}

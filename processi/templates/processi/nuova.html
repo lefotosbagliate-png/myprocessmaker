@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titolo %}Nuova richiesta{% endblock %}
+{% block contenuto %}
+<h1>Nuova richiesta</h1>
+{% if processi %}<ul class="elenco">{% for p in processi %}
+  <li><div><strong>{{ p.nome }}</strong>{% if p.descrizione %}<p>{{ p.descrizione }}</p>{% endif %}</div>
+    <form method="post" action="{% url 'avvia' p.pk %}">{% csrf_token %}<button>Avvia</button></form></li>{% endfor %}
+</ul>{% elif nessuna_procedura %}<p class="vuoto">Non c'è ancora nessuna procedura attiva. {% if perms.processi.change_processo %}<a href="{% url 'progettazione' %}">Creala o importala in Progettazione</a>.{% else %}Chiedila a chi amministra il programma.{% endif %}</p>{% else %}<p class="vuoto">Non hai un ruolo che permette di avviare richieste. Chiedilo a chi amministra il programma.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,88 @@
+{
+  "parametri": [
+    {"nome": "soglia_cent", "etichetta": "Soglia oltre la quale serve la seconda firma", "tipo": "importo", "predefinito": 500000}
+  ],
+  "attivita": {
+    "compila": {
+      "al_richiedente": true,
+      "annullabile": true,
+      "ripropone": true,
+      "campi": [
+        {"nome": "oggetto", "etichetta": "Oggetto", "tipo": "testo", "obbligatorio": true},
+        {"nome": "motivazione", "etichetta": "Motivazione", "tipo": "testo_lungo", "obbligatorio": true},
+        {"nome": "quantita", "etichetta": "Quantità", "tipo": "numero", "obbligatorio": true, "larghezza": "meta"},
+        {"nome": "importo_cent", "etichetta": "Importo stimato", "tipo": "importo", "obbligatorio": true, "larghezza": "meta"},
+        {"nome": "fornitore_suggerito", "etichetta": "Fornitore suggerito", "tipo": "testo"},
+        {"nome": "allegato", "etichetta": "Allegato", "tipo": "allegato", "aiuto": "Per esempio un preventivo."}
+      ]
+    },
+    "verifica_copertura": {
+      "campo_esito": "copertura",
+      "campi": [
+        {"nome": "copertura", "etichetta": "Copertura di spesa", "tipo": "scelta", "obbligatorio": true,
+         "scelte": [["presente", "Presente"], ["assente", "Assente"]],
+         "aiuto": "Se è assente, la richiesta torna a chi l'ha inviata."},
+        {"nome": "nota_copertura", "etichetta": "Nota della ragioneria", "tipo": "testo_lungo",
+         "obbligatorio_se": {"campo": "copertura", "valori": ["assente"]}}
+      ]
+    },
+    "decisione": {
+      "non_richiedente": true,
+      "campo_esito": "esito",
+      "campi": [
+        {"nome": "esito", "etichetta": "Decisione del responsabile", "tipo": "scelta", "obbligatorio": true,
+         "scelte": [["approva", "Approva"], ["rimanda", "Rimanda per correzioni"], ["rifiuta", "Rifiuta"]]},
+        {"nome": "nota_decisione", "etichetta": "Nota del responsabile", "tipo": "testo_lungo",
+         "aiuto": "Obbligatoria se rimandi o rifiuti.",
+         "obbligatorio_se": {"campo": "esito", "valori": ["rimanda", "rifiuta"]}}
+      ]
+    },
+    "seconda_firma": {
+      "non_richiedente": true,
+      "diverso_da": ["decisione"],
+      "campo_esito": "esito_seconda",
+      "campi": [
+        {"nome": "esito_seconda", "etichetta": "Esito della seconda firma", "tipo": "scelta", "obbligatorio": true,
+         "scelte": [["approva", "Approva"], ["rimanda", "Rimanda per correzioni"], ["rifiuta", "Rifiuta"]]},
+        {"nome": "nota_seconda", "etichetta": "Nota della seconda firma", "tipo": "testo_lungo",
+         "aiuto": "Obbligatoria se rimandi o rifiuti.",
+         "obbligatorio_se": {"campo": "esito_seconda", "valori": ["rimanda", "rifiuta"]}}
+      ]
+    },
+    "conferma_importo": {
+      "istruzioni": "Chiedi il prezzo definitivo prima di ordinare. Se supera l'importo stimato, la richiesta torna al richiedente e ripete l'approvazione.",
+      "campi": [
+        {"nome": "fornitore", "etichetta": "Fornitore", "tipo": "testo", "obbligatorio": true},
+        {"nome": "importo_effettivo_cent", "etichetta": "Importo effettivo", "tipo": "importo", "obbligatorio": true}
+      ]
+    },
+    "registra_ordine": {
+      "campi": [
+        {"nome": "numero_ordine", "etichetta": "Numero dell'ordine", "tipo": "testo", "obbligatorio": true, "larghezza": "meta"},
+        {"nome": "data_ordine", "etichetta": "Data dell'ordine", "tipo": "data", "obbligatorio": true, "larghezza": "meta"}
+      ]
+    },
+    "conferma": {
+      "al_richiedente": true,
+      "campi": [
+        {"nome": "nota_conferma", "etichetta": "Nota sulla consegna", "tipo": "testo_lungo"}
+      ]
+    }
+  },
+  "documenti": [
+    {"nome": "ordine", "titolo": "Ordine di acquisto", "dopo": "registra_ordine", "pie": "Documento creato da MyProcessMaker",
+      "contenuto": {"type": "doc", "content": [
+        {"type": "heading", "attrs": {"level": 1, "textAlign": "center"}, "content": [{"type": "text", "text": "Ordine di acquisto n. "}, {"type": "campo", "attrs": {"chiave": "campo:numero_ordine"}}]},
+        {"type": "paragraph", "attrs": {"textAlign": "right"}, "content": [{"type": "text", "text": "Data dell'ordine: "}, {"type": "campo", "attrs": {"chiave": "campo:data_ordine"}}]},
+        {"type": "paragraph", "content": [{"type": "text", "text": "Spettabile "}, {"type": "campo", "attrs": {"chiave": "campo:fornitore"}, "marks": [{"type": "bold"}]}, {"type": "text", "text": ","}]},
+        {"type": "paragraph", "attrs": {"textAlign": "justify"}, "content": [{"type": "text", "text": "con il presente ordine si richiede la fornitura descritta qui sotto, alle condizioni concordate."}]},
+        {"type": "table", "attrs": {"bordi": true}, "content": [{"type": "tableRow", "content": [{"type": "tableHeader", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [190]}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Oggetto"}]}]}, {"type": "tableCell", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [410]}, "content": [{"type": "paragraph", "content": [{"type": "campo", "attrs": {"chiave": "campo:oggetto"}}]}]}]}, {"type": "tableRow", "content": [{"type": "tableHeader", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [190]}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Quantità"}]}]}, {"type": "tableCell", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [410]}, "content": [{"type": "paragraph", "content": [{"type": "campo", "attrs": {"chiave": "campo:quantita"}}]}]}]}, {"type": "tableRow", "content": [{"type": "tableHeader", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [190]}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Importo"}]}]}, {"type": "tableCell", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [410]}, "content": [{"type": "paragraph", "content": [{"type": "campo", "attrs": {"chiave": "campo:importo_effettivo_cent"}, "marks": [{"type": "bold"}]}]}]}]}, {"type": "tableRow", "content": [{"type": "tableHeader", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [190]}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Motivazione"}]}]}, {"type": "tableCell", "attrs": {"colspan": 1, "rowspan": 1, "colwidth": [410]}, "content": [{"type": "paragraph", "content": [{"type": "campo", "attrs": {"chiave": "campo:motivazione"}}]}]}]}]},
+        {"type": "heading", "attrs": {"level": 3, "textAlign": null}, "content": [{"type": "text", "text": "Riferimenti interni"}]},
+        {"type": "paragraph", "content": [{"type": "text", "text": "Richiesta n. "}, {"type": "campo", "attrs": {"chiave": "richiesta:numero"}}, {"type": "text", "text": " del "}, {"type": "campo", "attrs": {"chiave": "richiesta:data"}}, {"type": "text", "text": ", presentata da "}, {"type": "campo", "attrs": {"chiave": "richiedente:nome"}}, {"type": "text", "text": "."}]},
+        {"type": "bulletList", "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Copertura di spesa: "}, {"type": "campo", "attrs": {"chiave": "attivita:verifica_copertura:persona"}}, {"type": "text", "text": ", il "}, {"type": "campo", "attrs": {"chiave": "attivita:verifica_copertura:data"}}, {"type": "text", "text": " alle "}, {"type": "campo", "attrs": {"chiave": "attivita:verifica_copertura:ora"}}, {"type": "text", "text": ". Esito: "}, {"type": "campo", "attrs": {"chiave": "attivita:verifica_copertura:esito"}}]}]}, {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Approvazione del responsabile: "}, {"type": "campo", "attrs": {"chiave": "attivita:decisione:persona"}}, {"type": "text", "text": ", il "}, {"type": "campo", "attrs": {"chiave": "attivita:decisione:data"}}, {"type": "text", "text": " alle "}, {"type": "campo", "attrs": {"chiave": "attivita:decisione:ora"}}, {"type": "text", "text": ". Esito: "}, {"type": "campo", "attrs": {"chiave": "attivita:decisione:esito"}}]}]}]},
+        {"type": "paragraph", "content": []},
+        {"type": "paragraph", "attrs": {"textAlign": "right"}, "content": [{"type": "text", "text": "Per l'ufficio acquisti"}]},
+        {"type": "paragraph", "attrs": {"textAlign": "right"}, "content": [{"type": "campo", "attrs": {"chiave": "attivita:registra_ordine:persona"}}]}
+      ]}}
+  ]
+}

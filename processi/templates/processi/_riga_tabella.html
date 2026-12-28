@@ -1,0 +1,1 @@
+<tr>{% for c, cella, errori in riga.celle %}<td data-colonna="{{ c.nome }}">{{ cella }}{% for e in errori %}<p class="errorlist">{{ e }}</p>{% endfor %}</td>{% endfor %}<td><input type="hidden" name="{{ nome }}-riga" value="{{ numero }}"><button type="button" class="link" data-togli>Togli</button></td></tr>

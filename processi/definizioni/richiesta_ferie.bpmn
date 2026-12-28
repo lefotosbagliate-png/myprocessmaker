@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definizioni" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="collaborazione">
+    <bpmn:participant id="ufficio" name="Ufficio" processRef="richiesta_ferie"/>
+  </bpmn:collaboration>
+  <bpmn:process id="richiesta_ferie" name="Richiesta di ferie" isExecutable="true">
+    <bpmn:laneSet id="corsie">
+      <bpmn:lane id="corsia_0" name="Richiedente">
+        <bpmn:flowNodeRef>inizio</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compila</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_date</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_1" name="Ufficio personale">
+        <bpmn:flowNodeRef>verifica_saldo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_saldo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registra</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_approvata</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_2" name="Responsabile">
+        <bpmn:flowNodeRef>decisione</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_decisione</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_rifiutata</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="inizio" name="Inizio">
+      <bpmn:outgoing>f01_inizio_compila</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compila" name="Compila e invia">
+      <bpmn:incoming>f01_inizio_compila</bpmn:incoming>
+      <bpmn:incoming>f03_gw_date_compila</bpmn:incoming>
+      <bpmn:incoming>f07_gw_saldo_compila</bpmn:incoming>
+      <bpmn:incoming>f10_gw_decisione_compila</bpmn:incoming>
+      <bpmn:outgoing>f02_compila_gw_date</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_date" name="Date in ordine?" default="f04_gw_date_verifica_saldo">
+      <bpmn:incoming>f02_compila_gw_date</bpmn:incoming>
+      <bpmn:outgoing>f03_gw_date_compila</bpmn:outgoing>
+      <bpmn:outgoing>f04_gw_date_verifica_saldo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="verifica_saldo" name="Verifica i giorni disponibili">
+      <bpmn:incoming>f04_gw_date_verifica_saldo</bpmn:incoming>
+      <bpmn:outgoing>f05_verifica_saldo_gw_saldo</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_saldo" name="Giorni sufficienti?" default="f07_gw_saldo_compila">
+      <bpmn:incoming>f05_verifica_saldo_gw_saldo</bpmn:incoming>
+      <bpmn:outgoing>f06_gw_saldo_decisione</bpmn:outgoing>
+      <bpmn:outgoing>f07_gw_saldo_compila</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="decisione" name="Decide sulle ferie">
+      <bpmn:incoming>f06_gw_saldo_decisione</bpmn:incoming>
+      <bpmn:outgoing>f08_decisione_gw_decisione</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_decisione" name="Esito?" default="f11_gw_decisione_fine_rifiutata">
+      <bpmn:incoming>f08_decisione_gw_decisione</bpmn:incoming>
+      <bpmn:outgoing>f09_gw_decisione_registra</bpmn:outgoing>
+      <bpmn:outgoing>f10_gw_decisione_compila</bpmn:outgoing>
+      <bpmn:outgoing>f11_gw_decisione_fine_rifiutata</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="fine_rifiutata" name="Rifiutata">
+      <bpmn:incoming>f11_gw_decisione_fine_rifiutata</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="registra" name="Registra l'assenza">
+      <bpmn:incoming>f09_gw_decisione_registra</bpmn:incoming>
+      <bpmn:outgoing>f12_registra_fine_approvata</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="fine_approvata" name="Approvata">
+      <bpmn:incoming>f12_registra_fine_approvata</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f01_inizio_compila" sourceRef="inizio" targetRef="compila"/>
+    <bpmn:sequenceFlow id="f02_compila_gw_date" sourceRef="compila" targetRef="gw_date"/>
+    <bpmn:sequenceFlow id="f03_gw_date_compila" sourceRef="gw_date" targetRef="compila" name="da correggere"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">al &lt; dal</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f04_gw_date_verifica_saldo" sourceRef="gw_date" targetRef="verifica_saldo" name="sì"/>
+    <bpmn:sequenceFlow id="f05_verifica_saldo_gw_saldo" sourceRef="verifica_saldo" targetRef="gw_saldo"/>
+    <bpmn:sequenceFlow id="f06_gw_saldo_decisione" sourceRef="gw_saldo" targetRef="decisione" name="sì"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">saldo == 'sufficiente'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f07_gw_saldo_compila" sourceRef="gw_saldo" targetRef="compila" name="no"/>
+    <bpmn:sequenceFlow id="f08_decisione_gw_decisione" sourceRef="decisione" targetRef="gw_decisione"/>
+    <bpmn:sequenceFlow id="f09_gw_decisione_registra" sourceRef="gw_decisione" targetRef="registra" name="approva"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'approva'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f10_gw_decisione_compila" sourceRef="gw_decisione" targetRef="compila" name="rimanda"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'rimanda'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f11_gw_decisione_fine_rifiutata" sourceRef="gw_decisione" targetRef="fine_rifiutata" name="rifiuta"/>
+    <bpmn:sequenceFlow id="f12_registra_fine_approvata" sourceRef="registra" targetRef="fine_approvata"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagramma"><bpmndi:BPMNPlane id="piano" bpmnElement="collaborazione">
+    <bpmndi:BPMNShape id="ufficio_di" bpmnElement="ufficio" isHorizontal="true"><dc:Bounds x="120" y="80" width="1200" height="450"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_0_di" bpmnElement="corsia_0" isHorizontal="true"><dc:Bounds x="150" y="80" width="1170" height="150"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_1_di" bpmnElement="corsia_1" isHorizontal="true"><dc:Bounds x="150" y="230" width="1170" height="150"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_2_di" bpmnElement="corsia_2" isHorizontal="true"><dc:Bounds x="150" y="380" width="1170" height="150"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="inizio_di" bpmnElement="inizio"><dc:Bounds x="182" y="142" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="compila_di" bpmnElement="compila"><dc:Bounds x="255" y="125" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_date_di" bpmnElement="gw_date" isMarkerVisible="true"><dc:Bounds x="435" y="135" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="365" y="188" width="85" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="verifica_saldo_di" bpmnElement="verifica_saldo"><dc:Bounds x="405" y="275" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_saldo_di" bpmnElement="gw_saldo" isMarkerVisible="true"><dc:Bounds x="615" y="285" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="545" y="338" width="85" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="decisione_di" bpmnElement="decisione"><dc:Bounds x="585" y="425" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_decisione_di" bpmnElement="gw_decisione" isMarkerVisible="true"><dc:Bounds x="815" y="435" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="745" y="488" width="85" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_rifiutata_di" bpmnElement="fine_rifiutata"><dc:Bounds x="962" y="442" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="940" y="482" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="registra_di" bpmnElement="registra"><dc:Bounds x="1035" y="275" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_approvata_di" bpmnElement="fine_approvata"><dc:Bounds x="1212" y="292" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1190" y="332" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="f01_inizio_compila_di" bpmnElement="f01_inizio_compila"><di:waypoint x="218" y="160"/><di:waypoint x="255" y="160"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f02_compila_gw_date_di" bpmnElement="f02_compila_gw_date"><di:waypoint x="365" y="160"/><di:waypoint x="435" y="160"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f03_gw_date_compila_di" bpmnElement="f03_gw_date_compila"><di:waypoint x="460" y="135"/><di:waypoint x="460" y="97"/><di:waypoint x="310" y="97"/><di:waypoint x="310" y="125"/><bpmndi:BPMNLabel><dc:Bounds x="466" y="115" width="86" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f04_gw_date_verifica_saldo_di" bpmnElement="f04_gw_date_verifica_saldo"><di:waypoint x="460" y="185"/><di:waypoint x="460" y="275"/><bpmndi:BPMNLabel><dc:Bounds x="466" y="193" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f05_verifica_saldo_gw_saldo_di" bpmnElement="f05_verifica_saldo_gw_saldo"><di:waypoint x="515" y="310"/><di:waypoint x="615" y="310"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f06_gw_saldo_decisione_di" bpmnElement="f06_gw_saldo_decisione"><di:waypoint x="640" y="335"/><di:waypoint x="640" y="425"/><bpmndi:BPMNLabel><dc:Bounds x="646" y="343" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f07_gw_saldo_compila_di" bpmnElement="f07_gw_saldo_compila"><di:waypoint x="640" y="285"/><di:waypoint x="640" y="97"/><di:waypoint x="310" y="97"/><di:waypoint x="310" y="125"/><bpmndi:BPMNLabel><dc:Bounds x="646" y="265" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f08_decisione_gw_decisione_di" bpmnElement="f08_decisione_gw_decisione"><di:waypoint x="695" y="460"/><di:waypoint x="815" y="460"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f09_gw_decisione_registra_di" bpmnElement="f09_gw_decisione_registra"><di:waypoint x="840" y="485"/><di:waypoint x="840" y="520"/><di:waypoint x="1090" y="520"/><di:waypoint x="1090" y="345"/><bpmndi:BPMNLabel><dc:Bounds x="846" y="495" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f10_gw_decisione_compila_di" bpmnElement="f10_gw_decisione_compila"><di:waypoint x="840" y="435"/><di:waypoint x="840" y="97"/><di:waypoint x="310" y="97"/><di:waypoint x="310" y="125"/><bpmndi:BPMNLabel><dc:Bounds x="846" y="415" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f11_gw_decisione_fine_rifiutata_di" bpmnElement="f11_gw_decisione_fine_rifiutata"><di:waypoint x="865" y="460"/><di:waypoint x="962" y="460"/><bpmndi:BPMNLabel><dc:Bounds x="869" y="442" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f12_registra_fine_approvata_di" bpmnElement="f12_registra_fine_approvata"><di:waypoint x="1145" y="310"/><di:waypoint x="1212" y="310"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

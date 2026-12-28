@@ -1,0 +1,305 @@
+import json
+
+from django import forms
+from django.conf import settings
+from django.core.validators import FileExtensionValidator
+from django.template.loader import render_to_string
+from django.utils.html import format_html
+
+from . import formule
+from .definizione import ALLEGATI, TIPI_DATO, totali
+from .formati import leggi_importo, leggibile, scrivi_importo, somma
+from .models import Elenco
+
+MAX_RIGHE = 200
+
+
+class CampoImporto(forms.CharField):
+    def __init__(self, **opzioni):
+        super().__init__(widget=forms.TextInput(attrs={"inputmode": "decimal", "placeholder": "0,00"}), **opzioni)
+
+    def prepare_value(self, valore):
+        return scrivi_importo(valore) if type(valore) is int else valore
+
+    def clean(self, valore):
+        testo = super().clean(valore)
+        if not testo:
+            return None
+        try:
+            importo = leggi_importo(testo)
+        except ValueError:
+            raise forms.ValidationError("Scrivi l'importo così: 1.234,56") from None
+        if not 0 < importo < 10**14:
+            raise forms.ValidationError("L'importo deve essere maggiore di zero.")
+        return importo
+
+
+class Calcolato(forms.Widget):
+    """Mostra il risultato di una formula, che `calcoli.js` aggiorna mentre si compila."""
+
+    def __init__(self, voce, voci=None, noti=None):
+        super().__init__()
+        self.voce, self.voci, self.noti = voce, voci or {}, noti or {}
+
+    def __deepcopy__(self, memo):
+        return Calcolato(self.voce, self.voci, self.noti)
+
+    def value_from_datadict(self, data, files, name):
+        return None  # non si prende mai dal browser
+
+    def render(self, name, value, attrs=None, renderer=None):
+        try:
+            formula = json.dumps(formule.albero(self.voce["formula"], self.voci, self.noti))
+        except formule.FormulaNonValida:  # solo nell'anteprima di un modulo incompleto
+            formula = ""
+        return format_html(
+            '<output id="{}" class="calcolato" data-calcolato="{}" data-campo="{}" data-tipo="{}" data-formula="{}"{}>{}</output>',
+            (attrs or {}).get("id", ""), name, self.voce["nome"], self.voce["tipo"], formula, format_html(
+                ' aria-label="{}"', self.attrs["aria-label"]) if "aria-label" in self.attrs else "",
+            leggibile(self.voce, value) or "Si calcola da solo")
+
+
+def _calcola(voci, tutte, valori, errori):
+    """Aggiunge a `valori` i campi calcolati, nell'ordine del modulo. Restituisce (nome, messaggio) di quelli impossibili."""
+    problemi = []
+    for voce in (v for v in voci if "formula" in v):
+        serve = formule.nomi(voce["formula"])
+        valori[voce["nome"]] = None
+        if serve & set(errori):
+            continue
+        try:
+            valori[voce["nome"]] = formule.calcola(voce, tutte, valori)
+        except formule.RisultatoTroppoGrande:
+            problemi.append((voce["nome"], "Il risultato è troppo grande: controlla i valori inseriti."))
+    return problemi
+
+
+class RigaTabella(forms.Form):
+    """Una riga di una tabella: un campo per colonna."""
+
+    use_required_attribute = False
+
+    def __init__(self, *args, colonne, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.colonne = colonne
+        for colonna in colonne:
+            campo = _crea_campo({**colonna, "aspetto": "menu"}, {c["nome"]: c for c in colonne})
+            campo.widget.attrs["aria-label"] = colonna["etichetta"]
+            self.fields[colonna["nome"]] = campo
+
+    @property
+    def vuota(self):
+        return self.is_bound and not any(self[c["nome"]].data for c in self.colonne if "formula" not in c)
+
+    def clean(self):
+        puliti = super().clean()
+        for nome, messaggio in _calcola(self.colonne, {c["nome"]: c for c in self.colonne}, puliti, self.errors):
+            self.add_error(nome, messaggio)
+        return puliti
+
+    def celle(self):
+        return [(c, self[c["nome"]], () if self.vuota else self[c["nome"]].errors) for c in self.colonne]
+
+    def dati(self):
+        return {n: v.isoformat() if hasattr(v, "isoformat") else v for n, v in self.cleaned_data.items()}
+
+
+class Tabella(forms.Widget):
+    """Mostra le righe e un modello nascosto, che `tabelle.js` copia per aggiungerne altre."""
+
+    def __init__(self, colonne):
+        super().__init__()
+        self.colonne = colonne
+
+    def __deepcopy__(self, memo):
+        return Tabella(self.colonne)
+
+    def riga(self, nome, numero, **opzioni):
+        return RigaTabella(colonne=self.colonne, prefix=f"{nome}-{numero}", **opzioni)
+
+    def value_from_datadict(self, data, files, name):
+        # Ogni riga porta il suo numero in un campo nascosto, perché quelle tolte lasciano buchi.
+        numeri = data.getlist(f"{name}-riga") if hasattr(data, "getlist") else []
+        numeri = list(dict.fromkeys(n for n in numeri if n.isascii() and n.isdigit() and len(n) < 7))
+        return [self.riga(name, n, data=data) for n in numeri[:MAX_RIGHE + 1]]
+
+    def value_omitted_from_data(self, data, files, name):
+        return False
+
+    def render(self, name, value, attrs=None, renderer=None):
+        righe = [r if isinstance(r, RigaTabella) else self.riga(name, i, initial=r) for i, r in enumerate(value or [])]
+        righe = righe or [self.riga(name, 0)]
+        return render_to_string("processi/_tabella.html", {
+            "nome": name, "colonne": self.colonne, "righe": [(r.prefix.rpartition("-")[2], r) for r in righe],
+            "modello": self.riga(name, "__N__"), "con_totali": any(c.get("totale") for c in self.colonne)})
+
+
+class CampoTabella(forms.Field):
+    default_error_messages = {"required": "Compila almeno una riga."}
+
+    def __init__(self, colonne, **opzioni):
+        super().__init__(widget=Tabella(colonne), **opzioni)
+
+    def clean(self, righe):
+        piene = [r for r in righe or [] if not r.vuota]
+        if len(piene) > MAX_RIGHE:
+            raise forms.ValidationError(f"La tabella può avere al massimo {MAX_RIGHE} righe.")
+        if not piene and self.required:
+            raise forms.ValidationError(self.error_messages["required"], code="required")
+        if not all([r.is_valid() for r in piene]):
+            raise forms.ValidationError("Controlla le celle segnalate.")
+        return [r.dati() for r in piene]
+
+
+def _allegato_non_troppo_grande(file):
+    if file.size > settings.ALLEGATO_MAX_BYTE:
+        raise forms.ValidationError(f"Il file supera {settings.ALLEGATO_MAX_BYTE // 1024 // 1024} MB.")
+
+
+class PiuFile(forms.ClearableFileInput):
+    allow_multiple_selected = True
+    template_name = "django/forms/widgets/file.html"
+
+
+class CampoAllegati(forms.FileField):
+    """Più file nello stesso campo."""
+
+    widget = PiuFile
+
+    def clean(self, file, iniziale=None):
+        file = [f for f in file or [] if f]
+        if not file:
+            return super().clean(None, None) or []
+        if len(file) > settings.ALLEGATI_MAX_FILE:
+            raise forms.ValidationError(f"Puoi allegare al massimo {settings.ALLEGATI_MAX_FILE} file.")
+        puliti, errori = [], []
+        for uno in file:
+            try:
+                puliti.append(super().clean(uno, None))
+            except forms.ValidationError as errore:
+                errori += [f"{uno.name}: {messaggio}" for messaggio in errore.messages]
+        if errori:
+            raise forms.ValidationError(errori)
+        return puliti
+
+
+def _con_valori(voci, iniziali):
+    """Aggiunge ai campi «lista» i valori del loro elenco, letti una volta sola.
+
+    Quelli già scelti restano validi anche se nel frattempo sono stati tolti dall'elenco.
+    """
+    liste = [v for c in voci for v in (c, *(c.get("colonne") or [])) if v["tipo"] == "lista"]
+    if not liste:
+        return voci
+    elenchi = dict(Elenco.objects.filter(codice__in={v["elenco"] for v in liste}).values_list("codice", "voci"))
+
+    def completa(voce, scelti):
+        if voce["tipo"] != "lista":
+            return voce
+        attuali = elenchi.get(voce["elenco"], [])
+        return {**voce, "valori": attuali + [s for s in dict.fromkeys(scelti) if s and s not in attuali]}
+
+    completi = []
+    for voce in voci:
+        prima = iniziali.get(voce["nome"])
+        if voce["tipo"] == "tabella":
+            righe = prima if isinstance(prima, list) else []
+            voce = {**voce, "colonne": [completa(c, [r.get(c["nome"]) for r in righe]) for c in voce["colonne"]]}
+        completi.append(completa(voce, [prima]))
+    return completi
+
+
+def _crea_campo(voce, voci=None, noti=None):
+    if "formula" in voce:
+        return forms.Field(label=voce["etichetta"], help_text=voce.get("aiuto", ""), required=False, widget=Calcolato(voce, voci, noti))
+    comuni = {"label": voce["etichetta"], "help_text": voce.get("aiuto", ""), "required": voce.get("obbligatorio", False)}
+    match voce["tipo"]:
+        case "testo":
+            return forms.CharField(max_length=200, **comuni)
+        case "testo_lungo":
+            return forms.CharField(max_length=5000, widget=forms.Textarea(attrs={"rows": 3}), **comuni)
+        case "email":
+            return forms.EmailField(max_length=254, **comuni)
+        case "numero":
+            return forms.IntegerField(min_value=0, max_value=10**9, **comuni)
+        case "importo":
+            return CampoImporto(**comuni)
+        case "data":
+            return forms.DateField(
+                input_formats=["%Y-%m-%d", "%d/%m/%Y"],
+                widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}), **comuni)
+        case "scelta":
+            if voce.get("aspetto") == "menu":
+                return forms.ChoiceField(choices=[("", "Scegli..."), *voce["scelte"]], **comuni)
+            return forms.ChoiceField(choices=voce["scelte"], widget=forms.RadioSelect, **comuni)
+        case "lista":
+            return forms.ChoiceField(choices=[("", "Scegli..."), *((v, v) for v in voce["valori"])], error_messages={
+                "invalid_choice": "«%(value)s» non è più nell'elenco: scegli un altro valore."}, **comuni)
+        case "casella":
+            return forms.BooleanField(**comuni)
+        case "tabella":
+            return CampoTabella(voce["colonne"], **comuni)
+        case "allegato":
+            return forms.FileField(
+                validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande], **comuni)
+        case "allegati":
+            return CampoAllegati(
+                validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande], **comuni)
+
+
+class ModuloAttivita(forms.Form):
+    """Modulo costruito dalla scheda dell'attività.
+
+    Per i campi calcolati servono anche i dati degli altri moduli: `altre` li descrive e `noti` ne ha i valori.
+    """
+
+    use_required_attribute = False
+
+    def __init__(self, *args, scheda, altre=None, noti=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.elementi_scheda = _con_valori(scheda.get("campi", []), self.initial)
+        self.voci = [v for v in self.elementi_scheda if v["tipo"] in TIPI_DATO]
+        proprie = {v["nome"]: v for c in self.voci for v in (c, *totali(c))}
+        self.tutte = (altre or {}) | proprie
+        self.noti = {n: (noti or {}).get(n) for n in self.tutte if n not in proprie}
+        for voce in self.voci:
+            self.fields[voce["nome"]] = _crea_campo(voce, self.tutte, self.noti)
+
+    def elementi(self):
+        """Campi, titoli e testi nell'ordine in cui vanno mostrati."""
+        return [(v, self[v["nome"]] if v["tipo"] in TIPI_DATO else None) for v in self.elementi_scheda]
+
+    def clean(self):
+        puliti = super().clean()
+        if any("formula" in v for v in self.voci):
+            valori = self.noti | puliti | {n: v for c in self.voci for n, v in self._totali(c, puliti.get(c["nome"]))}
+            errori = {n for c in self.voci if c["nome"] in self.errors for n in (c["nome"], *(t["nome"] for t in totali(c)))}
+            for nome, messaggio in _calcola(self.voci, self.tutte, valori, errori):
+                self.add_error(nome, messaggio)
+            puliti |= {v["nome"]: valori[v["nome"]] for v in self.voci if "formula" in v}
+        for voce in self.voci:
+            regola, nome = voce.get("obbligatorio_se"), voce["nome"]
+            if regola and puliti.get(regola["campo"], self.initial.get(regola["campo"])) in regola["valori"] and not puliti.get(nome) \
+                    and nome not in self.errors:
+                self.add_error(nome, "Questo campo è obbligatorio per la scelta fatta.")
+        return puliti
+
+    @staticmethod
+    def _totali(voce, righe):
+        return [(t["nome"], somma({"nome": t["colonna"]}, righe)) for t in totali(voce)]
+
+    def dati(self):
+        """Valori da consegnare al motore, tutti rappresentabili in JSON."""
+        valori = {}
+        for voce in self.voci:
+            valore = self.cleaned_data[voce["nome"]]
+            if voce["tipo"] == "data" and valore:
+                valore = valore.isoformat()
+            if voce["tipo"] not in ALLEGATI:
+                valori[voce["nome"]] = valore
+            valori |= self._totali(voce, valore)
+        return valori
+
+    def allegati(self):
+        return [(v["nome"], file) for v in self.voci if v["tipo"] in ALLEGATI and self.cleaned_data[v["nome"]]
+                for file in (self.cleaned_data[v["nome"]] if v["tipo"] == "allegati" else [self.cleaned_data[v["nome"]]])]

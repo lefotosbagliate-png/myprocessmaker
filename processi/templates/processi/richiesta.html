@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load processi_tag %}
+{% block titolo %}{{ richiesta }}{% endblock %}
+{% block contenuto %}
+<div class="testata"><div><h1>{{ richiesta }}</h1>
+<p class="tenue">{{ richiesta.processo.nome }}, di {{ richiesta.richiedente|persona }}, del {{ richiesta.creata|date:"j F Y"|lower }}</p></div>
+<span class="stato {{ richiesta.stato }}">{{ richiesta.stato_leggibile }}</span></div>
+{% for a, blocco in attive %}
+<section class="riquadro"><div><strong>{{ a.nome }}</strong><p class="tenue">In attesa di {{ a.in_attesa_di }}{% if a.regola_ignorata %}. Assegnata da {{ a.assegnata_da|persona }} forzando la regola «{{ a.regola_ignorata }}»{% endif %}</p>
+  {% if blocco and user.pk != a.assegnata_a_id and a.ruolo in user.groups.all and not a.assegnata_a %}<p>{{ blocco }}</p>{% endif %}</div>
+  <div class="azioni">{% if a.assegnata_a_id == user.pk %}{% if a.ruolo_id %}<form method="post" action="{% url 'rilascia' a.pk %}">{% csrf_token %}<button class="secondario">Rilascia</button></form>{% endif %}
+  <a class="bottone" href="{% url 'attivita' a.pk %}">Apri</a>
+  {% elif not a.assegnata_a_id and not blocco %}<form method="post" action="{% url 'prendi' a.pk %}">{% csrf_token %}<button>Prendi in carico</button></form>{% endif %}</div>
+</section>{% endfor %}
+{% include "processi/_documenti.html" %}
+{% righe_dati richiesta.moduli richiesta.dati as righe %}
+{% if righe %}<h2>Dati</h2><dl>{% for etichetta, valore in righe %}<dt>{{ etichetta }}</dt><dd>{{ valore|mostra }}</dd>{% endfor %}</dl>{% endif %}
+{% include "processi/_storico.html" %}
+{% if richiesta.email.all %}<h2>Email</h2><ul class="elenco">{% for e in richiesta.email.all %}
+<li><div><strong>{{ e.oggetto }}</strong><p class="tenue">A {{ e.nome_destinatario|default:e.destinatario }}, {{ e.creata|date:"j F Y, H:i"|lower }}{% if e.stato == "errore" %}. {{ e.errore }}{% endif %}</p></div><span class="stato{% if e.stato == 'errore' %} non_inviata{% endif %}">{{ e.get_stato_display }}</span></li>{% endfor %}</ul>{% endif %}
+{% if si_puo_annullare %}<details class="annulla"><summary>Annulla la richiesta</summary>
+<form method="post" action="{% url 'annulla' richiesta.pk %}">{% csrf_token %}<p>La richiesta resta consultabile ma non può più proseguire.</p><button class="pericolo">Conferma l'annullamento</button></form></details>{% endif %}
+{% endblock %}

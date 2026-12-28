@@ -1,0 +1,11 @@
+.venv/
+dati/
+dati-prova/
+backup/
+impostazioni.ini
+__pycache__/
+versioni/
+versioni-precedenti/
+*.pem
+*.pfx
+*.p12

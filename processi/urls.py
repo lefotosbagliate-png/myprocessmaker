@@ -1,0 +1,38 @@
+from django.urls import path
+
+from . import aiuto, progettazione, prospetti, views
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("richieste/", views.richieste, name="richieste"),
+    path("richieste/nuova/", views.nuova, name="nuova"),
+    path("richieste/nuova/<int:pk>/", views.avvia, name="avvia"),
+    path("richieste/<int:pk>/", views.richiesta, name="richiesta"),
+    path("richieste/<int:pk>/annulla/", views.annulla, name="annulla"),
+    path("attivita/<int:pk>/", views.attivita, name="attivita"),
+    path("attivita/<int:pk>/prendi/", views.prendi, name="prendi"),
+    path("attivita/<int:pk>/rilascia/", views.rilascia, name="rilascia"),
+    path("allegati/<int:pk>/", views.allegato, name="allegato"),
+    path("documenti/<int:pk>/", views.documento, name="documento"),
+    path("documenti/<int:pk>/pdf/", views.documento_pdf, name="documento_pdf"),
+    path("aiuto/", aiuto.aiuto, name="aiuto"),
+    path("tabelle/", prospetti.tabella, name="tabelle"),
+    path("tabelle/esporta/", prospetti.esporta, name="esporta_tabella"),
+    path("progettazione/", progettazione.elenco, name="progettazione"),
+    path("progettazione/nuovo/", progettazione.nuovo, name="nuovo_processo"),
+    path("progettazione/importa/", progettazione.importa, name="importa_processo"),
+    path("progettazione/processo/<int:pk>/esporta/", progettazione.esporta, name="esporta_processo"),
+    path("progettazione/<int:pk>/esporta/", progettazione.esporta_bozza, name="esporta_bozza"),
+    path("progettazione/anteprima/", progettazione.anteprima, name="anteprima"),
+    path("progettazione/documento/", progettazione.anteprima_documento, name="anteprima_documento"),
+    path("progettazione/email/", progettazione.anteprima_email, name="anteprima_email"),
+    path("progettazione/immagini/", progettazione.carica_immagine, name="carica_immagine"),
+    path("progettazione/immagini/<int:pk>/", progettazione.immagine, name="immagine"),
+    path("progettazione/processo/<int:pk>/", progettazione.modifica, name="modifica_processo"),
+    path("progettazione/<int:pk>/", progettazione.editor, name="editor"),
+    path("progettazione/<int:pk>/salva/", progettazione.salva, name="salva_bozza"),
+    path("progettazione/<int:pk>/controlla/", progettazione.controlla, name="controlla_bozza"),
+    path("progettazione/<int:pk>/pubblica/", progettazione.pubblica, name="pubblica_bozza"),
+    path("progettazione/<int:pk>/elimina/", progettazione.elimina, name="elimina_bozza"),
+    path("progettazione/<int:pk>/riprendi/<int:versione>/", progettazione.riprendi, name="riprendi_versione"),
+]

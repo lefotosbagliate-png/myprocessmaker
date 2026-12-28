@@ -1,0 +1,157 @@
+"""Impostazioni dell'applicazione.
+
+I valori che cambiano da un'installazione all'altra stanno in `impostazioni.ini`
+(vedi `impostazioni.esempio.ini`). Senza quel file si usa SQLite e il programma
+risponde solo da questo computer.
+"""
+
+import configparser
+import os
+from pathlib import Path
+
+from django.core.management.utils import get_random_secret_key
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+# In modalità di prova l'archivio è separato e impostazioni.ini viene ignorato.
+PROVA = os.environ.get("MPM_PROVA") == "1"
+
+FILE_IMPOSTAZIONI = BASE_DIR / "impostazioni.ini"
+_ini = configparser.ConfigParser(interpolation=None)
+if not PROVA:
+    _ini.read(FILE_IMPOSTAZIONI, encoding="utf-8-sig")
+
+DATI_DIR = BASE_DIR / ("dati-prova" if PROVA else "dati")
+DATI_DIR.mkdir(exist_ok=True)
+
+
+BACKUP_DIR = BASE_DIR / (_ini.get("backup", "cartella", fallback="").strip() or "backup")
+
+
+def _chiave_segreta():
+    file = DATI_DIR / "chiave-segreta.txt"
+    try:
+        with open(file, "x", encoding="ascii") as f:
+            f.write(get_random_secret_key())
+        os.chmod(file, 0o600)
+    except FileExistsError:
+        pass
+    return file.read_text(encoding="ascii").strip()
+
+
+SECRET_KEY = _chiave_segreta()
+DEBUG = os.environ.get("MPM_DEBUG") == "1"
+
+INDIRIZZO = _ini.get("server", "indirizzo", fallback="127.0.0.1")
+PORTA = _ini.getint("server", "porta", fallback=8000)
+_nomi = _ini.get("server", "nomi", fallback="")
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", *(n.strip() for n in _nomi.split(",") if n.strip())]
+
+# Fuori da questo computer il collegamento è cifrato, se non si chiede il contrario.
+IN_RETE = INDIRIZZO not in ("127.0.0.1", "localhost", "::1")
+HTTPS = _ini.getboolean("server", "https", fallback=IN_RETE)
+HTTPS_DIR = DATI_DIR / "https"
+CERTIFICATO, CHIAVE = (
+    str(BASE_DIR / v) if (v := _ini.get("server", nome, fallback="").strip()) else "" for nome in ("certificato", "chiave"))
+PASSWORD_CERTIFICATO = _ini.get("server", "password_certificato", fallback="")
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = HTTPS
+
+EMAIL_BACKEND = "processi.posta.Smtp"  # server e password sono negli account di posta
+# Indirizzo da scrivere nelle email per aprire una richiesta.
+COLLEGAMENTO = _ini.get("server", "collegamento", fallback="").strip().rstrip("/") or (
+    f"{'https' if HTTPS else 'http'}://{next((n.strip() for n in _nomi.split(',') if n.strip()), '127.0.0.1')}"
+    + ("" if PORTA == (443 if HTTPS else 80) else f":{PORTA}"))
+
+INSTALLED_APPS = [
+    "processi",  # prima degli altri: aggiunge l'aiuto alle pagine di amministrazione
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
+
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "processi.contesto.avvisi",
+            ]
+        },
+    }
+]
+
+if _ini.get("database", "tipo", fallback="sqlite").strip().lower() == "postgresql":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _ini.get("database", "nome"),
+            "USER": _ini.get("database", "utente"),
+            "PASSWORD": _ini.get("database", "password", fallback=""),
+            "HOST": _ini.get("database", "host", fallback="localhost"),
+            "PORT": _ini.get("database", "porta", fallback="5432"),
+        }
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": DATI_DIR / "archivio.sqlite3",
+            # IMMEDIATE evita che due salvataggi insieme si blocchino a vicenda.
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
+        }
+    }
+
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{nome}"}
+    for nome in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
+]
+LOGIN_URL = "accesso"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "accesso"
+
+LANGUAGE_CODE = "it"
+TIME_ZONE = "Europe/Rome"
+USE_I18N = True
+USE_TZ = True
+
+STATIC_URL = "/static/"
+WHITENOISE_USE_FINDERS = True
+
+MEDIA_ROOT = DATI_DIR / "allegati"
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000  # una tabella di 200 righe e 10 colonne
+ALLEGATO_MAX_BYTE = 10 * 1024 * 1024
+ALLEGATI_MAX_BYTE = 50 * 1024 * 1024  # tutti i file di un modulo
+ALLEGATI_MAX_FILE = 20  # in un campo che ne accetta più di uno
+ALLEGATO_ESTENSIONI = [
+    "pdf", "p7m", "doc", "docx", "odt", "xls", "xlsx", "ods", "csv", "txt", "eml", "msg", "zip",
+    "png", "jpg", "jpeg",
+]

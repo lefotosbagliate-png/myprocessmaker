@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% load processi_tag %}
+{% block titolo %}Elimina bozza{% endblock %}
+{% block contenuto %}
+<h1>Eliminare la bozza di «{{ bozza.nome }}»?</h1>
+<p>{% if bozza.processo %}Perderai le modifiche non pubblicate. Il processo pubblicato e le sue richieste restano come sono.{% else %}Questo processo non è mai stato pubblicato: il disegno, i moduli, i documenti e le email andranno persi.{% endif %} Non si può annullare.</p>
+<p class="tenue">Ultima modifica: {{ bozza.aggiornata|date:"j F Y, H:i"|lower }}{% if bozza.aggiornata_da %}, {{ bozza.aggiornata_da|persona }}{% endif %}. Per conservarne una copia, <a href="{% url 'esporta_bozza' bozza.pk %}">esporta la bozza</a>.</p>
+<form method="post" class="azioni conferma">{% csrf_token %}<input type="hidden" name="revisione" value="{{ bozza.revisione }}"><button class="pericolo">Elimina la bozza</button><a class="bottone secondario" href="{% url 'progettazione' %}">Torna indietro</a></form>
+{% endblock %}

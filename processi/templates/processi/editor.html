@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% load static processi_tag %}
+{% block titolo %}{{ bozza.nome }}{% endblock %}
+{% block classe %}largo{% endblock %}
+{% block testa %}<link rel="stylesheet" href="{% static 'processi/vendor/bpmn-js/diagram-js.css' %}"><link rel="stylesheet" href="{% static 'processi/vendor/bpmn-js/bpmn-js.css' %}"><link rel="stylesheet" href="{% static 'processi/vendor/bpmn-js/bpmn-font/css/bpmn-embedded.css' %}"><link rel="stylesheet" href="{% static 'processi/editor/editor.css' %}">{% endblock %}
+{% block contenuto %}
+<div id="editor" data-salva="{% url 'salva_bozza' bozza.pk %}" data-controlla="{% url 'controlla_bozza' bozza.pk %}" data-pubblica="{% url 'pubblica_bozza' bozza.pk %}" data-anteprima="{% url 'anteprima' %}" data-anteprima-pdf="{% url 'anteprima_documento' %}" data-anteprima-email="{% url 'anteprima_email' %}" data-immagini="{% url 'carica_immagine' %}" {% if perms.processi.add_elenco %}data-amministra-elenchi="{% url 'admin:processi_elenco_changelist' %}" {% endif %}data-token="{{ csrf_token }}">
+<div class="testata-editor">
+  <a href="{% url 'progettazione' %}">Progettazione</a>
+  <input id="nome-processo" value="{{ bozza.nome }}" maxlength="200" aria-label="Nome del processo">
+  <span id="salvataggio" class="tenue" role="status">Bozza salvata</span>
+  <div class="azioni"><button type="button" class="secondario" id="controlla">Controlla</button><button type="button" id="pubblica">Pubblica</button></div>
+</div>
+<p id="avviso" class="messaggio" role="status" hidden></p>
+<div class="linguette" role="tablist">
+  <button type="button" role="tab" id="tab-disegno" aria-controls="disegno" aria-selected="true">Disegno</button>
+  <button type="button" role="tab" id="tab-moduli" aria-controls="moduli" aria-selected="false">Moduli</button>
+  <button type="button" role="tab" id="tab-documenti" aria-controls="documenti" aria-selected="false">Documenti</button>
+  <button type="button" role="tab" id="tab-email" aria-controls="email" aria-selected="false">Email</button>
+  <button type="button" role="tab" id="tab-valori" aria-controls="valori" aria-selected="false">Valori da impostare</button>
+  <button type="button" role="tab" id="tab-altro" aria-controls="altro" aria-selected="false">File e versioni</button>
+</div>
+<section id="disegno" role="tabpanel" aria-labelledby="tab-disegno"><div id="tela"></div><aside id="proprieta-disegno" class="pannello"></aside></section>
+<section id="moduli" role="tabpanel" aria-labelledby="tab-moduli" hidden><div class="pannello" id="elenco-attivita"></div><div id="foglio"></div><aside class="pannello" id="proprieta-modulo"></aside></section>
+<section id="documenti" class="con-foglio" role="tabpanel" aria-labelledby="tab-documenti" hidden><div class="pannello" id="elenco-documenti"></div><div class="foglio-testo" id="foglio-documento"></div><aside class="pannello" id="proprieta-documento"></aside></section>
+<section id="email" class="con-foglio" role="tabpanel" aria-labelledby="tab-email" hidden><div class="pannello" id="elenco-email"></div><div class="foglio-testo" id="foglio-email"></div><aside class="pannello" id="proprieta-email"></aside></section>
+<section id="valori" role="tabpanel" aria-labelledby="tab-valori" hidden></section>
+<section id="altro" role="tabpanel" aria-labelledby="tab-altro" hidden>
+  <h2>Descrizione</h2><textarea id="descrizione-processo" rows="2" aria-label="Descrizione del processo">{{ bozza.descrizione }}</textarea><p class="tenue">Si legge quando si sceglie quale richiesta avviare.</p>
+  <h2>File</h2><div class="azioni"><button type="button" class="secondario" id="scarica-bpmn">Scarica il BPMN</button><button type="button" class="secondario" id="scarica-moduli">Scarica i moduli</button>
+  <label class="bottone secondario">Carica un BPMN<input type="file" id="carica-bpmn" accept=".bpmn,.xml" class="nascosto"></label><label class="bottone secondario">Carica i moduli<input type="file" id="carica-moduli" accept=".json" class="nascosto"></label></div>
+  <p>I moduli comprendono anche documenti, email e valori da impostare. Per avere tutto in un file, immagini comprese, <a id="esporta" href="{% url 'esporta_bozza' bozza.pk %}">esporta il processo</a>.</p>
+  {% if versioni %}<h2>Versioni pubblicate</h2><ul class="elenco">{% for v in versioni %}<li><div><strong>Versione {{ v.numero }}</strong><p class="tenue">{{ v.pubblicata_il|date:"j F Y, H:i"|lower }}{% if v.pubblicata_da %}, {{ v.pubblicata_da|persona }}{% endif %}</p></div>
+  <form method="post" action="{% url 'riprendi_versione' bozza.pk v.pk %}" data-sostituisce>{% csrf_token %}<button class="secondario">Riprendi nella bozza</button></form></li>{% endfor %}</ul>{% endif %}
+  <p class="annulla"><a class="bottone pericolo" href="{% url 'elimina_bozza' bozza.pk %}">Elimina la bozza</a></p>
+</section>
+</div>
+{{ iniziale|json_script:"dati-iniziali" }}{{ ruoli|json_script:"ruoli" }}{{ mittenti|json_script:"mittenti" }}{{ elenchi|json_script:"elenchi" }}
+<script src="{% static 'processi/vendor/bpmn-js/bpmn-modeler.production.min.js' %}"></script>
+<script type="module" src="{% static 'processi/editor/editor.js' %}"></script>
+{% endblock %}

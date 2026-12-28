@@ -1,0 +1,25 @@
+<p>Nella linguetta «Moduli» scegli un'attività a sinistra e aggiungi i campi, con un clic o trascinandoli. Seleziona un campo per cambiarne etichetta, larghezza e obbligo. Se non è selezionato niente, a destra ci sono le impostazioni dell'attività.</p>
+<h3>Tipi di campo</h3>
+<dl>
+<dt data-tipo="testo testo_lungo">Testo breve e testo lungo</dt><dd>Fino a 200 e a 5000 caratteri.</dd>
+<dt data-tipo="numero importo">Numero e importo in euro</dt><dd>Il numero è intero. L'importo ha due decimali.</dd>
+<dt data-tipo="data email casella">Data, indirizzo email, casella sì/no</dt><dd>Un campo email si può usare anche come destinatario di un avviso.</dd>
+<dt data-tipo="scelta">Scelta</dt><dd>Poche risposte fisse, scritte nel modulo. Si usa nei bivi, per esempio «Approva» o «Respingi».</dd>
+<dt data-tipo="lista">Lista da un elenco</dt><dd>Valori che cambiano nel tempo, come i fornitori. Gli elenchi li crea e li modifica solo l'amministratore; qui si sceglie quale usare. Le modifiche a un elenco valgono subito, senza ripubblicare.</dd>
+<dt data-tipo="calcolato">Campo calcolato</dt><dd>Si ricava da altri campi con una formula, vedi sotto.</dd>
+<dt data-tipo="allegato allegati">Allegato e allegati multipli</dt><dd>Uno o più file nello stesso campo.</dd>
+<dt data-tipo="tabella">Tabella con righe</dt><dd>Scegli fino a 10 colonne; chi compila aggiunge fino a 200 righe. Il totale di una colonna si può usare nelle condizioni, nelle formule e nei documenti.</dd>
+<dt data-tipo="titolo testo_fisso">Titolo di sezione e testo informativo</dt><dd>Aiutano a leggere il modulo e non contengono dati.</dd>
+</dl>
+<h3>Formule dei campi calcolati</h3>
+<p>Scegli i campi da «Inserisci nella formula» e uniscili con + - * / e le parentesi.</p>
+<table><thead><tr><th scope="col">Per avere</th><th scope="col">Formula</th></tr></thead><tbody>
+<tr><td>Il costo di una riga</td><td><code>quantita * prezzo</code></td></tr>
+<tr><td>L'IVA</td><td><code>imponibile * 22%</code></td></tr>
+<tr><td>I giorni, estremi compresi</td><td><code>al - dal + 1</code></td></tr>
+<tr><td>Una scadenza</td><td><code>consegna + 7</code></td></tr>
+<tr><td>Un testo unito</td><td><code>nome + " " + cognome</code></td></tr>
+</tbody></table>
+<p>Una formula può usare i campi dello stesso modulo, i dati delle attività precedenti, i totali delle tabelle e i valori da impostare. In una colonna di tabella può usare solo le altre colonne della stessa riga. Un campo vuoto vale zero; se manca una data, o si divide per zero, il risultato resta vuoto.</p>
+<h3>Chi svolge l'attività</h3>
+<p>Nelle impostazioni dell'attività scegli se spetta a chi ha il ruolo della corsia o a chi ha avviato la richiesta, chi non può svolgerla, quali dati già inseriti mostrare e quali si possono correggere. Se si corregge un dato, i campi calcolati che ne dipendono si aggiornano da soli.</p>

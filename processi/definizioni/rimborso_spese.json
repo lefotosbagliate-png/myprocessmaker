@@ -1,0 +1,527 @@
+{
+ "parametri": [],
+ "attivita": {
+  "compila": {
+   "al_richiedente": true,
+   "annullabile": true,
+   "ripropone": true,
+   "campi": [
+    {
+     "nome": "oggetto",
+     "etichetta": "Motivo della spesa",
+     "tipo": "testo",
+     "obbligatorio": true,
+     "aiuto": "Per esempio: missione a Bologna per il corso sicurezza."
+    },
+    {
+     "nome": "dal",
+     "etichetta": "Dal",
+     "tipo": "data",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "al",
+     "etichetta": "Al",
+     "tipo": "data",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "spese",
+     "etichetta": "Spese sostenute",
+     "tipo": "tabella",
+     "obbligatorio": true,
+     "colonne": [
+      {
+       "nome": "data",
+       "etichetta": "Data",
+       "tipo": "data",
+       "obbligatorio": true
+      },
+      {
+       "nome": "tipo",
+       "etichetta": "Tipo",
+       "tipo": "scelta",
+       "obbligatorio": true,
+       "scelte": [
+        [
+         "viaggio",
+         "Viaggio"
+        ],
+        [
+         "vitto",
+         "Vitto"
+        ],
+        [
+         "alloggio",
+         "Alloggio"
+        ],
+        [
+         "altro",
+         "Altro"
+        ]
+       ]
+      },
+      {
+       "nome": "descrizione",
+       "etichetta": "Descrizione",
+       "tipo": "testo",
+       "obbligatorio": true
+      },
+      {
+       "nome": "importo",
+       "etichetta": "Importo",
+       "tipo": "importo",
+       "obbligatorio": true,
+       "totale": true
+      }
+     ]
+    },
+    {
+     "nome": "giustificativi",
+     "etichetta": "Giustificativi",
+     "tipo": "allegato",
+     "aiuto": "Scontrini e ricevute in un solo PDF o in uno zip. Se correggi la richiesta, allega solo i file nuovi."
+    },
+    {
+     "nome": "dichiarazione",
+     "etichetta": "Dichiaro che le spese sono state sostenute per il servizio e non sono già state rimborsate",
+     "tipo": "casella",
+     "obbligatorio": true
+    }
+   ]
+  },
+  "controllo": {
+   "campo_esito": "controllo_esito",
+   "campi": [
+    {
+     "nome": "controllo_esito",
+     "etichetta": "Giustificativi",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "regolare",
+       "In regola"
+      ],
+      [
+       "integrare",
+       "Da integrare"
+      ]
+     ],
+     "aiuto": "Se sono da integrare, la richiesta torna a chi l'ha inviata."
+    },
+    {
+     "nome": "nota_controllo",
+     "etichetta": "Nota della ragioneria",
+     "tipo": "testo_lungo",
+     "obbligatorio_se": {
+      "campo": "controllo_esito",
+      "valori": [
+       "integrare"
+      ]
+     }
+    }
+   ]
+  },
+  "decisione": {
+   "non_richiedente": true,
+   "campo_esito": "esito",
+   "campi": [
+    {
+     "nome": "esito",
+     "etichetta": "Decisione del responsabile",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "approva",
+       "Approva"
+      ],
+      [
+       "rimanda",
+       "Rimanda per correzioni"
+      ],
+      [
+       "rifiuta",
+       "Rifiuta"
+      ]
+     ]
+    },
+    {
+     "nome": "nota_decisione",
+     "etichetta": "Nota del responsabile",
+     "tipo": "testo_lungo",
+     "aiuto": "Obbligatoria se non approvi.",
+     "obbligatorio_se": {
+      "campo": "esito",
+      "valori": [
+       "rimanda",
+       "rifiuta"
+      ]
+     }
+    }
+   ]
+  },
+  "liquida": {
+   "campi": [
+    {
+     "nome": "importo_liquidato_cent",
+     "etichetta": "Importo liquidato",
+     "tipo": "importo",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "data_pagamento",
+     "etichetta": "Data del pagamento",
+     "tipo": "data",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "riferimento",
+     "etichetta": "Numero del mandato",
+     "tipo": "testo",
+     "obbligatorio": true
+    },
+    {
+     "nome": "nota_liquidazione",
+     "etichetta": "Nota",
+     "tipo": "testo_lungo"
+    }
+   ]
+  }
+ },
+ "documenti": [
+  {
+   "nome": "nota_spese",
+   "titolo": "Nota spese",
+   "dopo": "liquida",
+   "pie": "Documento creato da MyProcessMaker",
+   "contenuto": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 1,
+       "textAlign": "center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Nota spese"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rimborso a "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "richiedente:nome"
+        },
+        "marks": [
+         {
+          "type": "bold"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Motivo: "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:oggetto"
+        }
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Periodo: dal "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:dal"
+        }
+       },
+       {
+        "type": "text",
+        "text": " al "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:al"
+        }
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:spese"
+        }
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Importo liquidato: "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:importo_liquidato_cent"
+        },
+        "marks": [
+         {
+          "type": "bold"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ", mandato n. "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:riferimento"
+        }
+       },
+       {
+        "type": "text",
+        "text": " del "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "campo:data_pagamento"
+        }
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 3,
+       "textAlign": null
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Riferimenti interni"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Richiesta n. "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "richiesta:numero"
+        }
+       },
+       {
+        "type": "text",
+        "text": " del "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "richiesta:data"
+        }
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Controllo della ragioneria: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:controllo:persona"
+            }
+           },
+           {
+            "type": "text",
+            "text": ", il "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:controllo:data"
+            }
+           },
+           {
+            "type": "text",
+            "text": " alle "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:controllo:ora"
+            }
+           },
+           {
+            "type": "text",
+            "text": ". Esito: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:controllo:esito"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Decisione del responsabile: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:persona"
+            }
+           },
+           {
+            "type": "text",
+            "text": ", il "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:data"
+            }
+           },
+           {
+            "type": "text",
+            "text": " alle "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:ora"
+            }
+           },
+           {
+            "type": "text",
+            "text": ". Esito: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:esito"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": []
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Per la ragioneria"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "attivita:liquida:persona"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

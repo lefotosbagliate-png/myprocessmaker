@@ -1,0 +1,9 @@
+{% load processi_tag %}
+<h2>Storico</h2>
+{% if storico %}<ol class="storico">{% for a in storico %}
+<li><p><strong>{{ a.nome }}</strong>{% if a.esito %}: {{ a.esito }}{% endif %}</p>
+<p class="tenue">{{ a.completata_da|persona }}{% if a.assegnata_da_id %} (assegnata da {{ a.assegnata_da|persona }}{% if a.regola_ignorata %} forzando la regola «{{ a.regola_ignorata }}»{% endif %}){% endif %}, {{ a.completata_il|date:"j F Y, H:i"|lower }}</p>
+{% righe_dati richiesta.moduli a.dati a.scheda as righe %}
+<details><summary>Dati inseriti</summary><dl>{% for etichetta, valore in righe %}<dt>{{ etichetta }}</dt><dd>{{ valore|mostra }}</dd>{% empty %}<dt>Nessun dato</dt><dd></dd>{% endfor %}</dl></details>
+{% for f in a.allegati.all %}<p><a href="{% url 'allegato' f.pk %}">Scarica {{ f.nome }}</a></p>{% endfor %}</li>{% endfor %}
+</ol>{% else %}<p class="tenue">Nessun passaggio completato.</p>{% endif %}

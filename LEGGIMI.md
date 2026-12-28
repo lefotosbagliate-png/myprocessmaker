@@ -1,0 +1,182 @@
+# MyProcessMaker
+
+Gestione di processi d'ufficio in Python, ispirata a [ProcessMaker](https://github.com/ProcessMaker/processmaker).
+Funziona su Windows e Linux in un `venv`, senza Docker. Serve Python 3.10 o successivo e, al primo avvio, internet.
+
+La guida all'uso è dentro il programma: premi **Aiuto**, in alto a destra. Il numero di versione è in fondo a ogni pagina.
+
+## Provarlo
+
+Avvia `prova.bat` (Windows) o `./prova.sh` (Linux). Si apre il browser su <http://127.0.0.1:8000/>.
+Le persone sono inventate, la password è `Password123!` per tutte e i dati stanno nella cartella `dati-prova`.
+
+| Utente | Funzione |
+| --- | --- |
+| richiedente | Richiedente |
+| ragioneria | Ragioneria |
+| responsabile | Responsabile |
+| seconda_firma | Seconda firma |
+| ufficio_acquisti | Ufficio acquisti |
+| ufficio_personale | Ufficio personale |
+| redattore | Redattore |
+| revisore | Revisore |
+| validatore | Validatore |
+| protocollo | Protocollo |
+| progettazione_dei_processi | Progettazione dei processi |
+| admin | Amministrazione |
+
+Ogni funzione ha il suo utente, anche quelle che aggiungi tu nei processi: l'utente nasce al riavvio di `prova.bat`. Le persone già presenti
+restano come sono. Con `avvia.bat`, dove stanno i dati veri, questi utenti non ci sono: le persone si creano in **Amministrazione**.
+
+Al primo avvio trovi anche 14 richieste inventate, a punti diversi del percorso: 3 di ferie, 4 di rimborso spese, 5 di acquisto di cancelleria e
+2 documenti da validare. Le hanno avviate tre dipendenti inventati (`giulia.marchetti`, `marco.fontana`, `sara.bellini`, stessa password) e il
+redattore. Si aggiungono una sola volta e non inviano email.
+
+Ci sono quattro processi pronti, che puoi modificare o disattivare. Ecco chi li percorre:
+
+- **Richiesta di acquisto:** richiedente, ragioneria, responsabile, seconda_firma (solo oltre la soglia), ufficio_acquisti, di nuovo richiedente.
+- **Richiesta di ferie:** richiedente, ufficio_personale, responsabile, ufficio_personale.
+- **Rimborso spese:** richiedente, ragioneria, responsabile, ragioneria.
+- **Validazione di un documento:** redattore, revisore, validatore, protocollo.
+
+## Leggere «Da fare»
+
+In alto ci sono i numeri, da quanto aspettano le attività e dove si trovano le richieste in corso: un clic su un'attività le elenca.
+Il giallo indica un'attesa di 4 giorni o più, il rosso di oltre 7. Ognuno vede solo le proprie attività e le richieste che può consultare.
+
+## Usarlo
+
+Avvia `avvia.bat` o `./avvia.sh`. Al primo avvio chiede nome e password di chi amministra. I dati stanno nella cartella `dati`.
+Questo ambiente parte vuoto: nessuna richiesta, nessun utente oltre all'amministratore e nessuna procedura. Per portarci una procedura provata,
+apri `prova.bat` e in **Progettazione** premi «Esporta»; poi avvia `avvia.bat` e in **Progettazione** usa «Importa un processo» e pubblicala.
+Le funzioni che usa si creano da sole: assegnale alle persone in **Amministrazione**.
+
+Da **Amministrazione**:
+
+- **Utenti:** crea le persone e assegna i ruoli, che qui si chiamano gruppi.
+- **Processi:** imposta la soglia della seconda firma, oppure disattiva un processo.
+- **Attività:** passa un'attività aperta a un'altra persona, per esempio in caso di assenza. Chi la riceve può svolgerla anche senza
+  avere il ruolo, ma restano vietate le combinazioni escluse dal processo, come approvare una propria richiesta.
+  Per superarle spunta «Forza l'assegnazione»: lo storico riporta chi l'ha fatto e quale regola ha ignorato.
+
+## Tabelle ed Excel
+
+La pagina **Tabelle** elenca in una sola tabella tutte le richieste di un processo, oppure le sue attività, anche di un solo passaggio.
+
+- **Campi da mostrare:** scegli tra i dati generali e i campi di ogni modulo. Il programma ricorda l'ultima scelta fatta per ogni elenco.
+- **Filtri e ordine:** filtra per stato, periodo e testo; per ordinare fai clic sul nome di una colonna.
+- **Esporta in Excel:** scarica un file `.xlsx` con tutte le righe trovate, gli stessi campi e lo stesso ordine. Date e importi sono valori veri,
+  pronti per somme e filtri.
+
+Ognuno vede ed esporta solo le richieste che può già consultare; l'amministratore le vede tutte. Le tabelle compilate nei moduli occupano una
+cella, una riga di testo per voce; i loro totali sono campi a parte.
+
+## Usarlo in rete
+
+1. Copia `impostazioni.esempio.ini` in `impostazioni.ini`. Scrivi `indirizzo = 0.0.0.0` e in `nomi` i nomi o gli indirizzi del server.
+2. Riavvia: il collegamento è cifrato (HTTPS). I colleghi aprono `https://nome-del-server:8000/`.
+3. Se Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio, non da quella pubblica.
+
+**Certificato.** Se l'ente ne ha uno per il server, indicalo in `certificato`: è la scelta migliore, perché i browser lo riconoscono subito.
+Altrimenti il programma ne crea uno, `dati/https/certificato.crt`, che dura cinque anni. Finché non lo installi sui computer dei colleghi il
+browser mostra un avviso. Per installarlo in Windows apri il file, scegli «Installa certificato», «Computer locale» e l'archivio «Autorità di
+certificazione radice attendibili»; chi gestisce il dominio può distribuirlo a tutti con i criteri di gruppo. Non copiare mai `chiave.pem`.
+Se cambi i `nomi` il programma crea un certificato nuovo, da installare di nuovo.
+
+La cartella del programma contiene dati e chiavi: sul server lasciala aprire solo a chi lo amministra.
+Per PostgreSQL vedi la sezione `[database]` dello stesso file.
+
+## Copie di sicurezza
+
+- **Copia:** `backup.bat` o `./backup.sh`, anche con il programma in uso. Crea uno zip nella cartella `backup`, o in quella scritta in
+  `impostazioni.ini`, con archivio, allegati, documenti, impostazioni e chiavi. Tienilo in un posto protetto, meglio se su un altro computer.
+- **Ogni notte, su Windows:** nell'Utilità di pianificazione crea un'attività che avvia `backup.bat` con argomento `auto`. Le copie vecchie non
+  vengono mai cancellate: ogni tanto togli quelle che non servono.
+- **Ripristino:** ferma il programma e avvia `ripristina.bat` o `./ripristina.sh`, poi scegli la copia dall'elenco. Puoi anche trascinare uno zip
+  sull'icona di `ripristina.bat`. I dati attuali non si perdono: finiscono in `dati/prima-del-ripristino-...`.
+- **Su un altro computer:** estrai il programma, avvia `ripristina.bat` con la copia e poi `avvia.bat`. Così si passa anche da SQLite a PostgreSQL.
+- **Dati di prova:** `backup.bat prova` e `ripristina.bat prova`.
+
+Dopo un ripristino tutti devono accedere di nuovo. Le email che erano in partenza non si ripetono da sole: le trovi nel registro **Email**.
+
+## Posta
+
+L'amministratore aggiunge le caselle da **Amministrazione**, **Account di posta**. Va bene qualunque server SMTP, anche interno:
+porta, cifratura e nome utente si scelgono; per un server con un certificato proprio spunta «Fidati del certificato di questo server».
+Il server IMAP è facoltativo e serve solo a salvare una copia nella posta inviata. «Invia un'email di prova a» controlla che tutto funzioni.
+
+Le persone ricevono le email all'indirizzo scritto nei loro dati, in **Utenti**. Il registro **Email** mostra che cosa è partito e perché
+qualcosa non è partito; da lì si può inviare di nuovo. Se il server non risponde, il programma riprova da solo quattro volte in circa due ore e mezza.
+Le password sono cifrate con la chiave in `dati/chiave-segreta.txt`: conservala con le copie di sicurezza e non darla a nessuno.
+Perché i collegamenti nelle email si aprano dagli altri computer, imposta `nomi` o `collegamento` in `impostazioni.ini`.
+
+## Aggiornarlo
+
+1. Ferma il programma con Ctrl+C.
+2. Trascina lo zip della nuova versione sull'icona di `aggiorna.bat`, nella cartella che contiene i tuoi dati. Su Linux: `./aggiorna.sh nuovo.zip`.
+3. Quando leggi «Versione … installata», avvia il programma come sempre.
+
+**Solo da una versione senza numero**, che non ha ancora `aggiorna.bat`, estrai lo zip sopra la cartella esistente e avvia il programma.
+I dati si aggiornano comunque con gli stessi controlli.
+
+Il programma protegge i dati a ogni aggiornamento, dati di prova compresi:
+
+- prima fa una copia di sicurezza nella cartella `backup`; se non ci riesce, non aggiorna niente;
+- aggiorna un duplicato (con PostgreSQL, un'unica transazione) e confronta ogni riga e ogni allegato con quelli di prima. I dati aggiornati prendono il
+  posto dei vecchi solo se non manca niente;
+- se un passaggio non riesce, rimette la versione di prima con i suoi dati;
+- non apre dati già usati con una versione più recente.
+
+I file della versione sostituita restano in `versioni-precedenti`. Per tornare indietro ferma il programma, scrivi `aggiorna.bat indietro` nel
+Prompt dei comandi, poi avvia `ripristina.bat` e scegli la copia fatta prima dell'aggiornamento.
+
+## Progettare processi e moduli
+
+Da **Progettazione** si creano e si modificano i processi. La vedono l'amministratore e chi è nel gruppo «Progettazione dei processi».
+
+- **Disegno:** le corsie sono i ruoli, i rettangoli le attività, i rombi i bivi. Seleziona un elemento per vederne le proprietà a destra.
+- **Moduli:** campi, testi e pulsante di ogni attività, e chi può svolgerla. Si aggiungono con un clic o trascinandoli. Ogni attività può
+  anche correggere i dati inseriti in quelle precedenti, se li scegli nelle sue impostazioni.
+- **Tabelle nei moduli:** il campo «Tabella con righe» ha le colonne che scegli, e chi compila aggiunge le righe che servono, fino a 200.
+  I totali delle colonne si possono usare nelle condizioni e nei documenti.
+- **Campo calcolato:** si ricava da altri campi e si aggiorna mentre si compila; chi compila non può modificarlo. Nella formula si usano i nomi
+  dei campi, che si scelgono da un menu, con `+ - * /` e le parentesi: `quantita * prezzo`, `imponibile * 22%`, `al - dal + 1` per i giorni,
+  `consegna + 7` per una data, `nome + " " + cognome` per un testo. Può usare i dati delle attività precedenti, i totali delle tabelle e i valori
+  da impostare. In una colonna di tabella usa le altre colonne della stessa riga. I numeri vuoti valgono zero; se manca una data il risultato resta vuoto.
+- **Lista da un elenco:** chi compila sceglie un valore da un elenco, come i fornitori o le sedi. Gli elenchi li crea e li modifica solo
+  l'amministratore, in Amministrazione, «Elenchi», un valore per riga. Le modifiche valgono subito in tutti i moduli, senza ripubblicare i processi, e non
+  toccano i valori già scelti. Lo stesso elenco serve più moduli; si può eliminare solo se non lo usa nessuno.
+- **Allegati multipli:** più file nello stesso campo, scelti anche in più volte: fino a 20, ognuno di 10 MB al massimo e 50 MB in tutto il modulo.
+- **Documenti:** testi di stampa unione, con parti fisse e dati presi dalla richiesta. Per ognuno si sceglie dopo quale
+  attività crearlo. Il PDF si apre e si scarica dalla pagina della richiesta e non cambia più, anche se i dati vengono corretti.
+  «Nuovo da HTML» e «HTML» importano un file o del codice; si può anche incollare da Word o da una pagina web. I campi nel file
+  si scrivono `{{oggetto}}` o `{{Importo stimato}}`. Restano testo, titoli, elenchi, tabelle e immagini incluse, non i colori.
+- **Email:** avvisi che partono quando un'attività è da svolgere o completata, o quando la richiesta si conclude o viene annullata.
+  Per ognuna si sceglie chi la invia, a chi, il testo, fisso o con i dati della richiesta, e i PDF da allegare.
+- **Esportare e importare:** «Esporta» scarica in un solo zip disegno, moduli, documenti, email, immagini ed elenchi usati. «Importa un processo» accetta quello zip
+  oppure un file BPMN, anche di un altro programma, da solo o con il suo file dei moduli. Il risultato è una bozza, da controllare e pubblicare.
+  BPMN e moduli si scaricano e si caricano anche separati, in «File e versioni».
+- **Valori da impostare:** valori come una soglia di spesa, che poi si cambiano dall'amministrazione.
+- **File e versioni:** scarica o carica il BPMN e riprende una versione precedente.
+
+Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive per le nuove richieste; quelle già avviate proseguono con la versione di partenza.
+**Elimina bozza**, in Progettazione, toglie una bozza dopo una conferma: il processo pubblicato resta com'è.
+
+## Per chi sviluppa
+
+- `processi/progettazione.py` e `processi/static/processi/editor/` contengono gli editor.
+- `processi/motore.py` collega SpiffWorkflow al database; `processi/definizione.py` controlla i file caricati.
+- `processi/formule.py` calcola i campi calcolati; `static/processi/calcoli.js` fa lo stesso mentre si compila.
+- `processi/stampa.py` crea i PDF; i caratteri sono in `processi/caratteri/`.
+- `processi/posta.py` prepara e invia le email.
+- `processi/prospetti.py` prepara le tabelle e i file Excel.
+- `processi/versione.py` ha il numero di versione, `processi/novita.py` le novità e `processi/templates/processi/aiuto/` i testi dell'aiuto: vanno aggiornati a ogni versione.
+- `aggiorna.py` sostituisce i file del programma; `processi/aggiornamento.py` aggiorna i dati e li confronta con quelli di prima. Se una versione cambia
+  apposta dei valori già inseriti, va dichiarato in `CAMBIATI_APPOSTA`.
+- `processi/https.py` è il server web con il certificato; `processi/backup.py` fa copie e ripristini; `processi/scambio.py` esporta e importa.
+- `processi/definizioni/` e `processi/esempi.py` contengono le procedure e le richieste dell'ambiente di prova.
+- Prove: `.venv/bin/python manage.py test` (su Windows `.venv\Scripts\python manage.py test`).
+
+Licenza: AGPL v3 (`LICENSE.txt`). L'editor dei disegni usa [bpmn-js](https://github.com/bpmn-io/bpmn-js), con una licenza propria in
+`processi/static/processi/vendor/bpmn-js/LICENSE`: il logo bpmn.io nell'angolo del disegno deve restare visibile.
+L'editor dei documenti usa [TipTap](https://tiptap.dev) (MIT) e i PDF i caratteri Liberation (OFL): le licenze sono accanto ai file.

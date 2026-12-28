@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% load processi_tag %}
+{% block titolo %}Da fare{% endblock %}
+{% block contenuto %}
+<div class="testata"><h1>Da fare</h1><a class="bottone" href="{% url 'nuova' %}">Nuova richiesta</a></div>
+<div class="indicatori">
+  <a class="indicatore"{% if mie %} href="#mie"{% endif %}><span>In carico a te</span><strong>{{ mie|length }}</strong></a>
+  <a class="indicatore"{% if libere %} href="#libere"{% endif %}><span>Da prendere in carico</span><strong>{{ libere|length }}</strong></a>
+  <div class="indicatore{% if in_ritardo %} ritardo{% endif %}"><span>Da svolgere, da oltre 7 giorni</span><strong>{{ in_ritardo }}</strong></div>
+  <a class="indicatore" href="{% if quante_avviate %}#avviate{% else %}{% url 'richieste' %}{% endif %}"><span>Tue richieste in corso</span><strong>{{ quante_avviate }}</strong></a>
+</div>
+{% if attese_max or ferme %}<div class="grafici">
+{% if attese_max %}<section class="grafico"><h2>Da quanto aspettano le tue attività</h2>
+  <ul class="barre">{% for a in attese %}<li><span class="nome">{{ a.nome }}</span><span class="misura"><i class="{{ a.livello }}" style="width:{% widthratio a.n attese_max 100 %}%"></i><b>{{ a.n }}</b></span></li>{% endfor %}</ul>
+</section>{% endif %}
+{% if ferme %}<section class="grafico"><h2>{% if vede_tutto %}Dove si trovano le richieste in corso{% else %}Dove si trovano le richieste che segui{% endif %}</h2>
+  <ul class="barre">{% for f in ferme %}<li>{% if f.altre %}<span class="nome">Altre {{ f.altre }} attività</span>{% else %}<a class="nome" href="{% url 'richieste' %}{% querystring vista='tutte' attesa=f.nome %}">{{ f.nome }}</a>{% endif %}<span class="misura"><i style="width:{% widthratio f.n ferme_max 100 %}%"></i><b>{{ f.n }}</b></span></li>{% endfor %}</ul>
+</section>{% endif %}
+</div>{% endif %}
+{% if not mie and not libere and not escluse %}<p class="vuoto">Non hai attività da svolgere.</p>{% endif %}
+{% if mie %}
+<h2 id="mie">In carico a te</h2>
+<ul class="elenco">{% for a in mie %}
+  <li><div><a class="voce" href="{% url 'attivita' a.pk %}">{{ a.nome }}</a>
+    <p>{{ a.richiesta }}</p><p class="tenue">Da {{ a.richiesta.richiedente|persona }}</p></div>
+    {% include "processi/_attesa.html" %}<a class="bottone secondario" href="{% url 'attivita' a.pk %}">Apri</a></li>{% endfor %}
+</ul>{% endif %}
+{% if libere %}
+<h2 id="libere">Da prendere in carico</h2>
+<ul class="elenco">{% for a in libere %}
+  <li><div><a class="voce" href="{{ a.richiesta.get_absolute_url }}">{{ a.nome }}</a>
+    <p>{{ a.richiesta }}</p><p class="tenue">Da {{ a.richiesta.richiedente|persona }}, per {{ a.ruolo }}</p></div>
+    {% include "processi/_attesa.html" %}<form method="post" action="{% url 'prendi' a.pk %}">{% csrf_token %}<button class="secondario">Prendi in carico</button></form></li>{% endfor %}
+</ul>{% endif %}
+{% if escluse %}
+<h2>Spettano a un'altra persona</h2>
+<p class="tenue">Hai il ruolo giusto, ma le regole del processo non ti permettono di svolgerle.</p>
+<ul class="elenco">{% for a, motivo in escluse %}
+  <li><div><a class="voce" href="{{ a.richiesta.get_absolute_url }}">{{ a.nome }}</a>
+    <p>{{ a.richiesta }}</p><p class="tenue">Per {{ a.ruolo }}. {{ motivo }}</p></div></li>{% endfor %}
+</ul>{% endif %}
+{% if avviate %}
+<h2 id="avviate">Le tue richieste in corso</h2>
+<ul class="elenco">{% for r in avviate %}
+  <li><div><a class="voce" href="{{ r.get_absolute_url }}">{{ r }}</a>
+    {% for a in r.attive %}<p class="tenue">{{ a.nome }}, in attesa di {% if a.assegnata_a_id == user.pk %}te{% else %}{{ a.in_attesa_di }}{% endif %}</p>{% endfor %}</div>
+    {% with a=r.attive.0 %}{% include "processi/_attesa.html" %}{% endwith %}</li>{% endfor %}
+</ul>{% if quante_avviate > avviate|length %}<p class="altre"><a href="{% url 'richieste' %}">Vedi tutte le tue richieste</a></p>{% endif %}{% endif %}
+{% endblock %}

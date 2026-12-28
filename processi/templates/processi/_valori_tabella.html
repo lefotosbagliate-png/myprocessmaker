@@ -1,0 +1,3 @@
+<div class="scorri"><table class="valori"><thead><tr>{% for nome, destra in t.colonne %}<th scope="col"{% if destra %} class="destra"{% endif %}>{{ nome }}</th>{% endfor %}</tr></thead>
+<tbody>{% for riga in t.righe %}<tr>{% for v, destra in riga %}<td{% if destra %} class="destra"{% endif %}>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+{% if t.totali %}<tfoot><tr>{% for v in t.totali %}<td class="destra">{% if v %}<span class="tenue">Totale</span> {{ v }}{% endif %}</td>{% endfor %}</tr></tfoot>{% endif %}</table></div>

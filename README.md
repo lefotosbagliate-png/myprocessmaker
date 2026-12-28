@@ -1,0 +1,53 @@
+# MyProcessMaker
+
+Gestione di processi d'ufficio in Python: si disegna una procedura, si preparano i moduli da compilare e il programma porta ogni richiesta alla persona giusta, fino alla conclusione. È pensato per uffici ed enti pubblici, con interfaccia e guida in italiano.
+
+Funziona su **Windows e Linux** in un `venv`, senza Docker, con SQLite o PostgreSQL.
+
+![La pagina «Da fare», con le attività in attesa](docs/immagini/cruscotto.png)
+
+## Che cosa fa
+
+- **Editor dei processi:** disegno BPMN con corsie, attività e bivi. Le modifiche restano in bozza finché non si pubblicano.
+- **Editor dei moduli:** testi, date, importi, scelte, tabelle con righe, campi calcolati, liste e allegati multipli.
+- **Documenti:** PDF di stampa unione con i dati della richiesta, anche partendo da un file HTML.
+- **Email:** avvisi automatici, con qualunque server SMTP.
+- **Tabelle:** richieste e attività filtrabili, esportabili in Excel.
+- **Amministrazione:** ruoli, elenchi, riassegnazione delle attività e storico di ogni passaggio.
+- **Uso in rete:** HTTPS incluso, copie di sicurezza e aggiornamenti che controllano che nessun dato vada perso.
+
+![L'editor dei moduli](docs/immagini/editor_moduli.png)
+
+## Provarlo
+
+Serve Python 3.10 o successivo e, al primo avvio, internet.
+
+1. Scarica `myprocessmaker-1.0.1.zip` dalla pagina delle versioni di questo repository ed estrailo.
+2. Avvia `prova.bat` su Windows o `./prova.sh` su Linux.
+3. Si apre il browser su <http://127.0.0.1:8000/>, con quattro procedure pronte, utenti e richieste inventati.
+
+Per lavorare con dati veri si usa `avvia.bat` o `./avvia.sh`, che parte da un archivio vuoto. Gli utenti di prova e la loro password esistono solo nell'ambiente di prova.
+
+La guida completa è in [LEGGIMI.md](LEGGIMI.md): uso in rete, copie, posta, aggiornamenti e progettazione dei processi. Nel programma si apre da «Aiuto».
+
+## Stato del progetto
+
+La versione attuale è la 1.0.1. Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
+
+## Sviluppo
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python manage.py test
+```
+
+È basato su Django e SpiffWorkflow. La struttura del codice è descritta in fondo a [LEGGIMI.md](LEGGIMI.md).
+
+## Licenza
+
+[GNU AGPL v3](LICENSE.txt). Chi offre in rete una versione modificata deve metterne a disposizione il codice.
+
+I componenti inclusi hanno licenze proprie, accanto ai loro file: [bpmn-js](https://github.com/bpmn-io/bpmn-js), il cui logo bpmn.io deve restare visibile, [TipTap](https://tiptap.dev) e i caratteri Liberation.
+
+Il progetto si ispira a [ProcessMaker](https://github.com/ProcessMaker/processmaker), ma è riscritto da zero e non è collegato all'azienda ProcessMaker.

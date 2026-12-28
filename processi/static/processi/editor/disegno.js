@@ -1,0 +1,220 @@
+// Editor BPMN: bpmn-js con i soli elementi che il motore esegue.
+import { el, menu, riga } from "./comuni.js";
+import { descriviCondizione, editorCondizione } from "./condizioni.js";
+
+const è = (elemento, tipo) => elemento.businessObject?.$instanceOf?.(`bpmn:${tipo}`);
+
+const ELEMENTI = {
+  attivita: { type: "bpmn:UserTask", icona: "bpmn-icon-user-task", titolo: "Attività", nome: "Nuova attività" },
+  bivio: { type: "bpmn:ExclusiveGateway", icona: "bpmn-icon-gateway-xor", titolo: "Bivio: segue una sola strada", nome: "" },
+  parallelo: { type: "bpmn:ParallelGateway", icona: "bpmn-icon-gateway-parallel", titolo: "Parallelo: segue tutte le strade", nome: "" },
+  fine: { type: "bpmn:EndEvent", icona: "bpmn-icon-end-event-none", titolo: "Fine", nome: "Conclusa" },
+};
+
+const TRADUZIONI = {
+  "Align elements": "Allinea", "Distribute elements": "Distribuisci",
+  "Align elements left": "Allinea a sinistra", "Align elements center": "Allinea al centro",
+  "Align elements right": "Allinea a destra", "Align elements top": "Allinea in alto",
+  "Align elements middle": "Allinea a metà", "Align elements bottom": "Allinea in basso",
+  "Distribute elements horizontally": "Distribuisci in orizzontale", "Distribute elements vertically": "Distribuisci in verticale",
+};
+const traduci = (testo, valori = {}) => (TRADUZIONI[testo] ?? testo).replace(/{([^}]+)}/g, (_, v) => valori[v] ?? `{${v}}`);
+
+function forma(elementFactory, bpmnFactory, chiave) {
+  const { type, nome } = ELEMENTI[chiave];
+  return elementFactory.createShape({ type, businessObject: bpmnFactory.create(type, nome ? { name: nome } : {}) });
+}
+
+class Tavolozza {
+  static $inject = ["palette", "create", "elementFactory", "bpmnFactory", "handTool", "lassoTool", "spaceTool", "globalConnect"];
+  constructor(palette, create, elementFactory, bpmnFactory, handTool, lassoTool, spaceTool, globalConnect) {
+    Object.assign(this, { create, elementFactory, bpmnFactory, handTool, lassoTool, spaceTool, globalConnect });
+    palette.registerProvider(this);
+  }
+  getPaletteEntries() {
+    const strumento = (className, title, click) => ({ group: "tools", className, title, action: { click } });
+    const voci = {
+      mano: strumento("bpmn-icon-hand-tool", "Sposta la vista", (e) => this.handTool.activateHand(e)),
+      lasso: strumento("bpmn-icon-lasso-tool", "Seleziona più elementi", (e) => this.lassoTool.activateSelection(e)),
+      spazio: strumento("bpmn-icon-space-tool", "Aggiungi o togli spazio", (e) => this.spaceTool.activateSelection(e)),
+      freccia: strumento("bpmn-icon-connection-multi", "Collega due elementi", (e) => this.globalConnect.start(e)),
+      riga: { group: "tools", separator: true },
+    };
+    for (const [chiave, { icona, titolo }] of Object.entries(ELEMENTI)) {
+      const avvia = (e) => this.create.start(e, forma(this.elementFactory, this.bpmnFactory, chiave));
+      voci[chiave] = { group: "elementi", className: icona, title: titolo, action: { click: avvia, dragstart: avvia } };
+    }
+    const inizio = (e) => this.create.start(e, this.elementFactory.createShape({ type: "bpmn:StartEvent" }));
+    voci.inizio = { group: "elementi", className: "bpmn-icon-start-event-none", title: "Inizio", action: { click: inizio, dragstart: inizio } };
+    return voci;
+  }
+}
+
+class Comandi {
+  static $inject = ["contextPad", "modeling", "elementFactory", "bpmnFactory", "connect", "create", "autoPlace"];
+  constructor(contextPad, modeling, elementFactory, bpmnFactory, connect, create, autoPlace) {
+    Object.assign(this, { contextPad, modeling, elementFactory, bpmnFactory, connect, create, autoPlace });
+    contextPad.registerProvider(this);
+  }
+  elimina() {
+    return { elimina: { group: "edit", className: "bpmn-icon-trash", title: "Elimina", action: { click: (_, e) => this.modeling.removeElements([].concat(e)) } } };
+  }
+  getMultiElementContextPadEntries() { return this.elimina(); }
+  getContextPadEntries(elemento) {
+    if (elemento.type === "label") return {};
+    if (è(elemento, "Participant") || è(elemento, "Lane")) {
+      const corsia = (posizione, icona, title) => ({ group: posizione, className: icona, title, action: { click: (_, e) => this.modeling.addLane(e, posizione) } });
+      return { sopra: corsia("top", "bpmn-icon-lane-insert-above", "Aggiungi una corsia sopra"),
+        sotto: corsia("bottom", "bpmn-icon-lane-insert-below", "Aggiungi una corsia sotto"),
+        ...(è(elemento, "Lane") ? this.elimina() : {}) };
+    }
+    const voci = {};
+    if (è(elemento, "FlowNode") && !è(elemento, "EndEvent")) {
+      for (const [chiave, { icona, titolo }] of Object.entries(ELEMENTI)) {
+        voci[chiave] = { group: "model", className: icona, title: `Aggiungi dopo: ${titolo}`, action: {
+          click: (_, e) => this.autoPlace.append(e, forma(this.elementFactory, this.bpmnFactory, chiave)),
+          dragstart: (evento, e) => this.create.start(evento, forma(this.elementFactory, this.bpmnFactory, chiave), { source: e }),
+        } };
+      }
+      const collega = (evento, e) => this.connect.start(evento, e);
+      voci.collega = { group: "connect", className: "bpmn-icon-connection-multi", title: "Collega a un altro elemento", action: { click: collega, dragstart: collega } };
+    }
+    return { ...voci, ...this.elimina() };
+  }
+}
+
+export class Disegno {
+  constructor({ tela, pannello, codice, ruoli, campi, cambiato, apriModulo }) {
+    Object.assign(this, { pannello, codice, ruoli, campi, cambiato, apriModulo });
+    this.modeler = new window.BpmnJS({ container: tela, additionalModules: [{
+      paletteProvider: ["type", Tavolozza], contextPadProvider: ["type", Comandi], translate: ["value", traduci] }] });
+    for (const servizio of ["modeling", "elementRegistry", "selection", "canvas", "moddle", "bpmnReplace"]) this[servizio] = this.modeler.get(servizio);
+    this.modeler.on("commandStack.changed", () => { if (this.pronto) { this.cambiato(); this.mostra(); } });
+    this.modeler.on("selection.changed", () => this.mostra());
+  }
+
+  async apri(xml) {
+    this.pronto = false;
+    await this.modeler.importXML(xml);
+    const processi = this.modeler.getDefinitions().rootElements.filter((r) => r.$type === "bpmn:Process");
+    if (processi.length === 1) processi[0].id = this.codice;
+    this.pronto = true;
+    this.adatta();
+    this.mostra();
+  }
+
+  // Tutto il disegno in vista, lasciando libera la barra degli strumenti a sinistra.
+  adatta() {
+    this.canvas.resized();
+    const { inner, outer } = this.canvas.viewbox();
+    const scala = Math.min(1, (outer.width - 110) / inner.width, (outer.height - 40) / inner.height);
+    this.canvas.viewbox({ x: inner.x - 90 / scala, y: inner.y - 20 / scala, width: outer.width / scala, height: outer.height / scala });
+  }
+  async xml() { return (await this.modeler.saveXML({ format: true })).xml; }
+
+  // Le attività nell'ordine in cui il processo le incontra; in fondo quelle non collegate.
+  attivita() {
+    const nodi = this.elementRegistry.filter((e) => e.type !== "label" && è(e, "FlowNode")).sort((a, b) => a.x - b.x);
+    const visti = new Set(nodi.filter((e) => è(e, "StartEvent")));
+    for (const nodo of visti) for (const freccia of nodo.outgoing) visti.add(freccia.target);
+    return [...new Set([...visti, ...nodi])].filter((e) => è(e, "UserTask") || è(e, "ManualTask"))
+      .map((e) => ({ id: e.id, nome: e.businessObject.name || "Attività senza nome", ruolo: this.corsia(e) }));
+  }
+
+  corsia(elemento) {
+    const corsie = elemento.businessObject.lanes?.length ? elemento.businessObject.lanes
+      : this.elementRegistry.filter((e) => è(e, "Lane")).map((e) => e.businessObject).filter((l) => l.flowNodeRef?.includes(elemento.businessObject));
+    return corsie.at(-1)?.name ?? "";
+  }
+
+  condizioni() {
+    return this.elementRegistry.filter((e) => è(e, "SequenceFlow") && e.type !== "label")
+      .map((e) => e.businessObject.conditionExpression?.body ?? "").filter(Boolean);
+  }
+
+  seleziona(id) {
+    const elemento = this.elementRegistry.get(id);
+    if (!elemento) return false;
+    this.selection.select(elemento);
+    this.canvas.scrollToElement(elemento);
+    return true;
+  }
+
+  aggiorna(elemento, valori) { this.modeling.updateProperties(elemento, valori); }
+
+  mostra() {
+    if (!this.pronto) return;
+    // Mentre si scrive in un campo del pannello, ridisegnarlo farebbe perdere il cursore.
+    const scelti = this.selection.get();
+    const elemento = scelti.length === 1 ? scelti[0].labelTarget ?? scelti[0] : null;
+    if (elemento && elemento.id === this.mostrato && this.pannello.contains(document.activeElement)
+      && document.activeElement.matches("input, textarea")) return;
+    this.mostrato = elemento?.id;
+    this.pannello.replaceChildren(...(elemento ? this.scheda(elemento) : this.aiuto(scelti.length)));
+  }
+
+  aiuto(quanti) {
+    if (quanti > 1) return [el("p", {}, `${quanti} elementi selezionati.`)];
+    return [el("h2", {}, "Come si disegna"), el("ul", {},
+      el("li", {}, "Ogni corsia è un ruolo: chi la occupa svolge le sue attività."),
+      el("li", {}, "Trascina gli elementi dalla barra a sinistra, oppure seleziona un elemento e aggiungi il successivo."),
+      el("li", {}, "Dopo un bivio, seleziona ogni freccia per dire quando seguirla."),
+      el("li", {}, "Il nome dell'evento finale diventa l'esito della richiesta.")),
+      el("p", { className: "tenue" }, "Ctrl+Z annulla, Ctrl+Y ripete.")];
+  }
+
+  nome(elemento, etichetta, opzioni = {}, aiuto) {
+    return riga(etichetta, el("input", { value: elemento.businessObject.name ?? "", maxLength: 150, ...opzioni,
+      oninput: (e) => this.aggiorna(elemento, { name: e.target.value }) }), aiuto);
+  }
+
+  scheda(elemento) {
+    if (è(elemento, "Participant")) return [el("h2", {}, "Riquadro del processo"), this.nome(elemento, "Nome")];
+    if (è(elemento, "Lane")) {
+      const usati = this.elementRegistry.filter((e) => è(e, "Lane")).map((e) => e.businessObject.name).filter(Boolean);
+      return [el("h2", {}, "Corsia"), this.nome(elemento, "Ruolo", { list: "ruoli-noti" },
+        "Con la pubblicazione il ruolo viene creato, se manca. Le persone si assegnano dall'amministrazione."),
+        el("datalist", { id: "ruoli-noti" }, [...new Set([...this.ruoli, ...usati])].map((r) => el("option", { value: r })))];
+    }
+    if (è(elemento, "SequenceFlow")) return this.freccia(elemento);
+    if (è(elemento, "Gateway")) return this.bivio(elemento);
+    if (è(elemento, "Task")) return [el("h2", {}, "Attività"), this.nome(elemento, "Nome"),
+      el("p", {}, "Ruolo: ", el("strong", {}, this.corsia(elemento) || "nessuna corsia")),
+      el("button", { type: "button", onclick: () => this.apriModulo(elemento.id) }, "Modifica il modulo")];
+    if (è(elemento, "EndEvent")) return [el("h2", {}, "Fine"), this.nome(elemento, "Esito", {}, "Per esempio Approvata o Rifiutata.")];
+    if (è(elemento, "StartEvent")) return [el("h2", {}, "Inizio"), this.nome(elemento, "Nome")];
+    return [this.nome(elemento, "Nome")];
+  }
+
+  bivio(elemento) {
+    const esclusivo = è(elemento, "ExclusiveGateway"), frecce = elemento.outgoing;
+    const tipo = menu([["bpmn:ExclusiveGateway", "Una sola strada, secondo le condizioni"], ["bpmn:ParallelGateway", "Tutte le strade insieme"]],
+      elemento.type, (type) => this.selection.select(this.bpmnReplace.replaceElement(elemento, { type })));
+    const pezzi = [el("h2", {}, "Bivio"), this.nome(elemento, "Domanda", {}, esclusivo ? "Per esempio: approvata?" : ""), riga("Che cosa fa", tipo)];
+    if (esclusivo && frecce.length > 1) pezzi.push(el("h3", {}, "Strade"), el("ul", { className: "strade" }, frecce.map((f) => {
+      const bo = f.businessObject, condizione = bo.conditionExpression?.body;
+      return el("li", {}, el("button", { type: "button", className: "link", onclick: () => this.seleziona(f.id) },
+        `Verso ${f.target.businessObject.name || "l'elemento seguente"}`), el("p", { className: "tenue" },
+        elemento.businessObject.default === bo ? "In tutti gli altri casi" : condizione ? `Se ${descriviCondizione(condizione, this.campi())}` : "Manca la condizione"));
+    })));
+    return pezzi;
+  }
+
+  freccia(elemento) {
+    const pezzi = [el("h2", {}, "Freccia"), this.nome(elemento, "Etichetta")];
+    const origine = elemento.source;
+    if (!è(origine, "ExclusiveGateway") || origine.outgoing.length < 2) return pezzi;
+    const predefinita = origine.businessObject.default === elemento.businessObject;
+    pezzi.push(riga("Quando si segue", menu([["condizione", "Se vale una condizione"], ["altrimenti", "In tutti gli altri casi"]],
+      predefinita ? "altrimenti" : "condizione", (v) => {
+        if (v === "altrimenti") this.aggiorna(elemento, { conditionExpression: undefined });
+        this.aggiorna(origine, { default: v === "altrimenti" ? elemento.businessObject : undefined });
+        this.mostra();
+      })));
+    if (!predefinita) pezzi.push(editorCondizione(elemento.businessObject.conditionExpression?.body ?? "", this.campi(), (testo) => {
+      const conditionExpression = testo ? this.moddle.create("bpmn:FormalExpression", { body: testo }) : undefined;
+      this.aggiorna(elemento, { conditionExpression });
+    }));
+    return pezzi;
+  }
+}

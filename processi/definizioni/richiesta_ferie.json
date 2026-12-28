@@ -1,0 +1,653 @@
+{
+ "parametri": [],
+ "attivita": {
+  "compila": {
+   "al_richiedente": true,
+   "annullabile": true,
+   "ripropone": true,
+   "istruzioni": "Se l'ultimo giorno viene prima del primo, la richiesta ti torna subito per correggere le date.",
+   "campi": [
+    {
+     "nome": "tipo",
+     "etichetta": "Tipo di assenza",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "ferie",
+       "Ferie"
+      ],
+      [
+       "festivita",
+       "Festività soppresse"
+      ],
+      [
+       "recupero",
+       "Recupero ore"
+      ]
+     ]
+    },
+    {
+     "nome": "dal",
+     "etichetta": "Primo giorno",
+     "tipo": "data",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "al",
+     "etichetta": "Ultimo giorno",
+     "tipo": "data",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "giorni",
+     "etichetta": "Giorni lavorativi richiesti",
+     "tipo": "numero",
+     "obbligatorio": true,
+     "larghezza": "meta"
+    },
+    {
+     "nome": "sostituto",
+     "etichetta": "Chi ti sostituisce",
+     "tipo": "testo",
+     "larghezza": "meta"
+    },
+    {
+     "nome": "note",
+     "etichetta": "Note",
+     "tipo": "testo_lungo"
+    }
+   ]
+  },
+  "verifica_saldo": {
+   "campo_esito": "saldo",
+   "campi": [
+    {
+     "nome": "saldo",
+     "etichetta": "Giorni disponibili",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "sufficiente",
+       "Sufficienti"
+      ],
+      [
+       "insufficiente",
+       "Non sufficienti"
+      ]
+     ],
+     "aiuto": "Se non bastano, la richiesta torna a chi l'ha inviata."
+    },
+    {
+     "nome": "giorni_residui",
+     "etichetta": "Giorni residui prima di questa richiesta",
+     "tipo": "numero",
+     "obbligatorio": true
+    },
+    {
+     "nome": "nota_saldo",
+     "etichetta": "Nota dell'ufficio personale",
+     "tipo": "testo_lungo",
+     "obbligatorio_se": {
+      "campo": "saldo",
+      "valori": [
+       "insufficiente"
+      ]
+     }
+    }
+   ]
+  },
+  "decisione": {
+   "non_richiedente": true,
+   "campo_esito": "esito",
+   "campi": [
+    {
+     "nome": "esito",
+     "etichetta": "Decisione del responsabile",
+     "tipo": "scelta",
+     "obbligatorio": true,
+     "scelte": [
+      [
+       "approva",
+       "Approva"
+      ],
+      [
+       "rimanda",
+       "Rimanda per correzioni"
+      ],
+      [
+       "rifiuta",
+       "Rifiuta"
+      ]
+     ]
+    },
+    {
+     "nome": "nota_decisione",
+     "etichetta": "Nota del responsabile",
+     "tipo": "testo_lungo",
+     "aiuto": "Obbligatoria se non approvi.",
+     "obbligatorio_se": {
+      "campo": "esito",
+      "valori": [
+       "rimanda",
+       "rifiuta"
+      ]
+     }
+    }
+   ]
+  },
+  "registra": {
+   "istruzioni": "Riporta l'assenza nel programma delle presenze.",
+   "campi": [
+    {
+     "nome": "data_registrazione",
+     "etichetta": "Data di registrazione",
+     "tipo": "data",
+     "obbligatorio": true
+    },
+    {
+     "nome": "nota_registrazione",
+     "etichetta": "Nota",
+     "tipo": "testo_lungo"
+    }
+   ]
+  }
+ },
+ "documenti": [
+  {
+   "nome": "autorizzazione",
+   "titolo": "Autorizzazione alle ferie",
+   "dopo": "decisione",
+   "solo_se": {
+    "campo": "esito",
+    "valori": [
+     "approva"
+    ]
+   },
+   "pie": "Documento creato da MyProcessMaker",
+   "contenuto": {
+    "type": "doc",
+    "content": [
+     {
+      "type": "heading",
+      "attrs": {
+       "level": 1,
+       "textAlign": "center"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Autorizzazione all'assenza"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "oggi:data"
+        }
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "justify"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Si autorizza "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "richiedente:nome"
+        },
+        "marks": [
+         {
+          "type": "bold"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": " ad assentarsi dal servizio come indicato qui sotto."
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "attrs": {
+       "bordi": true
+      },
+      "content": [
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Tipo di assenza"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:tipo"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Primo giorno"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:dal"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Ultimo giorno"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:al"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Giorni lavorativi"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:giorni"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableRow",
+        "content": [
+         {
+          "type": "tableHeader",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            190
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "text",
+              "text": "Sostituto"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "tableCell",
+          "attrs": {
+           "colspan": 1,
+           "rowspan": 1,
+           "colwidth": [
+            410
+           ]
+          },
+          "content": [
+           {
+            "type": "paragraph",
+            "content": [
+             {
+              "type": "campo",
+              "attrs": {
+               "chiave": "campo:sostituto"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": []
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Richiesta n. "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "richiesta:numero"
+        }
+       },
+       {
+        "type": "text",
+        "text": " del "
+       },
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "richiesta:data"
+        }
+       },
+       {
+        "type": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Giorni disponibili: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:verifica_saldo:persona"
+            }
+           },
+           {
+            "type": "text",
+            "text": ", il "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:verifica_saldo:data"
+            }
+           },
+           {
+            "type": "text",
+            "text": " alle "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:verifica_saldo:ora"
+            }
+           },
+           {
+            "type": "text",
+            "text": ". Esito: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:verifica_saldo:esito"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Decisione del responsabile: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:persona"
+            }
+           },
+           {
+            "type": "text",
+            "text": ", il "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:data"
+            }
+           },
+           {
+            "type": "text",
+            "text": " alle "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:ora"
+            }
+           },
+           {
+            "type": "text",
+            "text": ". Esito: "
+           },
+           {
+            "type": "campo",
+            "attrs": {
+             "chiave": "attivita:decisione:esito"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": []
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "text",
+        "text": "Il responsabile"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "attrs": {
+       "textAlign": "right"
+      },
+      "content": [
+       {
+        "type": "campo",
+        "attrs": {
+         "chiave": "attivita:decisione:persona"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% load static %}
+{% block titolo %}Tabelle{% endblock %}
+{% block classe %}largo{% endblock %}
+{% block testa %}{% if prospetto.processo %}<script type="module" src="{% static 'processi/prospetto.js' %}"></script>{% endif %}{% endblock %}
+{% block contenuto %}
+<h1>Tabelle</h1>
+{% if not prospetto.processo %}<p class="vuoto">Non c'è ancora nessuna richiesta che puoi vedere.</p>{% else %}
+<form method="get" id="prospetto" class="modulo prospetto">
+  <input type="hidden" name="per" value="{{ prospetto.processo.pk }}:{{ prospetto.vista }}">
+  {% if prospetto.ordine %}<input type="hidden" name="ordina" value="{% if prospetto.decrescente %}-{% endif %}{{ prospetto.ordine.chiave }}">{% endif %}
+  <div class="campo doppio"><label for="processo">Processo</label><select name="processo" id="processo">{% for p in prospetto.processi %}<option value="{{ p.pk }}"{% if p == prospetto.processo %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></div>
+  <div class="campo doppio"><label for="vista">Una riga per ogni</label><select name="vista" id="vista"><option value="richieste">Richiesta</option><option value="attivita"{% if prospetto.vista == "attivita" %} selected{% endif %}>Attività, di qualsiasi passaggio</option>
+    <optgroup label="Attività di un passaggio">{% for codice, nome in prospetto.definizioni.passi.items %}<option value="{{ codice }}"{% if codice == prospetto.vista %} selected{% endif %}>{{ nome }}</option>{% endfor %}</optgroup></select></div>
+  <div class="campo"><label for="stato">Stato</label><select name="stato" id="stato"><option value="">Tutte</option>{% for valore, nome in prospetto.stati %}<option value="{{ valore }}"{% if valore == prospetto.stato %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="dal">{% if prospetto.vista == "richieste" %}Avviate{% else %}Arrivate{% endif %} dal</label><input type="date" name="dal" id="dal" value="{{ prospetto.dal|date:'Y-m-d' }}"></div>
+  <div class="campo"><label for="al">al</label><input type="date" name="al" id="al" value="{{ prospetto.al|date:'Y-m-d' }}"></div>
+  <div class="campo doppio"><label for="cerca">Cerca nella tabella</label><input type="search" name="cerca" id="cerca" value="{{ prospetto.cerca }}"></div>
+  <details{% if prospetto.senza_campi %} open{% endif %}><summary>Campi da mostrare ({{ prospetto.scelte|length }} su {{ prospetto.colonne|length }})</summary>
+    <div class="gruppi">{% for nome, colonne in prospetto.gruppi %}<fieldset><legend>{{ nome }}</legend><button type="button" class="link piccolo" data-gruppo hidden>Tutti o nessuno</button>{% for c, scelta in colonne %}
+      <label class="scelta"><input type="checkbox" name="campo" value="{{ c.chiave }}"{% if scelta %} checked{% endif %}> {{ c.etichetta }}</label>{% endfor %}</fieldset>{% endfor %}</div></details>
+  <div class="azioni"><button>Mostra</button></div>
+</form>
+<div class="sopra-tabella"><p>{% if pagina.paginator.count == 1 %}1 riga{% else %}{{ pagina.paginator.count }} righe{% endif %}{% if filtrato %}, <a href="{{ prospetto.senza_filtri }}">togli i filtri</a>{% endif %}</p>
+{% if righe %}<a class="bottone secondario" href="{% url 'esporta_tabella' %}{{ indirizzo }}">Esporta in Excel</a>{% endif %}</div>
+{% if righe %}
+<div class="scorri"><table class="dati">
+<thead><tr>{% for c, ordina, verso in intestazioni %}<th scope="col"{% if verso %} aria-sort="{{ verso }}"{% endif %}{% if c.tipo in a_destra %} class="destra"{% endif %}><a href="{{ ordina }}" title="Ordina per {{ c.etichetta }}">{{ c.etichetta|truncatechars:40 }}{% if verso == "ascending" %} ▲{% elif verso %} ▼{% endif %}</a></th>{% endfor %}</tr></thead>
+<tbody>{% for numero, celle in righe %}<tr>{% for valore, tipo in celle %}<td{% if tipo in a_destra %} class="numero-cella"{% endif %}><div class="cella t-{{ tipo }}">{% if forloop.first %}<a href="{% url 'richiesta' numero %}">{{ valore|default:"Apri" }}</a>{% else %}{{ valore }}{% endif %}</div></td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% if pagina.paginator.num_pages > 1 %}<nav class="pagine" aria-label="Pagine">
+  {% if pagina.has_previous %}<a href="{{ indirizzo }}&amp;pagina={{ pagina.previous_page_number }}">Precedente</a>{% endif %}
+  <span>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a href="{{ indirizzo }}&amp;pagina={{ pagina.next_page_number }}">Successiva</a>{% endif %}</nav>{% endif %}
+{% else %}<p class="vuoto">Nessuna riga da mostrare{% if filtrato %} con questi filtri{% endif %}.</p>{% endif %}
+{% endif %}{% endblock %}

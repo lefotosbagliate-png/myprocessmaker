@@ -1,0 +1,11 @@
+{% if modulo.errors %}<p class="messaggio error" role="alert">Controlla i campi segnalati.</p>{% endif %}
+{% if scheda.istruzioni %}<p class="istruzioni">{{ scheda.istruzioni|linebreaksbr }}</p>{% endif %}
+<div class="griglia">{% for voce, campo in modulo.elementi %}<div class="campo{% if voce.larghezza == 'meta' %} meta{% endif %}" data-nome="{{ voce.nome }}">
+{% if voce.tipo == "titolo" %}<h2>{{ voce.etichetta }}</h2>{% elif voce.tipo == "testo_fisso" %}<p>{{ voce.etichetta|linebreaksbr }}</p>
+{% elif voce.tipo == "casella" %}<label class="scelta">{{ campo }} {{ campo.label }}</label>
+{% elif campo.widget_type == "radioselect" or voce.tipo == "tabella" %}<fieldset {% if campo.help_text %}aria-describedby="{{ campo.auto_id }}_helptext"{% endif %}><legend>{{ campo.label }}{% if not campo.field.required and not voce.obbligatorio_se and voce.formula is None %} <span class="tenue">(facoltativo)</span>{% endif %}</legend>
+{% if voce.tipo == "tabella" %}{{ campo }}{% else %}{% for scelta in campo %}<label class="scelta">{{ scelta.tag }} {{ scelta.choice_label }}</label>{% endfor %}{% endif %}</fieldset>
+{% else %}<label for="{{ campo.id_for_label }}">{{ campo.label }}{% if not campo.field.required and not voce.obbligatorio_se and voce.formula is None %} <span class="tenue">(facoltativo)</span>{% endif %}</label>{{ campo }}{% endif %}
+{% if campo.help_text %}<p class="tenue" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
+{{ campo.errors }}</div>{% endfor %}</div>
+<div class="azioni"><button>{{ scheda.pulsante|default:"Completa" }}</button></div>

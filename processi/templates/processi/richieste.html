@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% load processi_tag %}
+{% block titolo %}Richieste{% endblock %}
+{% block contenuto %}
+<div class="testata"><h1>Richieste</h1><a class="bottone" href="{% url 'nuova' %}">Nuova richiesta</a></div>
+<div class="filtri">
+  <div class="schede"><a href="?" {% if solo_mie %}aria-current="page"{% endif %}>Le mie</a>
+  <a href="?vista=tutte" {% if not solo_mie %}aria-current="page"{% endif %}>Tutte quelle che posso vedere</a></div>
+  <form method="get" role="search">{% if not solo_mie %}<input type="hidden" name="vista" value="tutte">{% endif %}{% if attesa %}<input type="hidden" name="attesa" value="{{ attesa }}">{% endif %}
+    <input type="search" name="cerca" value="{{ cerca }}" aria-label="Cerca per oggetto o numero" placeholder="Oggetto o numero"><button class="secondario">Cerca</button></form>
+</div>
+{% if attesa %}<p class="filtro">In attesa di: <strong>{{ attesa }}</strong> <a href="{% querystring attesa=None pagina=None %}">Mostra tutte</a></p>{% endif %}
+{% if pagina.object_list %}
+<div class="scorri"><table>
+<thead><tr><th>N.</th><th>Oggetto</th><th>Richiedente</th><th>Stato</th><th>In attesa di</th><th>Aggiornata</th></tr></thead>
+<tbody>{% for r in pagina %}<tr>
+  <td>{{ r.pk }}</td><td><a href="{{ r.get_absolute_url }}">{{ r.titolo|default:r.processo.nome }}</a></td>
+  <td>{{ r.richiedente|persona }}</td><td><span class="stato {{ r.stato }}">{{ r.stato_leggibile }}</span></td>
+  <td>{% if r.stato == "in_corso" %}{% for a in r.attive %}{{ a.nome }} ({{ a.in_attesa_di }}){% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</td>
+  <td>{{ r.aggiornata|date:"d/m/Y H:i" }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if pagina.paginator.num_pages > 1 %}<nav class="pagine" aria-label="Pagine">
+  {% if pagina.has_previous %}<a href="{% querystring pagina=pagina.previous_page_number %}">Precedente</a>{% endif %}
+  <span>Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a href="{% querystring pagina=pagina.next_page_number %}">Successiva</a>{% endif %}</nav>{% endif %}
+{% else %}<p class="vuoto">Nessuna richiesta trovata.</p>{% endif %}
+{% endblock %}

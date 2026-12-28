@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load static %}
+{% block titolo %}Aiuto{% endblock %}
+{% block classe %}aiuto{% endblock %}
+{% block contenuto %}
+<nav class="indice" aria-label="Argomenti">
+  <label for="cerca-aiuto">Cerca nell'aiuto</label><input id="cerca-aiuto" type="search" autocomplete="off">
+  <p id="esito-ricerca" class="tenue" role="status"></p>
+  {% for gruppo, sezioni in gruppi.items %}<h2>{{ gruppo }}</h2><ul>{% for codice, titolo, _ in sezioni %}<li><a href="#{{ codice }}">{{ titolo }}</a></li>{% endfor %}</ul>{% endfor %}
+  <h2>Programma</h2><ul><li><a href="#novita">Novità delle versioni</a></li></ul>
+</nav>
+<div class="guida">
+  <h1>Aiuto</h1>
+  {% for gruppo, sezioni in gruppi.items %}{% for codice, titolo, pagina in sezioni %}<section id="{{ codice }}" tabindex="-1"><h2>{{ titolo }}</h2>
+{% include pagina %}</section>{% endfor %}{% endfor %}
+  <section id="novita" tabindex="-1"><h2>Novità delle versioni</h2>
+  {% for numero, data, voci, installata in novita %}<h3>Versione {{ numero }}{% if numero == versione %}, quella che usi{% endif %}</h3>
+  <p class="tenue">{{ data }}{% if installata and user.is_staff %}, installata qui il {{ installata|date:"j F Y, H:i"|lower }}{% endif %}</p>
+  <ul>{% for voce in voci %}<li>{{ voce }}</li>{% endfor %}</ul>{% endfor %}</section>
+</div>
+<script type="module" src="{% static 'processi/aiuto.js' %}"></script>
+{% endblock %}

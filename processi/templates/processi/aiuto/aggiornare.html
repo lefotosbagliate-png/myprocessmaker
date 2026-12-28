@@ -1,0 +1,15 @@
+<p>Adesso usi la versione <strong>{{ versione }}</strong>.</p>
+<ol>
+<li>Ferma il programma con Ctrl+C.</li>
+<li>Trascina lo zip della nuova versione sull'icona di <code>aggiorna.bat</code>, nella cartella che contiene i tuoi dati. Su Linux scrivi <code>./aggiorna.sh nuovo.zip</code>.</li>
+<li>Quando leggi «Versione … installata», avvia il programma come sempre.</li>
+</ol>
+<p>Non serve copiare a mano i dati. Il programma:</p>
+<ul>
+<li>fa da solo una copia di sicurezza nella cartella <code>backup</code>; se non ci riesce, non aggiorna niente;</li>
+<li>confronta ogni riga dell'archivio e gli allegati con quelli di prima, e tiene i dati aggiornati solo se non manca niente;</li>
+<li>se un passaggio non riesce, rimette la versione di prima con i suoi dati;</li>
+<li>conserva i file della versione precedente in <code>versioni-precedenti</code>.</li>
+</ul>
+<h3>Tornare alla versione precedente</h3>
+<p>I dati già aggiornati non si aprono con una versione più vecchia. Ferma il programma, apri il Prompt dei comandi nella sua cartella e scrivi <code>aggiorna.bat indietro</code>; poi avvia <code>ripristina.bat</code> e scegli la copia fatta prima dell'aggiornamento. Quello che è stato inserito dopo resta da parte, ma non si vede più nel programma.</p>

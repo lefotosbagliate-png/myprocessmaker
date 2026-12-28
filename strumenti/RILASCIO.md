@@ -1,0 +1,11 @@
+# Prima di consegnare una versione
+
+1. Cambia il numero in `processi/versione.py` e descrivi la versione in `processi/novita.py`.
+2. Aggiorna l'aiuto in `processi/templates/processi/aiuto/` e, se serve, `LEGGIMI.md`.
+3. Le migrazioni già consegnate non si toccano: se ne aggiungono di nuove. Se una cambia apposta valori già inseriti, dichiaralo in
+   `CAMBIATI_APPOSTA` (`processi/aggiornamento.py`) e spiegalo nelle novità; poi svuotalo nella versione seguente.
+4. Se cambia un processo fornito, aggiungi l'impronta di quello precedente a `VERSIONI_SUPERATE` in `prepara.py`.
+5. Prove: `manage.py test` e `manage.py makemigrations --check`, anche su PostgreSQL.
+6. `python strumenti/crea_pacchetto.py <sorgenti> versioni`
+7. `python strumenti/prova_aggiornamento.py <python del venv> versioni/<nuovo>.zip versioni/<ogni precedente>.zip`: deve riuscire da tutte.
+8. Copia il pacchetto anche come `myprocessmaker.zip`. Non cancellare i pacchetti in `versioni/`: servono al passo 7.

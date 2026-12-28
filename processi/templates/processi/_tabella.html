@@ -1,0 +1,6 @@
+<div class="scorri tabella" data-tabella="{{ nome }}"><table>
+<thead><tr>{% for c in colonne %}<th scope="col"{% if c.tipo == "importo" or c.tipo == "numero" %} class="destra"{% endif %}>{{ c.etichetta }}{% if not c.obbligatorio and c.tipo != "casella" and c.formula is None %} <span class="tenue">(facoltativo)</span>{% endif %}</th>{% endfor %}<td></td></tr></thead>
+<tbody>{% for numero, riga in righe %}{% include "processi/_riga_tabella.html" %}{% endfor %}</tbody>
+{% if con_totali %}<tfoot><tr>{% for c in colonne %}<td{% if c.totale %} class="destra" data-totale="{{ c.nome }}" data-tipo="{{ c.tipo }}" aria-label="Totale {{ c.etichetta }}"{% endif %}></td>{% endfor %}<td></td></tr></tfoot>{% endif %}
+</table><template>{% include "processi/_riga_tabella.html" with numero="__N__" riga=modello %}</template></div>
+<button type="button" class="secondario piccolo" data-aggiungi>Aggiungi riga</button>

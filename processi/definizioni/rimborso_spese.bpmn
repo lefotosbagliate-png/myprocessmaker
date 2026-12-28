@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definizioni" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="collaborazione">
+    <bpmn:participant id="ufficio" name="Ufficio" processRef="rimborso_spese"/>
+  </bpmn:collaboration>
+  <bpmn:process id="rimborso_spese" name="Rimborso spese" isExecutable="true">
+    <bpmn:laneSet id="corsie">
+      <bpmn:lane id="corsia_0" name="Richiedente">
+        <bpmn:flowNodeRef>inizio</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compila</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_1" name="Ragioneria">
+        <bpmn:flowNodeRef>controllo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_controllo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>liquida</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_rimborsata</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_2" name="Responsabile">
+        <bpmn:flowNodeRef>decisione</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_decisione</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_rifiutata</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="inizio" name="Inizio">
+      <bpmn:outgoing>f01_inizio_compila</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compila" name="Compila la nota spese">
+      <bpmn:incoming>f01_inizio_compila</bpmn:incoming>
+      <bpmn:incoming>f05_gw_controllo_compila</bpmn:incoming>
+      <bpmn:incoming>f08_gw_decisione_compila</bpmn:incoming>
+      <bpmn:outgoing>f02_compila_controllo</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="controllo" name="Controlla i giustificativi">
+      <bpmn:incoming>f02_compila_controllo</bpmn:incoming>
+      <bpmn:outgoing>f03_controllo_gw_controllo</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_controllo" name="Tutto in regola?" default="f05_gw_controllo_compila">
+      <bpmn:incoming>f03_controllo_gw_controllo</bpmn:incoming>
+      <bpmn:outgoing>f04_gw_controllo_decisione</bpmn:outgoing>
+      <bpmn:outgoing>f05_gw_controllo_compila</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="decisione" name="Decide sul rimborso">
+      <bpmn:incoming>f04_gw_controllo_decisione</bpmn:incoming>
+      <bpmn:outgoing>f06_decisione_gw_decisione</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_decisione" name="Esito?" default="f09_gw_decisione_fine_rifiutata">
+      <bpmn:incoming>f06_decisione_gw_decisione</bpmn:incoming>
+      <bpmn:outgoing>f07_gw_decisione_liquida</bpmn:outgoing>
+      <bpmn:outgoing>f08_gw_decisione_compila</bpmn:outgoing>
+      <bpmn:outgoing>f09_gw_decisione_fine_rifiutata</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="fine_rifiutata" name="Rifiutata">
+      <bpmn:incoming>f09_gw_decisione_fine_rifiutata</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="liquida" name="Liquida il rimborso">
+      <bpmn:incoming>f07_gw_decisione_liquida</bpmn:incoming>
+      <bpmn:outgoing>f10_liquida_fine_rimborsata</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="fine_rimborsata" name="Rimborsata">
+      <bpmn:incoming>f10_liquida_fine_rimborsata</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f01_inizio_compila" sourceRef="inizio" targetRef="compila"/>
+    <bpmn:sequenceFlow id="f02_compila_controllo" sourceRef="compila" targetRef="controllo"/>
+    <bpmn:sequenceFlow id="f03_controllo_gw_controllo" sourceRef="controllo" targetRef="gw_controllo"/>
+    <bpmn:sequenceFlow id="f04_gw_controllo_decisione" sourceRef="gw_controllo" targetRef="decisione" name="sì"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">controllo_esito == 'regolare'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f05_gw_controllo_compila" sourceRef="gw_controllo" targetRef="compila" name="da integrare"/>
+    <bpmn:sequenceFlow id="f06_decisione_gw_decisione" sourceRef="decisione" targetRef="gw_decisione"/>
+    <bpmn:sequenceFlow id="f07_gw_decisione_liquida" sourceRef="gw_decisione" targetRef="liquida" name="approva"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'approva'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f08_gw_decisione_compila" sourceRef="gw_decisione" targetRef="compila" name="rimanda"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'rimanda'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f09_gw_decisione_fine_rifiutata" sourceRef="gw_decisione" targetRef="fine_rifiutata" name="rifiuta"/>
+    <bpmn:sequenceFlow id="f10_liquida_fine_rimborsata" sourceRef="liquida" targetRef="fine_rimborsata"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagramma"><bpmndi:BPMNPlane id="piano" bpmnElement="collaborazione">
+    <bpmndi:BPMNShape id="ufficio_di" bpmnElement="ufficio" isHorizontal="true"><dc:Bounds x="120" y="80" width="1050" height="450"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_0_di" bpmnElement="corsia_0" isHorizontal="true"><dc:Bounds x="150" y="80" width="1020" height="150"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_1_di" bpmnElement="corsia_1" isHorizontal="true"><dc:Bounds x="150" y="230" width="1020" height="150"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_2_di" bpmnElement="corsia_2" isHorizontal="true"><dc:Bounds x="150" y="380" width="1020" height="150"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="inizio_di" bpmnElement="inizio"><dc:Bounds x="182" y="142" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="compila_di" bpmnElement="compila"><dc:Bounds x="255" y="125" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="controllo_di" bpmnElement="controllo"><dc:Bounds x="255" y="275" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_controllo_di" bpmnElement="gw_controllo" isMarkerVisible="true"><dc:Bounds x="455" y="285" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="385" y="338" width="85" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="decisione_di" bpmnElement="decisione"><dc:Bounds x="425" y="425" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_decisione_di" bpmnElement="gw_decisione" isMarkerVisible="true"><dc:Bounds x="655" y="435" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="585" y="488" width="85" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_rifiutata_di" bpmnElement="fine_rifiutata"><dc:Bounds x="812" y="442" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="790" y="482" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="liquida_di" bpmnElement="liquida"><dc:Bounds x="885" y="275" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_rimborsata_di" bpmnElement="fine_rimborsata"><dc:Bounds x="1062" y="292" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1040" y="332" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="f01_inizio_compila_di" bpmnElement="f01_inizio_compila"><di:waypoint x="218" y="160"/><di:waypoint x="255" y="160"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f02_compila_controllo_di" bpmnElement="f02_compila_controllo"><di:waypoint x="310" y="195"/><di:waypoint x="310" y="275"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f03_controllo_gw_controllo_di" bpmnElement="f03_controllo_gw_controllo"><di:waypoint x="365" y="310"/><di:waypoint x="455" y="310"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f04_gw_controllo_decisione_di" bpmnElement="f04_gw_controllo_decisione"><di:waypoint x="480" y="335"/><di:waypoint x="480" y="425"/><bpmndi:BPMNLabel><dc:Bounds x="486" y="343" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f05_gw_controllo_compila_di" bpmnElement="f05_gw_controllo_compila"><di:waypoint x="480" y="285"/><di:waypoint x="480" y="97"/><di:waypoint x="310" y="97"/><di:waypoint x="310" y="125"/><bpmndi:BPMNLabel><dc:Bounds x="486" y="265" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f06_decisione_gw_decisione_di" bpmnElement="f06_decisione_gw_decisione"><di:waypoint x="535" y="460"/><di:waypoint x="655" y="460"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f07_gw_decisione_liquida_di" bpmnElement="f07_gw_decisione_liquida"><di:waypoint x="680" y="485"/><di:waypoint x="680" y="520"/><di:waypoint x="940" y="520"/><di:waypoint x="940" y="345"/><bpmndi:BPMNLabel><dc:Bounds x="686" y="495" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f08_gw_decisione_compila_di" bpmnElement="f08_gw_decisione_compila"><di:waypoint x="680" y="435"/><di:waypoint x="680" y="97"/><di:waypoint x="310" y="97"/><di:waypoint x="310" y="125"/><bpmndi:BPMNLabel><dc:Bounds x="686" y="415" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f09_gw_decisione_fine_rifiutata_di" bpmnElement="f09_gw_decisione_fine_rifiutata"><di:waypoint x="705" y="460"/><di:waypoint x="812" y="460"/><bpmndi:BPMNLabel><dc:Bounds x="709" y="442" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f10_liquida_fine_rimborsata_di" bpmnElement="f10_liquida_fine_rimborsata"><di:waypoint x="995" y="310"/><di:waypoint x="1062" y="310"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>

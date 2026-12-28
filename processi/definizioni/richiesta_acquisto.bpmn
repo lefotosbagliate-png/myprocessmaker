@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="definizioni" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="collaborazione">
+    <bpmn:participant id="ufficio" name="Ufficio" processRef="richiesta_acquisto"/>
+  </bpmn:collaboration>
+  <bpmn:process id="richiesta_acquisto" name="Richiesta di acquisto" isExecutable="true">
+    <bpmn:laneSet id="corsie">
+      <bpmn:lane id="corsia_0" name="Richiedente">
+        <bpmn:flowNodeRef>inizio</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>compila</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>conferma</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_chiusa</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_1" name="Ragioneria">
+        <bpmn:flowNodeRef>verifica_copertura</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_copertura</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_2" name="Responsabile">
+        <bpmn:flowNodeRef>decisione</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_decisione</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_rifiutata</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_3" name="Seconda firma">
+        <bpmn:flowNodeRef>seconda_firma</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_seconda</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>fine_rifiutata_2</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="corsia_4" name="Ufficio acquisti">
+        <bpmn:flowNodeRef>conferma_importo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_importo</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>registra_ordine</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="inizio" name="Inizio">
+      <bpmn:outgoing>f01_inizio_compila</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="compila" name="Compila e invia">
+      <bpmn:incoming>f01_inizio_compila</bpmn:incoming>
+      <bpmn:incoming>f05_gw_copertura_compila</bpmn:incoming>
+      <bpmn:incoming>f09_gw_decisione_compila</bpmn:incoming>
+      <bpmn:incoming>f13_gw_seconda_compila</bpmn:incoming>
+      <bpmn:incoming>f17_gw_importo_compila</bpmn:incoming>
+      <bpmn:outgoing>f02_compila_verifica_copertura</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="verifica_copertura" name="Verifica la copertura">
+      <bpmn:incoming>f02_compila_verifica_copertura</bpmn:incoming>
+      <bpmn:outgoing>f03_verifica_copertura_gw_copertura</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_copertura" name="Copertura?" default="f05_gw_copertura_compila">
+      <bpmn:incoming>f03_verifica_copertura_gw_copertura</bpmn:incoming>
+      <bpmn:outgoing>f04_gw_copertura_decisione</bpmn:outgoing>
+      <bpmn:outgoing>f05_gw_copertura_compila</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="decisione" name="Decide sulla richiesta">
+      <bpmn:incoming>f04_gw_copertura_decisione</bpmn:incoming>
+      <bpmn:outgoing>f06_decisione_gw_decisione</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_decisione" name="Esito?" default="f10_gw_decisione_fine_rifiutata">
+      <bpmn:incoming>f06_decisione_gw_decisione</bpmn:incoming>
+      <bpmn:outgoing>f07_gw_decisione_seconda_firma</bpmn:outgoing>
+      <bpmn:outgoing>f08_gw_decisione_conferma_importo</bpmn:outgoing>
+      <bpmn:outgoing>f09_gw_decisione_compila</bpmn:outgoing>
+      <bpmn:outgoing>f10_gw_decisione_fine_rifiutata</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="fine_rifiutata" name="Rifiutata">
+      <bpmn:incoming>f10_gw_decisione_fine_rifiutata</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="fine_rifiutata_2" name="Rifiutata">
+      <bpmn:incoming>f14_gw_seconda_fine_rifiutata_2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="seconda_firma" name="Seconda firma">
+      <bpmn:incoming>f07_gw_decisione_seconda_firma</bpmn:incoming>
+      <bpmn:outgoing>f11_seconda_firma_gw_seconda</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_seconda" name="Esito seconda firma?" default="f14_gw_seconda_fine_rifiutata_2">
+      <bpmn:incoming>f11_seconda_firma_gw_seconda</bpmn:incoming>
+      <bpmn:outgoing>f12_gw_seconda_conferma_importo</bpmn:outgoing>
+      <bpmn:outgoing>f13_gw_seconda_compila</bpmn:outgoing>
+      <bpmn:outgoing>f14_gw_seconda_fine_rifiutata_2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="conferma_importo" name="Conferma fornitore e importo">
+      <bpmn:incoming>f08_gw_decisione_conferma_importo</bpmn:incoming>
+      <bpmn:incoming>f12_gw_seconda_conferma_importo</bpmn:incoming>
+      <bpmn:outgoing>f15_conferma_importo_gw_importo</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_importo" name="Entro l'importo approvato?" default="f17_gw_importo_compila">
+      <bpmn:incoming>f15_conferma_importo_gw_importo</bpmn:incoming>
+      <bpmn:outgoing>f16_gw_importo_registra_ordine</bpmn:outgoing>
+      <bpmn:outgoing>f17_gw_importo_compila</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="registra_ordine" name="Registra l'ordine">
+      <bpmn:incoming>f16_gw_importo_registra_ordine</bpmn:incoming>
+      <bpmn:outgoing>f18_registra_ordine_conferma</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="conferma" name="Conferma e chiude">
+      <bpmn:incoming>f18_registra_ordine_conferma</bpmn:incoming>
+      <bpmn:outgoing>f19_conferma_fine_chiusa</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="fine_chiusa" name="Chiusa">
+      <bpmn:incoming>f19_conferma_fine_chiusa</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f01_inizio_compila" sourceRef="inizio" targetRef="compila"/>
+    <bpmn:sequenceFlow id="f02_compila_verifica_copertura" sourceRef="compila" targetRef="verifica_copertura"/>
+    <bpmn:sequenceFlow id="f03_verifica_copertura_gw_copertura" sourceRef="verifica_copertura" targetRef="gw_copertura"/>
+    <bpmn:sequenceFlow id="f04_gw_copertura_decisione" sourceRef="gw_copertura" targetRef="decisione" name="copertura presente"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">copertura == 'presente'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f05_gw_copertura_compila" sourceRef="gw_copertura" targetRef="compila" name="copertura assente"/>
+    <bpmn:sequenceFlow id="f06_decisione_gw_decisione" sourceRef="decisione" targetRef="gw_decisione"/>
+    <bpmn:sequenceFlow id="f07_gw_decisione_seconda_firma" sourceRef="gw_decisione" targetRef="seconda_firma" name="approva, sopra soglia"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'approva' and importo_cent &gt; soglia_cent</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f08_gw_decisione_conferma_importo" sourceRef="gw_decisione" targetRef="conferma_importo" name="approva"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'approva' and importo_cent &lt;= soglia_cent</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f09_gw_decisione_compila" sourceRef="gw_decisione" targetRef="compila" name="da correggere"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito == 'rimanda'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f10_gw_decisione_fine_rifiutata" sourceRef="gw_decisione" targetRef="fine_rifiutata" name="rifiuta"/>
+    <bpmn:sequenceFlow id="f11_seconda_firma_gw_seconda" sourceRef="seconda_firma" targetRef="gw_seconda"/>
+    <bpmn:sequenceFlow id="f12_gw_seconda_conferma_importo" sourceRef="gw_seconda" targetRef="conferma_importo" name="approva"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito_seconda == 'approva'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f13_gw_seconda_compila" sourceRef="gw_seconda" targetRef="compila" name="da correggere"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">esito_seconda == 'rimanda'</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f14_gw_seconda_fine_rifiutata_2" sourceRef="gw_seconda" targetRef="fine_rifiutata_2" name="rifiuta"/>
+    <bpmn:sequenceFlow id="f15_conferma_importo_gw_importo" sourceRef="conferma_importo" targetRef="gw_importo"/>
+    <bpmn:sequenceFlow id="f16_gw_importo_registra_ordine" sourceRef="gw_importo" targetRef="registra_ordine" name="sì"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">importo_effettivo_cent &lt;= importo_cent</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f17_gw_importo_compila" sourceRef="gw_importo" targetRef="compila" name="no, da riapprovare"/>
+    <bpmn:sequenceFlow id="f18_registra_ordine_conferma" sourceRef="registra_ordine" targetRef="conferma"/>
+    <bpmn:sequenceFlow id="f19_conferma_fine_chiusa" sourceRef="conferma" targetRef="fine_chiusa"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagramma"><bpmndi:BPMNPlane id="piano" bpmnElement="collaborazione">
+    <bpmndi:BPMNShape id="ufficio_di" bpmnElement="ufficio" isHorizontal="true"><dc:Bounds x="120" y="80" width="1460" height="700"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_0_di" bpmnElement="corsia_0" isHorizontal="true"><dc:Bounds x="150" y="80" width="1430" height="140"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_1_di" bpmnElement="corsia_1" isHorizontal="true"><dc:Bounds x="150" y="220" width="1430" height="140"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_2_di" bpmnElement="corsia_2" isHorizontal="true"><dc:Bounds x="150" y="360" width="1430" height="140"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_3_di" bpmnElement="corsia_3" isHorizontal="true"><dc:Bounds x="150" y="500" width="1430" height="140"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="corsia_4_di" bpmnElement="corsia_4" isHorizontal="true"><dc:Bounds x="150" y="640" width="1430" height="140"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="inizio_di" bpmnElement="inizio"><dc:Bounds x="182" y="132" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="compila_di" bpmnElement="compila"><dc:Bounds x="275" y="115" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="verifica_copertura_di" bpmnElement="verifica_copertura"><dc:Bounds x="275" y="255" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_copertura_di" bpmnElement="gw_copertura"><dc:Bounds x="465" y="265" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="decisione_di" bpmnElement="decisione"><dc:Bounds x="435" y="395" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_decisione_di" bpmnElement="gw_decisione"><dc:Bounds x="625" y="405" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_rifiutata_di" bpmnElement="fine_rifiutata"><dc:Bounds x="762" y="374" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_rifiutata_2_di" bpmnElement="fine_rifiutata_2"><dc:Bounds x="962" y="514" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="seconda_firma_di" bpmnElement="seconda_firma"><dc:Bounds x="595" y="535" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_seconda_di" bpmnElement="gw_seconda"><dc:Bounds x="835" y="545" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="conferma_importo_di" bpmnElement="conferma_importo"><dc:Bounds x="1025" y="675" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="gw_importo_di" bpmnElement="gw_importo"><dc:Bounds x="1205" y="685" width="50" height="50"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="registra_ordine_di" bpmnElement="registra_ordine"><dc:Bounds x="1335" y="675" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="conferma_di" bpmnElement="conferma"><dc:Bounds x="1335" y="115" width="110" height="70"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNShape id="fine_chiusa_di" bpmnElement="fine_chiusa"><dc:Bounds x="1502" y="132" width="36" height="36"/></bpmndi:BPMNShape>
+    <bpmndi:BPMNEdge id="f01_inizio_compila_di" bpmnElement="f01_inizio_compila"><di:waypoint x="218" y="150"/><di:waypoint x="275" y="150"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f02_compila_verifica_copertura_di" bpmnElement="f02_compila_verifica_copertura"><di:waypoint x="330" y="185"/><di:waypoint x="330" y="255"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f03_verifica_copertura_gw_copertura_di" bpmnElement="f03_verifica_copertura_gw_copertura"><di:waypoint x="385" y="290"/><di:waypoint x="465" y="290"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f04_gw_copertura_decisione_di" bpmnElement="f04_gw_copertura_decisione"><di:waypoint x="490" y="315"/><di:waypoint x="490" y="395"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f05_gw_copertura_compila_di" bpmnElement="f05_gw_copertura_compila"><di:waypoint x="490" y="265"/><di:waypoint x="490" y="95"/><di:waypoint x="330" y="95"/><di:waypoint x="330" y="115"/><bpmndi:BPMNLabel><dc:Bounds x="496" y="237" width="84" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f06_decisione_gw_decisione_di" bpmnElement="f06_decisione_gw_decisione"><di:waypoint x="545" y="430"/><di:waypoint x="625" y="430"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f07_gw_decisione_seconda_firma_di" bpmnElement="f07_gw_decisione_seconda_firma"><di:waypoint x="650" y="455"/><di:waypoint x="650" y="535"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f08_gw_decisione_conferma_importo_di" bpmnElement="f08_gw_decisione_conferma_importo"><di:waypoint x="675" y="430"/><di:waypoint x="1080" y="430"/><di:waypoint x="1080" y="675"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f09_gw_decisione_compila_di" bpmnElement="f09_gw_decisione_compila"><di:waypoint x="650" y="405"/><di:waypoint x="650" y="95"/><di:waypoint x="330" y="95"/><di:waypoint x="330" y="115"/><bpmndi:BPMNLabel><dc:Bounds x="656" y="377" width="84" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f10_gw_decisione_fine_rifiutata_di" bpmnElement="f10_gw_decisione_fine_rifiutata"><di:waypoint x="675" y="430"/><di:waypoint x="695" y="430"/><di:waypoint x="695" y="392"/><di:waypoint x="762" y="392"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f11_seconda_firma_gw_seconda_di" bpmnElement="f11_seconda_firma_gw_seconda"><di:waypoint x="705" y="570"/><di:waypoint x="835" y="570"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f12_gw_seconda_conferma_importo_di" bpmnElement="f12_gw_seconda_conferma_importo"><di:waypoint x="885" y="570"/><di:waypoint x="1080" y="570"/><di:waypoint x="1080" y="675"/><bpmndi:BPMNLabel><dc:Bounds x="1086" y="600" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f13_gw_seconda_compila_di" bpmnElement="f13_gw_seconda_compila"><di:waypoint x="860" y="545"/><di:waypoint x="860" y="95"/><di:waypoint x="330" y="95"/><di:waypoint x="330" y="115"/><bpmndi:BPMNLabel><dc:Bounds x="866" y="517" width="84" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f14_gw_seconda_fine_rifiutata_2_di" bpmnElement="f14_gw_seconda_fine_rifiutata_2"><di:waypoint x="885" y="570"/><di:waypoint x="905" y="570"/><di:waypoint x="905" y="532"/><di:waypoint x="962" y="532"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f15_conferma_importo_gw_importo_di" bpmnElement="f15_conferma_importo_gw_importo"><di:waypoint x="1135" y="710"/><di:waypoint x="1205" y="710"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f16_gw_importo_registra_ordine_di" bpmnElement="f16_gw_importo_registra_ordine"><di:waypoint x="1255" y="710"/><di:waypoint x="1335" y="710"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f17_gw_importo_compila_di" bpmnElement="f17_gw_importo_compila"><di:waypoint x="1230" y="685"/><di:waypoint x="1230" y="95"/><di:waypoint x="330" y="95"/><di:waypoint x="330" y="115"/><bpmndi:BPMNLabel><dc:Bounds x="1236" y="657" width="84" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f18_registra_ordine_conferma_di" bpmnElement="f18_registra_ordine_conferma"><di:waypoint x="1390" y="675"/><di:waypoint x="1390" y="185"/></bpmndi:BPMNEdge>
+    <bpmndi:BPMNEdge id="f19_conferma_fine_chiusa_di" bpmnElement="f19_conferma_fine_chiusa"><di:waypoint x="1445" y="150"/><di:waypoint x="1502" y="150"/></bpmndi:BPMNEdge>
+  </bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
