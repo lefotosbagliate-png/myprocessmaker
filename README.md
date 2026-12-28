@@ -22,7 +22,7 @@ Funziona su **Windows e Linux** in un `venv`, senza Docker, con SQLite o Postgre
 
 Serve Python 3.10 o successivo e, al primo avvio, internet.
 
-1. Scarica `myprocessmaker-1.0.1.zip` dalla pagina delle versioni di questo repository ed estrailo.
+1. Scarica il programma da [Releases](https://github.com/lefotosbagliate-png/myprocessmaker/releases), oppure da «Code», «Download ZIP», ed estrailo.
 2. Avvia `prova.bat` su Windows o `./prova.sh` su Linux.
 3. Si apre il browser su <http://127.0.0.1:8000/>, con quattro procedure pronte, utenti e richieste inventati.
 
