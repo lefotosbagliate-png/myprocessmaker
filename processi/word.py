@@ -4,6 +4,7 @@ Titoli, elenchi, tabelle e numeri di pagina sono quelli veri di Word, così il f
 L'impaginazione è molto simile al PDF ma non identica: la decide Word.
 """
 
+import re
 from datetime import datetime, timezone
 from io import BytesIO
 
@@ -16,6 +17,7 @@ from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
 
 from .formati import ValoreTabella
+from .lingue import t
 from .stampa import SCALA_TITOLI, dimensioni_immagine, griglia, pesi_colonne, spezza, testo_semplice
 
 # Caratteri che ci sono in ogni Word, con le stesse misure di quelli del PDF.
@@ -110,11 +112,13 @@ class _Scrittore:
             for tabulazione in list(paragrafo.style.paragraph_format.tab_stops):
                 paragrafo.paragraph_format.tab_stops.add_tab_stop(tabulazione.position, WD_TAB_ALIGNMENT.CLEAR)
             paragrafo.paragraph_format.tab_stops.add_tab_stop(Pt(larghezza), WD_TAB_ALIGNMENT.RIGHT)
-            self.contorno(paragrafo, d.get("pie", "") + ("\tPagina " if numeri else ""))
-            if numeri:
-                self.numero(paragrafo, "PAGE")
-                self.contorno(paragrafo, " di ")
-                self.numero(paragrafo, "NUMPAGES")
+            pezzi = re.split(r"(\{n\}|\{totale\})", t("Pagina {n} di {totale}")) if numeri else [""]
+            self.contorno(paragrafo, d.get("pie", "") + ("\t" if numeri else "") + pezzi[0])
+            for pezzo in pezzi[1:]:
+                if pezzo in ("{n}", "{totale}"):
+                    self.numero(paragrafo, "PAGE" if pezzo == "{n}" else "NUMPAGES")
+                elif pezzo:
+                    self.contorno(paragrafo, pezzo)
         return larghezza
 
     def contorno(self, paragrafo, testo):

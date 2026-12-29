@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import aiuto, progettazione, prospetti, views
+from . import aiuto, progettazione, prospetti, scelta_lingua, views
 
 urlpatterns = [
     path("", views.home, name="home"),
@@ -23,6 +23,8 @@ urlpatterns = [
     path("documenti/<int:pk>/pdf/", views.documento_pdf, name="documento_pdf"),
     path("documenti/<int:pk>/word/", views.documento_word, name="documento_word"),
     path("in-funzione/", views.in_funzione_adesso, name="in_funzione"),
+    path("lingua/", scelta_lingua.cambia, name="cambia_lingua"),
+    path("lingua/<slug:codice>.js", scelta_lingua.catalogo, name="catalogo"),
     path("aiuto/", aiuto.aiuto, name="aiuto"),
     path("tabelle/", prospetti.tabella, name="tabelle"),
     path("tabelle/esporta/", prospetti.esporta, name="esporta_tabella"),

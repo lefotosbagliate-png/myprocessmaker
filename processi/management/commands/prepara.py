@@ -9,6 +9,7 @@ from django.contrib.auth.models import Group, Permission
 from django.core.management import BaseCommand, CommandError, call_command
 
 from processi import aggiornamento
+from processi.lingue import t
 from processi.management.commands import dati_prova
 from processi.models import PROGETTISTI, Bozza, Processo
 from processi.versione import numeri
@@ -44,7 +45,7 @@ class Command(BaseCommand):
             raise CommandError(str(errore)) from errore
         if settings.PROVA and prima and numeri(prima) < (1, 0, 1):
             dati_prova.reimposta_password()
-            self.stdout.write(f"La password degli utenti di prova adesso è {dati_prova.PASSWORD}")
+            self.stdout.write(t("La password degli utenti di prova adesso è {password}", password=dati_prova.PASSWORD))
         for codice, nome, descrizione in PROCESSI:
             self.carica_processo(codice, nome, descrizione)
         progettisti, creato = Group.objects.get_or_create(name=PROGETTISTI)
@@ -54,10 +55,10 @@ class Command(BaseCommand):
         if opzioni["senza_amministratore"] or get_user_model().objects.filter(is_superuser=True).exists():
             return
         if sys.stdin.isatty():
-            self.stdout.write("Crea l'utente che amministra il programma.")
+            self.stdout.write(t("Crea l'utente che amministra il programma."))
             call_command("createsuperuser")
         else:
-            self.stdout.write("Manca l'amministratore: esegui «python manage.py createsuperuser».")
+            self.stdout.write(t("Manca l'amministratore: esegui «python manage.py createsuperuser»."))
 
     def carica_processo(self, codice, nome, descrizione):
         """Carica un processo pronto, solo nell'ambiente di prova, o lo aggiorna se nessuno l'ha modificato."""
@@ -72,4 +73,4 @@ class Command(BaseCommand):
             return
         processo.bpmn, processo.moduli = bpmn, moduli
         processo.save()
-        self.stdout.write(f"Processo «{nome}» caricato.")
+        self.stdout.write(t("Processo «{nome}» caricato.", nome=nome))

@@ -25,6 +25,7 @@ from .definizione import (
     controlla_testo_email, esamina,
 )
 from .forms import ModuloAttivita
+from .lingue import in_lingua, t, tutte_le_unita
 from .models import (
     PROGETTISTI, AccountPosta, Bozza, Elenco, ImmagineDocumento, Processo, VersioneProcesso, controlla_elenchi,
     controlla_immagini, controlla_mittenti,
@@ -116,9 +117,9 @@ def importa(request):
         with transaction.atomic():
             bozza, avvisi = _importa(request)
     except DefinizioneNonValida as errore:
-        messages.error(request, f"Importazione non riuscita. {errore}")
+        messages.error(request, t("Importazione non riuscita. {errore}", errore=errore))
         return redirect("progettazione")
-    messages.success(request, "Processo importato in una bozza. Controllalo e poi pubblicalo.")
+    messages.success(request, t("Processo importato in una bozza. Controllalo e poi pubblicalo."))
     for avviso in avvisi:
         messages.warning(request, avviso)
     return redirect("editor", pk=bozza.pk)
@@ -129,7 +130,7 @@ def _importa(request):
     processo = Processo.objects.filter(codice=letto.codice).first()
     copia = request.POST.get("come") == "copia"
     if not copia and Bozza.objects.filter(codice=letto.codice).exists():
-        raise DefinizioneNonValida("Questo processo ha già una bozza: pubblicala o eliminala, oppure importa come processo nuovo.")
+        raise DefinizioneNonValida(t("Questo processo ha già una bozza: pubblicala o eliminala, oppure importa come processo nuovo."))
     if copia or not scambio.CODICE.fullmatch(letto.codice):
         nuovo_codice = _codice_libero(letto.nome)
         letto.bpmn, processo = scambio.cambia_codice(letto.bpmn, letto.codice, nuovo_codice), None
@@ -156,7 +157,7 @@ def _importa(request):
 def nuovo(request):
     nome = request.POST.get("nome", "").strip()[:200]
     if not nome:
-        messages.error(request, "Scrivi il nome del processo.")
+        messages.error(request, t("Scrivi il nome del processo."))
         return redirect("progettazione")
     codice = _codice_libero(nome)
     bozza = Bozza.objects.create(
@@ -185,6 +186,7 @@ def editor(request, pk):
         "ruoli": list(Group.objects.exclude(name=PROGETTISTI).order_by("name").values_list("name", flat=True)),
         "mittenti": [{"id": a.pk, "nome": str(a), "predefinito": a.predefinito}
                      for a in AccountPosta.objects.filter(attivo=True)],
+        "unita": tutte_le_unita(),
         "elenchi": [{"codice": e.codice, "nome": e.nome, "quanti": len(e.voci)} for e in Elenco.objects.all()],
         "iniziale": {"bpmn": bozza.bpmn, "moduli": bozza.moduli, "revisione": bozza.revisione, "codice": bozza.codice},
     })
@@ -202,10 +204,10 @@ def _salva(bozza, corpo, utente):
     """Scrive la bozza; restituisce una risposta di errore se non è possibile."""
     attesi = {"nome": str, "descrizione": str, "bpmn": str, "moduli": dict, "revisione": int}
     if any(not isinstance(corpo.get(chiave), tipo) for chiave, tipo in attesi.items()):
-        return JsonResponse({"errore": "I dati inviati non sono completi."}, status=400)
+        return JsonResponse({"errore": t("I dati inviati non sono completi.")}, status=400)
     if corpo["revisione"] != bozza.revisione:
-        return JsonResponse({"errore": "Questa bozza è stata modificata in un'altra finestra o da un'altra persona. "
-                                       "Ricarica la pagina per continuare."}, status=409)
+        return JsonResponse({"errore": t("Questa bozza è stata modificata in un'altra finestra o da un'altra persona. Ricarica la pagina per "
+                                         "continuare.")}, status=409)
     bozza.nome = corpo["nome"].strip()[:200] or bozza.nome
     bozza.descrizione, bozza.bpmn, bozza.moduli = corpo["descrizione"].strip(), corpo["bpmn"], corpo["moduli"]
     bozza.revisione += 1
@@ -272,15 +274,15 @@ def pubblica(request, pk):
         controlla_mittenti(moduli)
         controlla_elenchi(moduli)
         if esame.codice != bozza.codice:
-            raise DefinizioneNonValida(f"L'id del processo nel disegno deve essere «{bozza.codice}».")
+            raise DefinizioneNonValida(t("L'id del processo nel disegno deve essere «{codice}».", codice=bozza.codice))
     except DefinizioneNonValida as errore:
         return _errore_definizione(errore, bozza)
     processo.nome, processo.descrizione = bozza.nome, bozza.descrizione
     processo.bpmn, processo.moduli, processo.autore = bozza.bpmn, moduli, request.user
     processo.save()
     bozza.delete()
-    messages.success(request, f"«{processo.nome}» pubblicato. Vale per le richieste avviate da ora in poi. "
-                              "Per quelle già in corso cambiano solo i documenti da creare e la larghezza dei moduli.")
+    messages.success(request, t("«{nome}» pubblicato. Vale per le richieste avviate da ora in poi. Per quelle già in corso cambiano solo "
+                                "i documenti da creare e la larghezza dei moduli.", nome=processo.nome))
     return JsonResponse({"vai": "/progettazione/"})
 
 
@@ -291,15 +293,15 @@ def elimina(request, pk):
     """Elimina una bozza, dopo la conferma. Il processo pubblicato non cambia."""
     bozza = Bozza.objects.select_for_update().filter(pk=pk).first()
     if bozza is None:
-        messages.warning(request, "Questa bozza non c'è più: è già stata eliminata o pubblicata.")
+        messages.warning(request, t("Questa bozza non c'è più: è già stata eliminata o pubblicata."))
         return redirect("progettazione")
     if request.method == "GET":
         return render(request, "processi/elimina_bozza.html", {"bozza": bozza})
     if request.POST.get("revisione") != str(bozza.revisione):
-        messages.warning(request, "Nel frattempo la bozza è stata modificata. Controlla se vuoi ancora eliminarla.")
+        messages.warning(request, t("Nel frattempo la bozza è stata modificata. Controlla se vuoi ancora eliminarla."))
         return redirect("elimina_bozza", pk=pk)
     bozza.delete()
-    messages.success(request, f"Bozza di «{bozza.nome}» eliminata.")
+    messages.success(request, t("Bozza di «{nome}» eliminata.", nome=bozza.nome))
     return redirect("progettazione")
 
 
@@ -313,7 +315,7 @@ def riprendi(request, pk, versione):
     bozza.bpmn, bozza.moduli, bozza.aggiornata_da = scelta.bpmn, scelta.moduli, request.user
     bozza.revisione += 1
     bozza.save()
-    messages.success(request, f"La bozza ora contiene la versione {scelta.numero}.")
+    messages.success(request, t("La bozza ora contiene la versione {numero}.", numero=scelta.numero))
     return redirect("editor", pk=bozza.pk)
 
 
@@ -346,9 +348,10 @@ def anteprima_documento(request):
         controlla_immagini({"documenti": [documento]})
     except DefinizioneNonValida as errore:
         return _errore_definizione(errore)
-    if corpo.get("formato") == "word":
-        return HttpResponse(crea_docx(documento, _etichette(corpo)), content_type=TIPO_DOCX)
-    return HttpResponse(crea_pdf(documento, _etichette(corpo)), content_type="application/pdf")
+    with in_lingua():
+        if corpo.get("formato") == "word":
+            return HttpResponse(crea_docx(documento, _etichette(corpo)), content_type=TIPO_DOCX)
+        return HttpResponse(crea_pdf(documento, _etichette(corpo)), content_type="application/pdf")
 
 
 def _etichette(corpo):
@@ -376,7 +379,7 @@ class ModuloImmagine(forms.Form):
     def clean_file(self):
         file = self.cleaned_data["file"]
         if file.image.format not in {"PNG", "JPEG"} or file.size > 3 * 1024 * 1024:
-            raise forms.ValidationError("L'immagine deve essere PNG o JPEG e non superare 3 MB.")
+            raise forms.ValidationError(t("L'immagine deve essere PNG o JPEG e non superare 3 MB."))
         file.name = f"immagine.{file.image.format.lower()}"
         return file
 

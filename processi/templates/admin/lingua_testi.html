@@ -1,0 +1,15 @@
+{% extends "admin/base_site.html" %}{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'processi/lingue.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Amministrazione</a> › <a href="{% url 'lingue' %}">Lingue</a> › {{ scelta.nome }}</div>{% endblock %}
+{% block content %}<div id="content-main" class="lingue-admin">{% include "admin/lingua_schede.html" with scheda="testi" %}
+<form method="get" class="filtri"><label>Parte <select name="parte"><option value="">Tutte</option>{% for codice, nome in parti %}<option value="{{ codice }}"{% if codice == parte %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
+<label>Mostra <select name="mostra">{% for codice, nome in modi %}<option value="{{ codice }}"{% if codice == mostra %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
+<label>Cerca <input type="search" name="cerca" value="{{ cerca }}"></label> <button class="button">Filtra</button> <span class="quanti">Testi trovati: {{ pagina.paginator.count }}</span></form>
+<p class="help">{% if italiano %}Qui cambi le parole usate dal programma. Svuota una casella per tornare al testo originale.{% else %}Una casella vuota si legge in italiano. Se avevi cambiato una traduzione fornita con il programma, svuotala per tornare a quella.{% endif %} Lascia uguali i segni tra parentesi, graffe o angolari: al loro posto il programma mette i valori, i collegamenti e il grassetto.</p>
+{% if voci %}<form method="post">{% csrf_token %}<table class="testi"><thead><tr><th>Italiano</th><th>{{ scelta.nome }}</th></tr></thead><tbody>
+{% for v in voci %}<tr class="{% if v.errore %}errore{% elif not v.traduzione and not italiano %}manca{% elif v.modificato %}modificato{% endif %}"><td id="o-{{ v.chiave }}" lang="it">{{ v.originale }}</td>
+<td><textarea name="testo-{{ v.chiave }}" rows="{{ v.righe }}" lang="{{ scelta.codice }}" aria-labelledby="o-{{ v.chiave }}"{% if italiano %} placeholder="{{ v.originale }}"{% endif %}>{{ v.traduzione }}</textarea>
+{% if v.errore %}<p class="errornote">{{ v.errore }}</p>{% elif not v.traduzione and not italiano %}<p class="help">Da tradurre</p>{% elif v.modificato %}<p class="help">Modificato qui.{% if v.fornita %} Fornito con il programma: «{{ v.fornita }}»{% endif %}</p>{% endif %}</td></tr>{% endfor %}
+</tbody></table><div class="submit-row"><input type="submit" class="default" value="Salva questa pagina"></div></form>
+{% if pagina.has_other_pages %}<p class="paginator">{% if pagina.has_previous %}<a href="?{{ parametri }}&amp;pagina={{ pagina.previous_page_number }}">Precedente</a>{% endif %} Pagina {{ pagina.number }} di {{ pagina.paginator.num_pages }} {% if pagina.has_next %}<a href="?{{ parametri }}&amp;pagina={{ pagina.next_page_number }}">Successiva</a>{% endif %}</p>{% endif %}
+{% else %}<p>Nessun testo da mostrare.</p>{% endif %}</div>{% endblock %}

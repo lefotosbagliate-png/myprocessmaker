@@ -14,7 +14,7 @@
 {% include pagina %}</section>{% endfor %}{% endfor %}
   <section id="novita" tabindex="-1"><h2>Novità delle versioni</h2>
   {% for numero, data, voci, installata in novita %}<h3>Versione {{ numero }}{% if numero == versione %}, quella che usi{% endif %}</h3>
-  <p class="tenue">{{ data }}{% if installata and user.is_staff %}, installata qui il {{ installata|date:"j F Y, H:i"|lower }}{% endif %}</p>
+  <p class="tenue">{{ data }}{% if installata and user.is_staff %}, installata qui il {{ installata|giorno_ora }}{% endif %}</p>
   <ul>{% for voce in voci %}<li>{{ voce }}</li>{% endfor %}</ul>{% endfor %}</section>
 </div>
 <script type="module" src="{% static 'processi/aiuto.js' %}"></script>

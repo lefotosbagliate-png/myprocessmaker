@@ -29,12 +29,12 @@
   <h2>File</h2><div class="azioni"><button type="button" class="secondario" id="scarica-bpmn">Scarica il BPMN</button><button type="button" class="secondario" id="scarica-moduli">Scarica i moduli</button>
   <label class="bottone secondario">Carica un BPMN<input type="file" id="carica-bpmn" accept=".bpmn,.xml" class="nascosto"></label><label class="bottone secondario">Carica i moduli<input type="file" id="carica-moduli" accept=".json" class="nascosto"></label></div>
   <p>I moduli comprendono anche documenti, email e valori da impostare. Per avere tutto in un file, immagini comprese, <a id="esporta" href="{% url 'esporta_bozza' bozza.pk %}">esporta il processo</a>.</p>
-  {% if versioni %}<h2>Versioni pubblicate</h2><ul class="elenco">{% for v in versioni %}<li><div><strong>Versione {{ v.numero }}</strong><p class="tenue">{{ v.pubblicata_il|date:"j F Y, H:i"|lower }}{% if v.pubblicata_da %}, {{ v.pubblicata_da|persona }}{% endif %}</p></div>
+  {% if versioni %}<h2>Versioni pubblicate</h2><ul class="elenco">{% for v in versioni %}<li><div><strong>Versione {{ v.numero }}</strong><p class="tenue">{{ v.pubblicata_il|giorno_ora }}{% if v.pubblicata_da %}, {{ v.pubblicata_da|persona }}{% endif %}</p></div>
   <form method="post" action="{% url 'riprendi_versione' bozza.pk v.pk %}" data-sostituisce>{% csrf_token %}<button class="secondario">Riprendi nella bozza</button></form></li>{% endfor %}</ul>{% endif %}
   <p class="annulla"><a class="bottone pericolo" href="{% url 'elimina_bozza' bozza.pk %}">Elimina la bozza</a></p>
 </section>
 </div>
-{{ iniziale|json_script:"dati-iniziali" }}{{ ruoli|json_script:"ruoli" }}{{ mittenti|json_script:"mittenti" }}{{ elenchi|json_script:"elenchi" }}
+{{ iniziale|json_script:"dati-iniziali" }}{{ ruoli|json_script:"ruoli" }}{{ mittenti|json_script:"mittenti" }}{{ elenchi|json_script:"elenchi" }}{{ unita|json_script:"unita" }}
 <script src="{% static 'processi/vendor/bpmn-js/bpmn-modeler.production.min.js' %}"></script>
 <script type="module" src="{% static 'processi/editor/editor.js' %}"></script>
 {% endblock %}

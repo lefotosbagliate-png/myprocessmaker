@@ -1,6 +1,18 @@
 """Che cosa cambia in ogni versione, dalla più recente. Si legge nell'aiuto."""
 
+from datetime import date
+
 NOVITA = [
+    ("1.12.1", "29 dicembre 2026", [
+        "Corretto: scegliendo l'inglese come lingua predefinita prima del primo avvio, l'ambiente di prova restava senza le richieste di esempio. Se mancano, si aggiungono al prossimo avvio.",
+    ]),
+    ("1.12.0", "29 dicembre 2026", [
+        "Il programma è in italiano e in inglese. Ognuno sceglie la sua lingua dal menu in alto; quella predefinita si imposta dal pannello di controllo, e all'inizio è l'italiano.",
+        "I testi scritti da voi non vengono tradotti: nomi di procedure, campi, documenti, email e dati restano come sono.",
+        "In Amministrazione, «Lingue», l'amministratore cambia i testi, aggiunge lingue, importa ed esporta i file di lingua.",
+        "Date, numeri, valuta e unità di misura seguono la lingua di chi guarda. Cambia solo il modo di scriverli: nessun valore viene convertito.",
+        "In Progettazione, ai campi numerici si può dare un'unità di misura, per esempio giorni o km.",
+    ]),
     ("1.11.0", "29 dicembre 2026", [
         "Una nuova versione si installa dal pannello di controllo: scegli lo zip, leggi che cosa cambia e confermi. Il pannello ferma il programma, lo aggiorna con gli stessi controlli di aggiorna.bat e riavvia ciò che era avviato.",
         "Dal pannello si torna anche alla versione precedente, con i dati di allora. Prima di confermare vedi che cosa si perde; i dati di adesso restano in una copia.",
@@ -67,3 +79,11 @@ NOVITA = [
         "Nuovi campi nei moduli: campo calcolato, lista da un elenco e allegati multipli.",
     ]),
 ]
+
+MESI = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+
+
+def giorno(data):
+    """«29 dicembre 2026» come data, per scriverla nella lingua di chi legge."""
+    numero, mese, anno = data.split()
+    return date(int(anno), MESI.index(mese) + 1, int(numero))

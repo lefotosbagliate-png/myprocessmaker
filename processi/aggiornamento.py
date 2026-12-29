@@ -18,6 +18,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
 
 from . import backup, in_funzione
+from .lingue import t
 from .versione import VERSIONE, numeri
 
 # Dati che una versione cambia apposta: ("processi.Modello", "colonna"), oppure (…, None) per una tabella tolta.
@@ -64,19 +65,20 @@ def aggiorna(avviso=print):
     nostre = {n for n in lettore.applied_migrations if n[0] == "processi"}
     if nostre - set(lettore.graph.nodes) or (prima and numeri(prima) > numeri(VERSIONE)):
         raise ErroreAggiornamento(
-            f"I dati sono stati usati con una versione più recente del programma{f' ({prima})' if prima else ''}; questa è la {VERSIONE}. "
-            "Non li ho toccati. Usa la versione più recente, oppure ripristina una copia fatta con questa.")
+            t("I dati sono stati usati con una versione più recente del programma ({prima}); questa è la {versione}. Non li ho toccati. "
+              "Usa la versione più recente, oppure ripristina una copia fatta con questa.", prima=prima or "?", versione=VERSIONE))
     if prima == VERSIONE and not MigrationExecutor(connection).migration_plan(lettore.graph.leaf_nodes()):
         return
     if in_uso():
-        raise ErroreAggiornamento("Il programma è già avviato: fermalo con Ctrl+C prima di aggiornare i dati.")
+        raise ErroreAggiornamento(t("Il programma è già avviato: fermalo con Ctrl+C prima di aggiornare i dati."))
 
-    avviso(f"Aggiorno i dati {f'dalla versione {prima} ' if prima else ''}alla versione {VERSIONE}. Non chiudere questa finestra.")
+    avviso((t("Aggiorno i dati dalla versione {prima} alla versione {versione}.", prima=prima, versione=VERSIONE) if prima
+            else t("Aggiorno i dati alla versione {versione}.", versione=VERSIONE)) + " " + t("Non chiudere questa finestra."))
     try:
         copia = backup.crea()
     except (backup.ErroreBackup, OSError, DatabaseError) as errore:
-        raise ErroreAggiornamento(f"Non riesco a fare la copia di sicurezza, quindi non ho aggiornato niente. {errore}") from errore
-    avviso(f"Copia di sicurezza dei dati di prima: {copia}")
+        raise ErroreAggiornamento(t("Non riesco a fare la copia di sicurezza, quindi non ho aggiornato niente. {errore}", errore=errore)) from errore
+    avviso(t("Copia di sicurezza dei dati di prima: {copia}", copia=copia))
     try:
         if connection.vendor == "sqlite" and not connection.is_in_memory_db():
             righe, tabelle = _su_un_duplicato()
@@ -88,11 +90,11 @@ def aggiorna(avviso=print):
                 righe, tabelle = _migra_e_controlla()
     except Exception as errore:
         raise ErroreAggiornamento(
-            f"Aggiornamento non riuscito: i dati sono rimasti quelli di prima. {errore} "
-            "Puoi continuare con la versione precedente del programma.") from errore
-    avviso(f"Aggiornamento riuscito. Ho confrontato {righe} righe in {tabelle} tabelle: non manca niente.")
+            t("Aggiornamento non riuscito: i dati sono rimasti quelli di prima. {errore} Puoi continuare con la "
+              "versione precedente del programma.", errore=errore)) from errore
+    avviso(t("Aggiornamento riuscito. Ho confrontato {righe} righe in {tabelle} tabelle: non manca niente.", righe=righe, tabelle=tabelle))
     for problema in richieste_illeggibili():
-        avviso(f"Attenzione: {problema}")
+        avviso(t("Attenzione: {problema}", problema=problema))
     return prima or "0"
 
 
@@ -129,7 +131,7 @@ def _migra_e_controlla():
     connection.check_constraints()
     confronta(prima)
     if file_prima != _file():
-        raise ErroreAggiornamento("Gli allegati non sono più gli stessi.")
+        raise ErroreAggiornamento(t("Gli allegati non sono più gli stessi."))
     Versione.objects.get_or_create(numero=VERSIONE)
     return sum(len(chiavi) for chiavi, _ in prima.values()), len(prima)
 
@@ -168,16 +170,16 @@ def confronta(prima):
         if (nome, None) in CAMBIATI_APPOSTA:
             continue
         if nome not in dopo:
-            raise ErroreAggiornamento(f"Manca la tabella {nome}.")
+            raise ErroreAggiornamento(t("Manca la tabella {nome}.", nome=nome))
         colonne = [c for c in impronte if (nome, c) not in CAMBIATI_APPOSTA]
         presenti = {c.attname for c in dopo[nome]._meta.concrete_fields}
         if mancano := set(colonne) - presenti:
-            raise ErroreAggiornamento(f"Nella tabella {nome} mancano i dati di {', '.join(sorted(mancano))}.")
+            raise ErroreAggiornamento(t("Nella tabella {nome} mancano i dati di {mancano}.", nome=nome, mancano=', '.join(sorted(mancano))))
         trovate, nuove = _impronte(dopo[nome], colonne, chiavi)
         if perse := len(chiavi - trovate):
-            raise ErroreAggiornamento(f"Nella tabella {nome} mancano {perse} righe.")
+            raise ErroreAggiornamento(t("Nella tabella {nome} mancano {perse} righe.", nome=nome, perse=perse))
         if diverse := [c for c in colonne if nuove[c] != impronte[c]]:
-            raise ErroreAggiornamento(f"Nella tabella {nome} sono cambiati i valori di {', '.join(diverse)}.")
+            raise ErroreAggiornamento(t("Nella tabella {nome} sono cambiati i valori di {diverse}.", nome=nome, diverse=', '.join(diverse)))
 
 
 def richieste_illeggibili():
@@ -192,10 +194,10 @@ def richieste_illeggibili():
             for attivita in richiesta.attive:
                 ModuloAttivita(scheda=richiesta.scheda(attivita.codice), initial=richiesta.dati)
         except Exception as errore:
-            problemi.append(f"la richiesta n. {richiesta.pk} c'è, ma questa versione non riesce ad aprirla ({errore}).")
+            problemi.append(t("la richiesta n. {richiesta} c'è, ma questa versione non riesce ad aprirla ({errore}).", richiesta=richiesta.pk, errore=errore))
     for processo in Processo.objects.all():
         try:
             processo.full_clean()
         except Exception as errore:
-            problemi.append(f"il processo «{processo.nome}» va controllato in Progettazione ({errore}).")
+            problemi.append(t("il processo «{nome}» va controllato in Progettazione ({errore}).", nome=processo.nome, errore=errore))
     return problemi

@@ -3,7 +3,7 @@
 {% block contenuto %}
 <p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
 <div class="testata"><div><h1>{{ documento.titolo }}</h1>
-<p class="tenue">Creato il {{ documento.creato|date:"j F Y, H:i"|lower }}, al termine di «{{ documento.attivita.nome }}»</p></div>
+<p class="tenue">Creato il {{ documento.creato|giorno_ora }}, al termine di «{{ documento.attivita.nome }}»</p></div>
 <div class="azioni"><a class="bottone secondario" href="{% url 'documento_pdf' documento.pk %}" target="_blank">Apri a tutta pagina</a><a class="bottone" href="{% url 'documento_pdf' documento.pk %}?scarica">Scarica PDF</a>{% if documento.word %}<a class="bottone secondario" href="{% url 'documento_word' documento.pk %}">Scarica Word</a>{% endif %}</div></div>
 <iframe class="pdf" src="{% url 'documento_pdf' documento.pk %}" title="{{ documento.titolo }}"></iframe>
 {% endblock %}

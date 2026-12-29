@@ -1,0 +1,1 @@
+<p class="schede"><a href="{% url 'lingua' scelta.codice %}"{% if scheda == "testi" %} aria-current="page"{% endif %}>Testi</a> <a href="{% url 'formati_lingua' scelta.codice %}"{% if scheda == "formati" %} aria-current="page"{% endif %}>Formati</a> <a href="{% url 'esporta_lingua' scelta.codice %}">Esporta</a></p>

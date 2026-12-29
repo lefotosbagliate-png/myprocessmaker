@@ -1,0 +1,4 @@
+{% extends "admin/index.html" %}
+{% block content %}{% if user.is_superuser %}<div class="module"><table><caption><a class="section" href="{% url 'lingue' %}">Lingue e formati</a></caption>
+<tr><th scope="row"><a href="{% url 'lingue' %}">Lingue</a></th><td>Testi, date, valuta e unità di misura; file di lingua da importare ed esportare</td></tr></table></div>{% endif %}
+{{ block.super }}{% endblock %}

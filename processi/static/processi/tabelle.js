@@ -1,6 +1,7 @@
 // Moduli da compilare: righe delle tabelle, totali, campi calcolati e file da allegare.
 import { calcola } from "./calcoli.js";
-import { el, leggiImporto, scriviImporto } from "./editor/comuni.js";
+import { conUnita, conValuta, el, leggiImporto } from "./editor/comuni.js";
+import { CODICE, t } from "./lingua.js";
 
 const modulo = document.querySelector("form.modulo");
 const tabelle = [...modulo.querySelectorAll("[data-tabella]")];
@@ -17,7 +18,7 @@ function aggiorna() {
         if (uscita) return somma + Math.round((valori.get(uscita.dataset.calcolato) ?? 0) * (importo ? 100 : 1));
         return somma + ((importo ? leggiImporto(testo) : /^\s*\d+\s*$/.test(testo) ? Number(testo) : 0) ?? 0);
       }, 0);
-      cella.textContent = importo ? `${scriviImporto(somma)} €` : somma;
+      cella.textContent = importo ? conValuta(somma) : conUnita(somma, cella.dataset.unita);
       valori.set(`${nomeTabella}_${cella.dataset.totale}_totale`, importo ? somma / 100 : somma);
     }
   }
@@ -52,7 +53,7 @@ aggiorna();
 
 // --- file: più scelte si sommano, e ciò che è troppo grande si segnala prima di inviare
 const { massimoFile, massimoTutti, massimoQuanti } = modulo.dataset;
-const mega = (byte) => byte < 1024 * 1024 ? `${Math.ceil(byte / 1024)} kB` : `${(byte / 1024 / 1024).toLocaleString("it-IT", { maximumFractionDigits: 1 })} MB`;
+const mega = (byte) => byte < 1024 * 1024 ? `${Math.ceil(byte / 1024)} kB` : `${(byte / 1024 / 1024).toLocaleString(CODICE, { maximumFractionDigits: 1 })} MB`;
 
 for (const campo of modulo.querySelectorAll("input[type=file][multiple]")) {
   const elenco = el("ul", { className: "file-scelti" });
@@ -63,7 +64,7 @@ for (const campo of modulo.querySelectorAll("input[type=file][multiple]")) {
     for (const f of scelti) raccolta.items.add(f);
     campo.files = raccolta.files;
     elenco.replaceChildren(...scelti.map((f) => el("li", {}, `${f.name} (${mega(f.size)}) `, el("button", { type: "button", className: "link", ariaLabel: `Togli ${f.name}`,
-      onclick: () => { scelti = scelti.filter((x) => x !== f); mostra(); campo.focus(); } }, "Togli"))));
+      onclick: () => { scelti = scelti.filter((x) => x !== f); mostra(); campo.focus(); } }, t("Togli")))));
   };
   campo.addEventListener("change", () => {
     const uguale = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
@@ -75,9 +76,9 @@ for (const campo of modulo.querySelectorAll("input[type=file][multiple]")) {
 modulo.addEventListener("submit", (e) => {
   const campi = [...modulo.querySelectorAll("input[type=file]")], file = campi.flatMap((c) => [...c.files]);
   const grande = file.find((f) => f.size > Number(massimoFile)), tutti = file.reduce((somma, f) => somma + f.size, 0);
-  const problema = grande ? `«${grande.name}» supera ${mega(massimoFile)}.`
-    : campi.some((c) => c.files.length > Number(massimoQuanti)) ? `Puoi allegare al massimo ${massimoQuanti} file per campo.`
-      : tutti > Number(massimoTutti) ? `I file insieme superano ${mega(massimoTutti)}: togline qualcuno.` : null;
+  const problema = grande ? t("«{name}» supera {mega}.", { name: grande.name, mega: mega(massimoFile) })
+    : campi.some((c) => c.files.length > Number(massimoQuanti)) ? t("Puoi allegare al massimo {massimoQuanti} file per campo.", { massimoQuanti })
+      : tutti > Number(massimoTutti) ? t("I file insieme superano {mega}: togline qualcuno.", { mega: mega(massimoTutti) }) : null;
   modulo.querySelector("[data-avviso-file]")?.remove();
   if (!problema) return;
   e.preventDefault();

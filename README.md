@@ -1,62 +1,72 @@
 # MyProcessMaker
 
-Gestione di processi d'ufficio in Python: si disegna una procedura, si preparano i moduli da compilare e il programma porta ogni richiesta alla persona giusta, fino alla conclusione. È pensato per uffici ed enti pubblici, con interfaccia e guida in italiano.
+**English** · [Italiano](README.it.md)
 
-Funziona su **Windows e Linux** in un `venv`, senza Docker, con SQLite o PostgreSQL.
+Office process management in Python: you draw a procedure, prepare the forms people fill in, and the program takes each request to the right person until it is concluded. It is designed for offices and public bodies, with an interface in English and Italian.
 
-![La pagina «Da fare», con le attività in attesa](docs/immagini/cruscotto.png)
+It runs on **Windows and Linux** in a `venv`, without Docker, with SQLite or PostgreSQL.
 
-## Che cosa fa
+![The «To do» page, with the tasks waiting](docs/immagini/cruscotto.png)
 
-- **Editor dei processi:** disegno BPMN con corsie, attività e bivi. Le modifiche restano in bozza finché non si pubblicano.
-- **Editor dei moduli:** testi, date, importi, scelte, tabelle con righe, campi calcolati, liste e allegati multipli.
-- **A che punto è:** ogni richiesta mostra il disegno del processo, con i passaggi fatti e il punto in cui si trova adesso.
-- **Documenti:** stampa unione con i dati della richiesta, in PDF e in Word, anche partendo da un file HTML.
-- **Email:** avvisi automatici, con qualunque server SMTP.
-- **Tabelle:** richieste e attività filtrabili, esportabili in Excel.
-- **Amministrazione:** ruoli, elenchi e storico di ogni passaggio. L'amministratore può riassegnare un'attività, correggere i dati inseriti, cambiare gli allegati e riportare indietro una richiesta.
-- **Pannello di controllo:** un programma separato che mostra se tutto funziona, avvia e ferma il programma, fa le copie di sicurezza, le ripristina, installa le nuove versioni e gestisce il certificato. Si può usare anche da un altro computer della rete.
-- **Uso in rete:** HTTPS incluso, copie di sicurezza e aggiornamenti che controllano che nessun dato vada perso.
+The screenshots show the English interface. The sample procedures and data that come with the test environment are in Italian.
 
-### A che punto è una richiesta
+## What it does
 
-![Il disegno del processo, con i passaggi fatti in verde e il punto attuale](docs/immagini/disegno.png)
+- **Process editor:** BPMN diagrams with lanes, tasks and gateways. Changes stay in a draft until you publish them.
+- **Form editor:** text, dates, amounts, choices, tables with rows, calculated fields, lists and multiple attachments.
+- **Where it stands:** every request shows the process diagram, with the steps done and the point where it is now.
+- **Documents:** mail merge with the request data, as PDF and Word, also starting from an HTML file.
+- **Email:** automatic notices, with any SMTP server.
+- **Tables:** requests and tasks you can filter and export to Excel.
+- **Administration:** roles, lists and the history of every step. The administrator can reassign a task, correct the data entered, change the attachments and send a request back.
+- **Control panel:** a separate program that shows whether everything works, starts and stops the program, makes and restores backups, installs new versions and manages the certificate. It can also be used from another computer on the network.
+- **Languages:** English and Italian, chosen by each person, with a text editor and language files to import and export. Dates, numbers, currency and units of measurement follow the language.
+- **Network use:** HTTPS included, plus backups and updates that check that no data is lost.
 
-### Progettare processi e moduli
+### Where a request stands
 
-![L'editor dei processi](docs/immagini/editor_disegno.png)
+![The process diagram, with the steps done in green and the current point](docs/immagini/disegno.png)
 
-![L'editor dei moduli](docs/immagini/editor_moduli.png)
+### Designing processes and forms
 
-### Tabelle da esportare in Excel
+![The process editor](docs/immagini/editor_disegno.png)
 
-![Le richieste di acquisto in una tabella](docs/immagini/tabelle.png)
+![The form editor](docs/immagini/editor_moduli.png)
 
-### Pannello di controllo
+### Tables to export to Excel
 
-![Il pannello, con l'ambiente effettivo e quello di prova](docs/immagini/pannello.png)
+![Purchase requests in a table](docs/immagini/tabelle.png)
 
-## Provarlo
+### Language editor
 
-Serve Python 3.10 o successivo e, al primo avvio, internet.
+![The program's texts, with their translation](docs/immagini/lingue.png)
 
-1. Scarica il programma da [Releases](https://github.com/lefotosbagliate-png/myprocessmaker/releases), oppure da «Code», «Download ZIP», ed estrailo.
-2. Avvia `prova.bat` su Windows o `./prova.sh` su Linux.
-3. Si apre il browser su <http://127.0.0.1:8000/>, con quattro procedure pronte, utenti e richieste inventati.
+### Control panel
 
-Per lavorare con dati veri si usa `avvia.bat` o `./avvia.sh`, che parte da un archivio vuoto. Gli utenti di prova e la loro password esistono solo nell'ambiente di prova.
+![The panel, with the live and the test environment](docs/immagini/pannello.png)
 
-Il pannello di controllo si apre con `pannello.bat` o `./pannello.sh`. Le porte si cambiano con `porte.bat` o `./porte.sh`: all'inizio sono 8000 per il programma e 8008 per il pannello.
+## Trying it
 
-Per aggiornare una versione già installata scegli lo zip della nuova nel pannello di controllo, in «Aggiornamento». Dalle versioni precedenti alla 1.11.0 trascinalo invece su `aggiorna.bat`, oppure usa `./aggiorna.sh` su Linux. Prima di toccare i dati il programma ne fa una copia, poi controlla che non manchi niente.
+You need Python 3.10 or later and, on the first start, the internet.
 
-La guida completa è in [LEGGIMI.md](LEGGIMI.md): uso in rete, copie, posta, aggiornamenti e progettazione dei processi. Nel programma si apre da «Aiuto».
+1. Download the program from [Releases](https://github.com/lefotosbagliate-png/myprocessmaker/releases), or from «Code», «Download ZIP», and extract it.
+2. Run `prova.bat` on Windows or `./prova.sh` on Linux.
+3. The browser opens at <http://127.0.0.1:8000/>, with four ready-made procedures and made-up users and requests.
+4. The program starts in Italian: open the «Italiano» menu at the top right and choose «English».
 
-## Stato del progetto
+To work with real data use `avvia.bat` or `./avvia.sh`, which starts from an empty archive. The test users and their password exist only in the test environment.
 
-La versione attuale è la 1.11.0. Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
+The control panel opens with `pannello.bat` or `./pannello.sh`. That is also where you make English the default language. The ports are changed with `porte.bat` or `./porte.sh`: at first they are 8000 for the program and 8008 for the panel.
 
-## Sviluppo
+To update a version already installed, choose the new zip in the control panel, under «Update». From versions before 1.11.0, drag it onto `aggiorna.bat` instead, or use `./aggiorna.sh` on Linux. Before touching the data the program makes a backup, then checks that nothing is missing.
+
+The full guide is in [GUIDE.md](GUIDE.md): network use, backups, email, updates and process design. In the program, open it from «Help».
+
+## Project status
+
+The current version is 1.12.1. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet.
+
+## Development
 
 ```sh
 python3 -m venv .venv
@@ -64,12 +74,12 @@ python3 -m venv .venv
 .venv/bin/python manage.py test
 ```
 
-È basato su Django e SpiffWorkflow. La struttura del codice è descritta in fondo a [LEGGIMI.md](LEGGIMI.md).
+It is based on Django and SpiffWorkflow. The code and its comments are in Italian; its structure is described at the end of [GUIDE.md](GUIDE.md).
 
-## Licenza
+## Licence
 
-[GNU AGPL v3](LICENSE.txt). Chi offre in rete una versione modificata deve metterne a disposizione il codice.
+[GNU AGPL v3](LICENSE.txt). Anyone offering a modified version over a network must make its source code available.
 
-I componenti inclusi hanno licenze proprie, accanto ai loro file: [bpmn-js](https://github.com/bpmn-io/bpmn-js), il cui logo bpmn.io deve restare visibile, [TipTap](https://tiptap.dev) e i caratteri Liberation.
+The included components have their own licences, next to their files: [bpmn-js](https://github.com/bpmn-io/bpmn-js), whose bpmn.io logo must stay visible, [TipTap](https://tiptap.dev) and the Liberation fonts.
 
-Il progetto si ispira a [ProcessMaker](https://github.com/ProcessMaker/processmaker), ma è riscritto da zero e non è collegato all'azienda ProcessMaker.
+The project is inspired by [ProcessMaker](https://github.com/ProcessMaker/processmaker), but it is written from scratch and is not affiliated with the ProcessMaker company.

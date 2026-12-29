@@ -7,6 +7,7 @@ from django.core.management import BaseCommand, CommandError
 
 from config.wsgi import application
 from processi import certificati, https, in_funzione, posta
+from processi.lingue import t
 from processi.versione import VERSIONE
 
 
@@ -24,22 +25,23 @@ class Command(BaseCommand):
             except https.ErroreHttps as errore:
                 raise CommandError(str(errore)) from errore
         elif settings.IN_RETE:
-            avvisi.append("Attenzione: il collegamento non è cifrato. Password e dati viaggiano in chiaro nella rete.\n"
-                          "Per cifrarlo togli «https = no» da impostazioni.ini.")
+            avvisi.append(t("Attenzione: il collegamento non è cifrato. Password e dati viaggiano in chiaro nella rete.\nPer cifrarlo "
+                            "togli «https = no» da impostazioni.ini."))
         try:
             server = https.crea_server(application, tls)
         except OSError as errore:
             raise CommandError(
-                f"Non riesco a usare la porta {settings.PORTA}: forse il programma è già avviato. La porta si cambia con porte.bat o porte.sh. ({errore})") from errore
+                t("Non riesco a usare la porta {porta}: forse il programma è già avviato. La porta si cambia con porte.bat "
+                  "o porte.sh. ({errore})", porta=settings.PORTA, errore=errore)) from errore
         schema = "https" if settings.HTTPS else "http"
         locale = f"{schema}://127.0.0.1:{settings.PORTA}/"
-        self.stdout.write(f"Programma avviato: {locale}")
+        self.stdout.write(t("Programma avviato: {locale}", locale=locale))
         if settings.IN_RETE:
-            self.stdout.write(f"I colleghi lo aprono da: {settings.COLLEGAMENTO}/")
-            self.stdout.write(f"In rete risponde ai nomi: {', '.join(settings.ALLOWED_HOSTS)}")
+            self.stdout.write(t("I colleghi lo aprono da: {collegamento}/", collegamento=settings.COLLEGAMENTO))
+            self.stdout.write(t("In rete risponde ai nomi: {allowed_hosts}", allowed_hosts=', '.join(settings.ALLOWED_HOSTS)))
         for avviso in avvisi:
             self.stdout.write(f"\n{avviso}\n")
-        self.stdout.write("Per fermarlo premi Ctrl+C.")
+        self.stdout.write(t("Per fermarlo premi Ctrl+C."))
         self.stdout.flush()
         if opzioni["apri"]:
             threading.Timer(1, webbrowser.open, [locale]).start()
@@ -58,7 +60,7 @@ class Command(BaseCommand):
         finally:
             server.stop()
             in_funzione.segna_arresto(settings.DATI_DIR)
-            self.stdout.write("Programma fermato.")
+            self.stdout.write(t("Programma fermato."))
 
     @staticmethod
     def aspetta_arresto(server):

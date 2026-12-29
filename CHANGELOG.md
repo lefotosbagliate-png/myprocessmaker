@@ -1,80 +1,94 @@
-# Novità di ogni versione
+# Changelog
 
-## 1.11.0 (29 dicembre 2026)
+Italiano: [CHANGELOG.it.md](CHANGELOG.it.md)
 
-- Una nuova versione si installa dal pannello di controllo: scegli lo zip, leggi che cosa cambia e confermi. Il pannello ferma il programma, lo aggiorna con gli stessi controlli di aggiorna.bat e riavvia ciò che era avviato.
-- Dal pannello si torna anche alla versione precedente, con i dati di allora. Prima di confermare vedi che cosa si perde; i dati di adesso restano in una copia.
-- Da un altro computer della rete, per installare una versione o tornare indietro, serve di nuovo la password del pannello.
-- aggiorna.bat e aggiorna.sh restano, e servono ancora per passare a questa versione.
+## 1.12.1 (29 December 2026)
 
-## 1.10.1 (29 dicembre 2026)
+- Fixed: if English was chosen as the default language before the first start, the test environment was left without the sample requests. If they are missing, they are added on the next start.
 
-- Corretto: un documento aggiunto o modificato e poi pubblicato non veniva creato nelle richieste già avviate. Adesso vale anche per loro, dal passaggio successivo.
-- Se il passaggio era già stato completato, l'amministratore trova il documento in «Documenti che mancano», nella pagina della richiesta, e lo crea con «Crea adesso».
-- Nell'editor si legge «Bozza salvata, da pubblicare», per ricordare che le modifiche valgono solo dopo «Pubblica».
+## 1.12.0 (29 December 2026)
 
-## 1.10.0 (29 dicembre 2026)
+- The program is in Italian and English. Everyone chooses their own language from the menu at the top; the default one is set in the control panel, and at first it is Italian.
+- The texts you wrote are not translated: names of procedures, fields, documents, emails and data stay as they are.
+- In Administration, «Languages», the administrator changes the texts, adds languages, and imports and exports language files.
+- Dates, numbers, currency and units of measurement follow the reader's language. Only the way they are written changes: no value is converted.
+- In Design, number fields can have a unit of measurement, for example days or km.
 
-- L'amministratore riassegna un'attività direttamente dalla pagina della richiesta, con il pulsante «Riassegna». Le regole sono le stesse di Amministrazione, «Attività».
-- Accanto all'attività in corso si legge anche chi l'ha assegnata.
+## 1.11.0 (29 December 2026)
 
-## 1.9.0 (29 dicembre 2026)
+- A new version is installed from the control panel: choose the zip, read what changes and confirm. The panel stops the program, updates it with the same checks as aggiorna.bat and restarts what was running.
+- From the panel you can also go back to the previous version, with the data of that time. Before confirming you see what will be lost; the current data stays in a backup.
+- From another computer on the network, installing a version or going back needs the panel password again.
+- aggiorna.bat and aggiorna.sh stay, and are still needed to move to this version.
 
-- Nella pagina di ogni richiesta c'è il disegno del processo, con i passaggi fatti, la strada percorsa e il punto in cui si trova adesso.
-- Lo stesso disegno si apre dalla pagina dell'attività che stai svolgendo.
-- Vale anche per le richieste già in corso o concluse: si vede il disegno con cui sono partite, non quello pubblicato dopo.
+## 1.10.1 (29 December 2026)
 
-## 1.8.0 (29 dicembre 2026)
+- Fixed: a document added or changed and then published was not created in requests already started. Now it applies to them too, from the next step.
+- If the step had already been completed, the administrator finds the document under «Missing documents», on the request page, and creates it with «Create now».
+- The editor shows «Draft saved, not yet published», as a reminder that changes apply only after «Publish».
 
-- Nel pannello di controllo si gestisce il certificato di cifratura: scadenza, certificato nuovo, certificato dell'ente, file per i PC.
-- Le porte di lavoro si cambiano con porte.bat o porte.sh: quella del programma, del pannello e dell'ambiente di prova.
-- Attenzione: la porta iniziale del pannello passa da 8001 a 8008. Cambia l'indirizzo salvato sugli altri computer e l'eventuale regola del firewall.
+## 1.10.0 (29 December 2026)
 
-## 1.7.0 (29 dicembre 2026)
+- The administrator reassigns a task directly from the request page, with the «Reassign» button. The rules are the same as in Administration, «Tasks».
+- Next to the task in progress you also see who assigned it.
 
-- Il pannello di controllo si può usare anche da un altro computer della rete, con una password propria e un collegamento cifrato.
-- L'uso dalla rete si attiva dal server, nel riquadro «Uso dagli altri computer»: finché non scegli la password resta spento.
-- Dopo cinque password sbagliate il pannello blocca per un po' quel computer, e annota ogni accesso.
+## 1.9.0 (29 December 2026)
 
-## 1.6.0 (29 dicembre 2026)
+- Every request's page has the process diagram, with the steps done, the path followed and the point where it is now.
+- The same diagram opens from the page of the task you are doing.
+- It also applies to requests already in progress or concluded: you see the diagram they started with, not the one published later.
 
-- Pannello di controllo separato: si avvia con pannello.bat o pannello.sh e funziona anche se il programma è fermo.
-- Mostra se librerie, archivio, allegati, certificato e copie sono a posto, per l'ambiente effettivo e per quello di prova.
-- Avvia, ferma e riavvia ognuno dei due ambienti, fa le copie di sicurezza e le ripristina.
+## 1.8.0 (29 December 2026)
 
-## 1.5.0 (29 dicembre 2026)
+- The control panel manages the encryption certificate: expiry, new certificate, organisation certificate, file for the PCs.
+- Working ports are changed with porte.bat or porte.sh: those of the program, the panel and the test environment.
+- Warning: the panel's initial port changes from 8001 to 8008. Change the address saved on other computers and any firewall rule.
 
-- Per ogni modulo si sceglie tra larghezza normale e tutto lo schermo, in Progettazione, «Moduli».
+## 1.7.0 (29 December 2026)
 
-## 1.4.0 (29 dicembre 2026)
+- The control panel can also be used from another computer on the network, with its own password and an encrypted connection.
+- Network use is turned on from the server, in the «Use from other computers» box: until you choose the password it stays off.
+- After five wrong passwords the panel blocks that computer for a while, and it records every sign-in.
 
-- L'amministratore può aggiungere e togliere allegati in ogni passaggio completato, anche dove il modulo non li prevede.
-- I file tolti non si vedono più, ma l'amministratore può rimetterli.
+## 1.6.0 (29 December 2026)
 
-## 1.3.0 (29 dicembre 2026)
+- Separate control panel: run pannello.bat or pannello.sh. It works even if the program is stopped.
+- It shows whether libraries, archive, attachments, certificate and backups are all right, for the live environment and the test one.
+- It starts, stops and restarts each of the two environments, makes backups and restores them.
 
-- L'amministratore può riportare una richiesta a un passaggio precedente, anche se è conclusa: il processo riparte da lì.
-- L'amministratore può correggere in ogni momento i dati inseriti da chiunque nei passaggi completati.
-- Lo storico riporta chi è intervenuto, quando, il motivo e i valori prima e dopo.
+## 1.5.0 (29 December 2026)
 
-## 1.2.0 (29 dicembre 2026)
+- For each form you choose between normal width and full screen, in Design, «Forms».
 
-- Chi apre un'attività trova in alto tutti i documenti generati nei passaggi precedenti, anche per le richieste già in corso.
-- «Visualizza» apre il documento sopra la pagina, senza perdere i dati che si stanno inserendo.
+## 1.4.0 (29 December 2026)
 
-## 1.1.0 (29 dicembre 2026)
+- The administrator can add and remove attachments in every completed step, even where the form has none.
+- Removed files are no longer seen, but the administrator can put them back.
 
-- I documenti della stampa unione si creano anche in Word: nella richiesta, accanto a «Scarica PDF», c'è «Scarica Word».
-- Anche dall'anteprima dell'editor si scarica il file Word.
-- I documenti già creati restano solo in PDF, e le email continuano ad allegare il PDF.
+## 1.3.0 (29 December 2026)
 
-## 1.0.1 (28 dicembre 2026)
+- The administrator can send a request back to an earlier step, even if it is concluded: the process restarts from there.
+- The administrator can correct at any time the data entered by anyone in completed steps.
+- The history shows who intervened, when, the reason and the values before and after.
 
-- È cambiata la password degli utenti di prova: si legge nella pagina di accesso di prova.bat. Gli utenti veri non cambiano.
+## 1.2.0 (29 December 2026)
 
-## 1.0.0 (28 dicembre 2026)
+- Whoever opens a task finds at the top all the documents generated in the earlier steps, also for requests already in progress.
+- «View» opens the document over the page, without losing the data being entered.
 
-- Prima versione numerata: il numero si legge in fondo a ogni pagina e nelle copie di sicurezza.
-- Aiuto in linea, con una guida per ogni pagina e la ricerca.
-- Aggiornamento guidato con aggiorna.bat. Prima di aggiornare i dati il programma ne fa sempre una copia, e poi controlla che non manchi niente.
-- Nuovi campi nei moduli: campo calcolato, lista da un elenco e allegati multipli.
+## 1.1.0 (29 December 2026)
+
+- Mail-merge documents are created in Word too: in the request, next to «Download PDF», there is «Download Word».
+- The Word file can also be downloaded from the editor's preview.
+- Documents already created stay in PDF only, and emails still attach the PDF.
+
+## 1.0.1 (28 December 2026)
+
+- The test users' password has changed: it is shown on the sign-in page of prova.bat. Real users do not change.
+
+## 1.0.0 (28 December 2026)
+
+- First numbered version: the number is shown at the bottom of every page and in backups.
+- Online help, with a guide for each page and a search.
+- Guided update with aggiorna.bat. Before updating the data the program always makes a backup, and then checks that nothing is missing.
+- New fields in forms: calculated field, list from a stored list and multiple attachments.

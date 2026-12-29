@@ -8,9 +8,10 @@ from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils.html import format_html
 
-from . import formule
+from . import formule, lingue
 from .definizione import ALLEGATI, TIPI_DATO, totali
 from .formati import leggi_importo, leggibile, scrivi_importo, somma
+from .lingue import t, tl
 from .models import Attivita, Elenco
 from .motore import incompatibilita
 
@@ -19,7 +20,7 @@ MAX_RIGHE = 200
 
 class CampoImporto(forms.CharField):
     def __init__(self, **opzioni):
-        super().__init__(widget=forms.TextInput(attrs={"inputmode": "decimal", "placeholder": "0,00"}), **opzioni)
+        super().__init__(widget=forms.TextInput(attrs={"inputmode": "decimal", "placeholder": scrivi_importo(0)}), **opzioni)
 
     def prepare_value(self, valore):
         return scrivi_importo(valore) if type(valore) is int else valore
@@ -31,9 +32,9 @@ class CampoImporto(forms.CharField):
         try:
             importo = leggi_importo(testo)
         except ValueError:
-            raise forms.ValidationError("Scrivi l'importo così: 1.234,56") from None
+            raise forms.ValidationError(t("Scrivi l'importo così: {esempio}", esempio=scrivi_importo(123456))) from None
         if not 0 < importo < 10**14:
-            raise forms.ValidationError("L'importo deve essere maggiore di zero.")
+            raise forms.ValidationError(t("L'importo deve essere maggiore di zero."))
         return importo
 
 
@@ -56,10 +57,10 @@ class Calcolato(forms.Widget):
         except formule.FormulaNonValida:  # solo nell'anteprima di un modulo incompleto
             formula = ""
         return format_html(
-            '<output id="{}" class="calcolato" data-calcolato="{}" data-campo="{}" data-tipo="{}" data-formula="{}"{}>{}</output>',
-            (attrs or {}).get("id", ""), name, self.voce["nome"], self.voce["tipo"], formula, format_html(
+            '<output id="{}" class="calcolato" data-calcolato="{}" data-campo="{}" data-tipo="{}" data-unita="{}" data-formula="{}"{}>{}</output>',
+            (attrs or {}).get("id", ""), name, self.voce["nome"], self.voce["tipo"], lingue.scritta_intera(self.voce.get("unita")), formula, format_html(
                 ' aria-label="{}"', self.attrs["aria-label"]) if "aria-label" in self.attrs else "",
-            leggibile(self.voce, value) or "Si calcola da solo")
+            leggibile(self.voce, value) or t("Si calcola da solo"))
 
 
 def _calcola(voci, tutte, valori, errori):
@@ -73,7 +74,7 @@ def _calcola(voci, tutte, valori, errori):
         try:
             valori[voce["nome"]] = formule.calcola(voce, tutte, valori)
         except formule.RisultatoTroppoGrande:
-            problemi.append((voce["nome"], "Il risultato è troppo grande: controlla i valori inseriti."))
+            problemi.append((voce["nome"], t("Il risultato è troppo grande: controlla i valori inseriti.")))
     return problemi
 
 
@@ -138,7 +139,7 @@ class Tabella(forms.Widget):
 
 
 class CampoTabella(forms.Field):
-    default_error_messages = {"required": "Compila almeno una riga."}
+    default_error_messages = {"required": tl("Compila almeno una riga.")}
 
     def __init__(self, colonne, **opzioni):
         super().__init__(widget=Tabella(colonne), **opzioni)
@@ -146,17 +147,17 @@ class CampoTabella(forms.Field):
     def clean(self, righe):
         piene = [r for r in righe or [] if not r.vuota]
         if len(piene) > MAX_RIGHE:
-            raise forms.ValidationError(f"La tabella può avere al massimo {MAX_RIGHE} righe.")
+            raise forms.ValidationError(t("La tabella può avere al massimo {max_righe} righe.", max_righe=MAX_RIGHE))
         if not piene and self.required:
             raise forms.ValidationError(self.error_messages["required"], code="required")
         if not all([r.is_valid() for r in piene]):
-            raise forms.ValidationError("Controlla le celle segnalate.")
+            raise forms.ValidationError(t("Controlla le celle segnalate."))
         return [r.dati() for r in piene]
 
 
 def _allegato_non_troppo_grande(file):
     if file.size > settings.ALLEGATO_MAX_BYTE:
-        raise forms.ValidationError(f"Il file supera {settings.ALLEGATO_MAX_BYTE // 1024 // 1024} MB.")
+        raise forms.ValidationError(t("Il file supera {allegato_max_byte} MB.", allegato_max_byte=settings.ALLEGATO_MAX_BYTE // 1024 // 1024))
 
 
 class PiuFile(forms.ClearableFileInput):
@@ -174,7 +175,7 @@ class CampoAllegati(forms.FileField):
         if not file:
             return super().clean(None, None) or []
         if len(file) > settings.ALLEGATI_MAX_FILE:
-            raise forms.ValidationError(f"Puoi allegare al massimo {settings.ALLEGATI_MAX_FILE} file.")
+            raise forms.ValidationError(t("Puoi allegare al massimo {allegati_max_file} file.", allegati_max_file=settings.ALLEGATI_MAX_FILE))
         puliti, errori = [], []
         for uno in file:
             try:
@@ -233,11 +234,11 @@ def _crea_campo(voce, voci=None, noti=None):
                 widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}), **comuni)
         case "scelta":
             if voce.get("aspetto") == "menu":
-                return forms.ChoiceField(choices=[("", "Scegli..."), *voce["scelte"]], **comuni)
+                return forms.ChoiceField(choices=[("", t("Scegli...")), *voce["scelte"]], **comuni)
             return forms.ChoiceField(choices=voce["scelte"], widget=forms.RadioSelect, **comuni)
         case "lista":
-            return forms.ChoiceField(choices=[("", "Scegli..."), *((v, v) for v in voce["valori"])], error_messages={
-                "invalid_choice": "«%(value)s» non è più nell'elenco: scegli un altro valore."}, **comuni)
+            return forms.ChoiceField(choices=[("", t("Scegli...")), *((v, v) for v in voce["valori"])], error_messages={
+                "invalid_choice": t("«%(value)s» non è più nell'elenco: scegli un altro valore.")}, **comuni)
         case "casella":
             return forms.BooleanField(**comuni)
         case "tabella":
@@ -252,13 +253,14 @@ def _crea_campo(voce, voci=None, noti=None):
 
 class ModuloAssegnazione(forms.ModelForm):
     forza = forms.BooleanField(
-        label="Forza l'assegnazione", required=False,
-        help_text="Assegna l'attività anche se le regole del processo lo vietano. Resta scritto nello storico della richiesta.")
+        label=tl("Forza l'assegnazione"), required=False,
+        help_text=tl("Assegna l'attività anche se le regole del processo lo vietano. Resta scritto nello storico della "
+                     "richiesta."))
 
     class Meta:
         model = Attivita
         fields = ["assegnata_a"]
-        help_texts = {"assegnata_a": "Può svolgerla anche se non ha il ruolo richiesto. Vale solo per questa attività."}
+        help_texts = {"assegnata_a": tl("Può svolgerla anche se non ha il ruolo richiesto. Vale solo per questa attività.")}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -269,15 +271,16 @@ class ModuloAssegnazione(forms.ModelForm):
         persona = puliti.get("assegnata_a")
         motivo = persona and incompatibilita(self.instance, persona)
         if motivo and not puliti.get("forza"):
-            self.add_error("assegnata_a", f"Le regole del processo lo vietano. Per chi la riceve vale: «{motivo}» "
-                                          "Se vuoi assegnarla lo stesso, spunta «Forza l'assegnazione».")
-        self.instance.regola_ignorata = (motivo or "")[:300]
+            self.add_error("assegnata_a", t("Le regole del processo lo vietano. Per chi la riceve vale: «{motivo}» Se vuoi assegnarla lo stesso, "
+                                            "spunta «Forza l'assegnazione».", motivo=motivo))
+        with lingue.in_lingua():  # resta scritta nello storico
+            self.instance.regola_ignorata = (motivo and incompatibilita(self.instance, persona) or "")[:300]
         return puliti
 
     def clean_assegnata_a(self):
         persona = self.cleaned_data["assegnata_a"]
         if persona is None and self.instance.ruolo_id is None:
-            raise forms.ValidationError("Questa attività non ha un ruolo: scegli una persona.")
+            raise forms.ValidationError(t("Questa attività non ha un ruolo: scegli una persona."))
         return persona
 
 
@@ -292,23 +295,23 @@ class ModuloRiassegna(ModuloAssegnazione):
         con, senza = [], []
         for persona in campo.queryset:
             (con if ruolo in persona.groups.all() else senza).append((persona.pk, persona.get_full_name() or persona.username))
-        nessuno = [("", f"Nessuno: può prenderla chi ha il ruolo {ruolo}")] if ruolo else []
-        campo.choices = nessuno + ([(f"Con il ruolo {ruolo}", con)] if con else []) + (
-            [("Altre persone" if ruolo else "Persone", senza)] if senza else [])
+        nessuno = [("", t("Nessuno: può prenderla chi ha il ruolo {ruolo}", ruolo=ruolo))] if ruolo else []
+        campo.choices = nessuno + ([(t("Con il ruolo {ruolo}", ruolo=ruolo), con)] if con else []) + (
+            [(t("Altre persone") if ruolo else t("Persone"), senza)] if senza else [])
 
 
 class ModuloAllegati(forms.Form):
     """L'amministratore aggiunge file a un'attività completata: a un suo campo, oppure senza campo."""
 
-    campo = forms.ChoiceField(label="Dove", required=False)
+    campo = forms.ChoiceField(label=tl("Dove"), required=False)
     file = CampoAllegati(
-        label="Aggiungi file", required=False,
+        label=tl("Aggiungi file"), required=False,
         validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande])
-    motivo = forms.CharField(label="Motivo", required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2}))
+    motivo = forms.CharField(label=tl("Motivo"), required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2}))
 
     def __init__(self, *args, campi, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["campo"].choices = [*campi, ("", "Altri allegati")]
+        self.fields["campo"].choices = [*campi, ("", t("Altri allegati"))]
         self.fields["campo"].initial = campi[0][0] if campi else ""
 
 
@@ -330,6 +333,15 @@ class ModuloAttivita(forms.Form):
         for voce in self.voci:
             self.fields[voce["nome"]] = _crea_campo(voce, self.tutte, self.noti)
 
+    @property
+    def lingua(self):
+        """Quella in cui sono scritti gli importi del modulo, anche se nel frattempo chi compila l'ha cambiata."""
+        return self.data.get("_lingua") or lingue.adesso().codice
+
+    def full_clean(self):
+        with lingue.scritto_in(self.data.get("_lingua")):
+            super().full_clean()
+
     def elementi(self):
         """Campi, titoli e testi nell'ordine in cui vanno mostrati."""
         return [(v, self[v["nome"]] if v["tipo"] in TIPI_DATO else None) for v in self.elementi_scheda]
@@ -346,7 +358,7 @@ class ModuloAttivita(forms.Form):
             regola, nome = voce.get("obbligatorio_se"), voce["nome"]
             if regola and puliti.get(regola["campo"], self.initial.get(regola["campo"])) in regola["valori"] and not puliti.get(nome) \
                     and nome not in self.errors:
-                self.add_error(nome, "Questo campo è obbligatorio per la scelta fatta.")
+                self.add_error(nome, t("Questo campo è obbligatorio per la scelta fatta."))
         return puliti
 
     @staticmethod

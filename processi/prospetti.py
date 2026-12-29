@@ -19,7 +19,8 @@ from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET
 
 from .definizione import ALLEGATI, nomi_compiti, totali
-from .formati import leggi_tabella, scrivi_importo
+from .formati import breve, breve_ora, con_unita, con_valuta, leggi_tabella
+from .lingue import adesso, t, tl, unita
 from .models import Allegato, Attivita, Processo, Richiesta
 
 RICHIESTE, TUTTE = "richieste", "attivita"
@@ -30,8 +31,8 @@ MAX_NUMERO_EXCEL = 10**15  # oltre, Excel perde le ultime cifre
 CONTROLLO = re.compile(r"[\x00-\x08\x0b-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 A_DESTRA = {"numero", "importo"}
 STATI = {
-    True: [("in_corso", "In corso"), ("conclusa", "Concluse"), ("annullata", "Annullate")],
-    False: [("da_fare", "Da fare"), ("completata", "Completate")],
+    True: [("in_corso", tl("In corso")), ("conclusa", tl("Concluse")), ("annullata", tl("Annullate"))],
+    False: [("da_fare", tl("Da fare")), ("completata", tl("Completate"))],
 }
 
 
@@ -41,6 +42,7 @@ class Colonna(NamedTuple):
     tipo: str
     gruppo: str
     valore: Callable[[Any], Any]
+    unita: str = ""
 
 
 # --- colonne
@@ -55,10 +57,10 @@ def _momento(valore):
 
 def _stato_attivita(a):
     if a.superata_da_id:
-        return "Annullata"
+        return t("Annullata")
     if a.completata_il:
-        return "Completata"
-    return "Da fare" if a.richiesta.stato == Richiesta.Stato.IN_CORSO else "Non svolta"
+        return t("Completata")
+    return t("Da fare") if a.richiesta.stato == Richiesta.Stato.IN_CORSO else t("Non svolta")
 
 
 def _giorni(a):
@@ -69,31 +71,31 @@ def _giorni(a):
 def _colonne_fisse(vista):
     if vista == RICHIESTE:
         voci = [
-            ("numero", "N.", "numero", lambda r: r.pk),
-            ("titolo", "Oggetto", "testo", lambda r: r.titolo),
-            ("richiedente", "Richiedente", "testo", lambda r: _persona(r.richiedente)),
-            ("stato", "Stato", "testo", lambda r: r.get_stato_display()),
-            ("esito", "Esito", "testo", lambda r: r.esito),
-            ("creata", "Avviata il", "momento", lambda r: _momento(r.creata)),
-            ("aggiornata", "Aggiornata il", "momento", lambda r: _momento(r.aggiornata)),
-            ("attesa", "In attesa di", "testo", lambda r: ", ".join(
+            ("numero", t("N."), "numero", lambda r: r.pk),
+            ("titolo", t("Oggetto"), "testo", lambda r: r.titolo),
+            ("richiedente", t("Richiedente"), "testo", lambda r: _persona(r.richiedente)),
+            ("stato", t("Stato"), "testo", lambda r: r.get_stato_display()),
+            ("esito", t("Esito"), "testo", lambda r: r.esito),
+            ("creata", t("Avviata il"), "momento", lambda r: _momento(r.creata)),
+            ("aggiornata", t("Aggiornata il"), "momento", lambda r: _momento(r.aggiornata)),
+            ("attesa", t("In attesa di"), "testo", lambda r: ", ".join(
                 f"{a.nome} ({a.in_attesa_di()})" for a in r.aperte) if r.stato == Richiesta.Stato.IN_CORSO else ""),
         ]
     else:
         voci = [
-            ("numero", "N. richiesta", "numero", lambda a: a.richiesta_id),
-            ("titolo", "Oggetto", "testo", lambda a: a.richiesta.titolo),
-            ("nome", "Attività", "testo", lambda a: a.nome),
-            ("richiedente", "Richiedente", "testo", lambda a: _persona(a.richiesta.richiedente)),
-            ("ruolo", "Funzione", "testo", lambda a: a.ruolo.name if a.ruolo else "Richiedente"),
-            ("persona", "Svolta da / affidata a", "testo", lambda a: _persona(a.completata_da or a.assegnata_a)),
-            ("stato", "Stato", "testo", _stato_attivita),
-            ("esito", "Esito", "testo", lambda a: a.esito),
-            ("creata", "Arrivata il", "momento", lambda a: _momento(a.creata)),
-            ("completata", "Completata il", "momento", lambda a: _momento(a.completata_il)),
-            ("giorni", "Giorni", "numero", _giorni),
+            ("numero", t("N. richiesta"), "numero", lambda a: a.richiesta_id),
+            ("titolo", t("Oggetto"), "testo", lambda a: a.richiesta.titolo),
+            ("nome", t("Attività"), "testo", lambda a: a.nome),
+            ("richiedente", t("Richiedente"), "testo", lambda a: _persona(a.richiesta.richiedente)),
+            ("ruolo", t("Funzione"), "testo", lambda a: a.ruolo.name if a.ruolo else t("Richiedente")),
+            ("persona", t("Svolta da / affidata a"), "testo", lambda a: _persona(a.completata_da or a.assegnata_a)),
+            ("stato", t("Stato"), "testo", _stato_attivita),
+            ("esito", t("Esito"), "testo", lambda a: a.esito),
+            ("creata", t("Arrivata il"), "momento", lambda a: _momento(a.creata)),
+            ("completata", t("Completata il"), "momento", lambda a: _momento(a.completata_il)),
+            ("giorni", t("Giorni"), "numero", _giorni),
         ]
-    gruppo = "Richiesta" if vista == RICHIESTE else "Attività"
+    gruppo = t("Richiesta") if vista == RICHIESTE else t("Attività")
     return [Colonna(f"r:{nome}", etichetta, tipo, gruppo, valore) for nome, etichetta, tipo, valore in voci]
 
 
@@ -110,7 +112,7 @@ def _leggi(voce, valore):
             except ValueError:
                 return valore
         case "casella" if isinstance(valore, bool):
-            return "Sì" if valore else "No"
+            return t("Sì") if valore else t("No")
         case "scelta" if isinstance(valore, str):
             return voce["scelte"].get(valore, valore)
         case "tabella" if isinstance(valore, list):
@@ -147,7 +149,7 @@ class Definizioni:
         voci = sorted(self.campi.values(), key=lambda v: ordine.index(v["passo"]) if v["passo"] in ordine else len(ordine))
         return _colonne_fisse(vista) + [Colonna(
             f"c:{v['nome']}", v["etichetta"], v["tipo"], self.passi.get(v["passo"], v["passo"]),
-            self._lettore(v, vista, allegati)) for v in voci]
+            self._lettore(v, vista, allegati), v.get("unita", "")) for v in voci]
 
     @staticmethod
     def _lettore(voce, vista, allegati):
@@ -179,11 +181,13 @@ def testo(colonna, valore):
     if valore is None:
         return ""
     if isinstance(valore, datetime):
-        return f"{valore:%d/%m/%Y %H:%M}"
+        return breve_ora(valore)
     if isinstance(valore, date):
-        return f"{valore:%d/%m/%Y}"
+        return breve(valore)
     if colonna.tipo == "importo" and isinstance(valore, int):
-        return f"{scrivi_importo(valore)} €"
+        return con_valuta(valore)
+    if colonna.unita and isinstance(valore, int):
+        return con_unita({"unita": colonna.unita}, valore)
     return str(valore)
 
 
@@ -245,7 +249,7 @@ class Prospetto:
         """I campi tra cui scegliere, divisi per attività: (nome, [(colonna, è scelta)])."""
         scelte, gruppi = {c.chiave for c in self.scelte}, defaultdict(list)
         for colonna in self.colonne:
-            gruppi["Dati generali" if colonna.chiave.startswith("r:") else colonna.gruppo].append((colonna, colonna.chiave in scelte))
+            gruppi[t("Dati generali") if colonna.chiave.startswith("r:") else colonna.gruppo].append((colonna, colonna.chiave in scelte))
         return list(gruppi.items())
 
     def indirizzo(self, **cambi):
@@ -336,7 +340,7 @@ def tabella(request):
     if prospetto.processo is None:
         return render(request, "processi/prospetto.html", {"prospetto": prospetto})
     if prospetto.senza_campi:
-        messages.warning(request, "Scegli almeno un campo. Intanto ecco quelli principali.")
+        messages.warning(request, t("Scegli almeno un campo. Intanto ecco quelli principali."))
     pagina = Paginator(prospetto.righe(), PER_PAGINA).get_page(request.GET.get("pagina"))
     righe = [(numero, [(testo(c, v), c.tipo) for c, v in zip(prospetto.scelte, valori)]) for numero, valori in pagina]
     return render(request, "processi/prospetto.html", {
@@ -352,8 +356,8 @@ def esporta(request):
         return render(request, "processi/prospetto.html", {"prospetto": prospetto})
     nome = prospetto.processo.nome
     if prospetto.vista != RICHIESTE:
-        nome += " - " + prospetto.definizioni.passi.get(prospetto.vista, "attività")
-    risposta = HttpResponse(crea_xlsx(prospetto.scelte, prospetto.righe(), "Richieste" if prospetto.vista == RICHIESTE else "Attività"),
+        nome += " - " + prospetto.definizioni.passi.get(prospetto.vista, t("attività"))
+    risposta = HttpResponse(crea_xlsx(prospetto.scelte, prospetto.righe(), t("Richieste") if prospetto.vista == RICHIESTE else t("Attività¦plurale")),
                             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     risposta.headers["Content-Disposition"] = content_disposition_header(
         True, f"{get_valid_filename(nome)}_{timezone.localdate():%Y-%m-%d}.xlsx")
@@ -362,18 +366,33 @@ def esporta(request):
 
 # --- Excel
 
+def _data_excel(formato):
+    """Il formato di una data scritto come lo vuole Excel."""
+    lettere = {"d": "dd", "j": "d", "D": "ddd", "l": "dddd", "m": "mm", "n": "m", "M": "mmm", "b": "mmm", "N": "mmm", "F": "mmmm", "Y": "yyyy", "y": "yy",
+               "H": "hh", "h": "hh", "G": "h", "g": "h", "i": "mm", "s": "ss", "A": "AM/PM", "a": "AM/PM", "P": "h:mm AM/PM", "S": ""}
+    return "".join(lettere.get(p, p) if len(p) == 1 else f'"{p[1:]}"' for p in re.findall(r"\\.|.", formato))
+
+
+def _valuta_excel():
+    formati = adesso().formati
+    valuta = f'"{formati["valuta"]}"'
+    if not formati["valuta_prima"]:
+        return f"#,##0.00 {valuta}"
+    return valuta + " " * formati["valuta"][-1].isalpha() + "#,##0.00"
+
+
 def crea_xlsx(colonne, righe, titolo):
     uscita = BytesIO()
     libro = xlsxwriter.Workbook(uscita, {"in_memory": True})
     foglio = libro.add_worksheet(titolo)
-    base = {"valign": "top"}
+    base, lingua = {"valign": "top"}, adesso().formati
     formati = {
         "testata": libro.add_format({"bold": True, "bg_color": "#E4EEF0", "bottom": 1, "text_wrap": True, "valign": "vcenter"}),
         "testo": libro.add_format({**base, "text_wrap": True}),
         "numero": libro.add_format({**base, "num_format": "0"}),
-        "importo": libro.add_format({**base, "num_format": '#,##0.00 "€"'}),
-        "data": libro.add_format({**base, "num_format": "dd/mm/yyyy", "align": "left"}),
-        "momento": libro.add_format({**base, "num_format": "dd/mm/yyyy hh:mm", "align": "left"}),
+        "importo": libro.add_format({**base, "num_format": _valuta_excel()}),
+        "data": libro.add_format({**base, "num_format": _data_excel(lingua["data_breve"]), "align": "left"}),
+        "momento": libro.add_format({**base, "num_format": _data_excel(f"{lingua['data_breve']} {lingua['ora']}"), "align": "left"}),
     }
     larghezze = [min(len(c.etichetta) + 4, 30) for c in colonne]
     for j, colonna in enumerate(colonne):
@@ -382,7 +401,7 @@ def crea_xlsx(colonne, righe, titolo):
         for j, (colonna, valore) in enumerate(zip(colonne, valori)):
             if valore in (None, ""):
                 continue
-            _scrivi(foglio, i, j, colonna, valore, formati)
+            _scrivi(libro, foglio, i, j, colonna, valore, formati)
             larghezze[j] = max(larghezze[j], min(max(map(len, testo(colonna, valore).split("\n"))) + 2, 50))
     for j, larghezza in enumerate(larghezze):
         foglio.set_column(j, j, larghezza)
@@ -392,7 +411,7 @@ def crea_xlsx(colonne, righe, titolo):
     return uscita.getvalue()
 
 
-def _scrivi(foglio, i, j, colonna, valore, formati):
+def _scrivi(libro, foglio, i, j, colonna, valore, formati):
     if isinstance(valore, datetime):
         foglio.write_datetime(i, j, valore, formati["momento"])
     elif isinstance(valore, date) and valore.year >= 1900:
@@ -401,7 +420,9 @@ def _scrivi(foglio, i, j, colonna, valore, formati):
         if colonna.tipo == "importo":
             foglio.write_number(i, j, valore / 100, formati["importo"])
         else:
-            foglio.write_number(i, j, valore, formati["numero"])
+            if colonna.unita and colonna.unita not in formati:
+                formati[colonna.unita] = libro.add_format({"valign": "top", "num_format": f'0 "{unita(colonna.unita)}"'})
+            foglio.write_number(i, j, valore, formati[colonna.unita or "numero"])
     else:  # sempre come testo: ciò che comincia con «=» non deve diventare una formula
         foglio.write_string(i, j, _pulito(testo(colonna, valore)), formati["testo"])
 

@@ -7,7 +7,6 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from django.utils import timezone
-from django.utils.formats import date_format
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.fonts import addMapping
@@ -23,7 +22,8 @@ from reportlab.platypus import (
 )
 
 from .definizione import totali
-from .formati import ValoreTabella, leggi_tabella, leggibile, scrivi_importo
+from .formati import ValoreTabella, breve, con_valuta, giorno, leggi_tabella, leggibile, ora
+from .lingue import t
 from .models import ImmagineDocumento
 
 CARATTERI = {"sans": "LiberationSans", "serif": "LiberationSerif"}
@@ -60,16 +60,16 @@ def valori_richiesta(richiesta, dati, fino_a=None):
         "richiesta:numero": str(richiesta.pk),
         "richiesta:titolo": richiesta.titolo,
         "richiesta:processo": richiesta.processo.nome,
-        "richiesta:data": f"{timezone.localtime(richiesta.creata):%d/%m/%Y}",
+        "richiesta:data": breve(timezone.localtime(richiesta.creata)),
         "richiedente:nome": _persona(richiesta.richiedente),
         "richiedente:email": richiesta.richiedente.email,
-        "oggi:data": f"{adesso:%d/%m/%Y}",
-        "oggi:esteso": date_format(adesso, "j F Y").lower(),
+        "oggi:data": breve(adesso),
+        "oggi:esteso": giorno(adesso),
     }
     for voce in moduli.get("parametri", []):
         valore = dati.get(voce["nome"])
         valori[f"valore:{voce['nome']}"] = (
-            f"{scrivi_importo(valore)} €" if voce["tipo"] == "importo" and valore is not None else str(valore or ""))
+            con_valuta(valore) if voce["tipo"] == "importo" and valore is not None else str(valore or ""))
     for scheda in moduli.get("attivita", {}).values():
         for voce in scheda.get("campi", []):
             valore = dati.get(voce["nome"])
@@ -82,8 +82,8 @@ def valori_richiesta(richiesta, dati, fino_a=None):
     for fatta in (fatte.filter(completata_il__lte=fino_a) if fino_a else fatte).select_related("completata_da").order_by("completata_il"):
         quando, prefisso = timezone.localtime(fatta.completata_il), f"attivita:{fatta.codice}"
         valori[f"{prefisso}:persona"] = _persona(fatta.completata_da)
-        valori[f"{prefisso}:data"] = f"{quando:%d/%m/%Y}"
-        valori[f"{prefisso}:ora"] = f"{quando:%H:%M}"
+        valori[f"{prefisso}:data"] = breve(quando)
+        valori[f"{prefisso}:ora"] = ora(quando)
         valori[f"{prefisso}:esito"] = fatta.esito
     return valori
 
@@ -219,7 +219,7 @@ class _Pagine(Canvas):
         for i, riga in enumerate(righe(self._documento.get("pie", ""), utile - (80 if numeri else 0))):
             self.drawString(self._margine + 6, 11 * mm - i * 11, riga)
         if numeri:
-            self.drawRightString(larghezza - self._margine - 6, 11 * mm, f"Pagina {self._pageNumber} di {totale}")
+            self.drawRightString(larghezza - self._margine - 6, 11 * mm, t("Pagina {n} di {totale}", n=self._pageNumber, totale=totale))
 
 
 class _Impaginatore:

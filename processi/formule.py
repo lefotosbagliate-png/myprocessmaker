@@ -12,7 +12,8 @@ from datetime import date, timedelta
 from fractions import Fraction
 from math import floor
 
-from .formati import leggibile, scrivi_importo
+from .formati import breve, con_valuta, leggibile
+from .lingue import adesso, in_lingua, t
 
 GENERI = {"numero": "n", "importo": "e", "data": "d", "testo": "t", "testo_lungo": "t", "email": "t", "lista": "t", "scelta": "t"}
 RISULTATI = {"numero": "ne", "importo": "ne", "data": "d", "testo": "nedt"}
@@ -42,13 +43,13 @@ def _normale(testo):
 
 def _leggi(testo):
     if not isinstance(testo, str) or not testo.strip():
-        raise FormulaNonValida("manca la formula")
+        raise FormulaNonValida(t("manca la formula"))
     if len(testo) > 500:
-        raise FormulaNonValida("la formula è troppo lunga")
+        raise FormulaNonValida(t("la formula è troppo lunga"))
     try:
         return ast.parse(_normale(testo), mode="eval").body
     except (SyntaxError, ValueError, RecursionError, MemoryError):
-        raise FormulaNonValida("la formula non è completa o contiene un errore di scrittura") from None
+        raise FormulaNonValida(t("la formula non è completa o contiene un errore di scrittura")) from None
 
 
 def nomi(testo):
@@ -68,25 +69,25 @@ def _nodo(nodo, voci, valori):
     if isinstance(nodo, ast.Name):
         voce = voci.get(nodo.id)
         if voce is None:
-            raise FormulaNonValida(f"«{nodo.id}» non è il nome di un campo che si può usare qui")
+            raise FormulaNonValida(t("«{id}» non è il nome di un campo che si può usare qui", id=nodo.id))
         genere = GENERI.get(voce["tipo"])
         if genere is None:
-            raise FormulaNonValida(f"«{voce['etichetta']}» non si può usare in una formula" + (
-                ": usa il totale di una sua colonna" if voce["tipo"] == "tabella" else ""))
+            raise FormulaNonValida(t("«{etichetta}» non si può usare in una formula", etichetta=voce['etichetta']) + (
+                t(": usa il totale di una sua colonna") if voce["tipo"] == "tabella" else ""))
         if nodo.id in valori:
             valore = _entra(voce, valori[nodo.id])
             return {"v": str(valore) if isinstance(valore, Fraction) else valore, "k": genere}
         return {"c": nodo.id, "k": genere}
     if isinstance(nodo, ast.Constant) and type(nodo.value) in (int, float):
         if not nodo.value < MASSIMO:
-            raise FormulaNonValida("un numero è troppo grande")
+            raise FormulaNonValida(t("un numero è troppo grande"))
         return {"v": repr(nodo.value), "k": "n"}
     if isinstance(nodo, ast.Constant) and type(nodo.value) is str:
         return {"v": nodo.value, "k": "t"}
     if isinstance(nodo, ast.UnaryOp) and isinstance(nodo.op, ast.USub):
         nodo = ast.BinOp(ast.Constant(0), ast.Sub(), nodo.operand)
     if not isinstance(nodo, ast.BinOp) or type(nodo.op) not in SEGNI:
-        raise FormulaNonValida("sono permessi solo campi, valori, + - * / e parentesi")
+        raise FormulaNonValida(t("sono permessi solo campi, valori, + - * / e parentesi"))
     segno, a, b = SEGNI[type(nodo.op)], _nodo(nodo.left, voci, valori), _nodo(nodo.right, voci, valori)
     return {"o": segno, "a": a, "b": b, "k": _genere(segno, a["k"], b["k"])}
 
@@ -96,13 +97,13 @@ def _genere(segno, a, b):
     if segno == "+" and "t" in due:
         return "t"
     if "t" in due:
-        raise FormulaNonValida("con i testi si può usare solo +")
+        raise FormulaNonValida(t("con i testi si può usare solo +"))
     if "d" in due:
         if due == "dd" and segno == "-":
             return "n"
         if (due == "dn" and segno in "+-") or (due == "nd" and segno == "+"):
             return "d"
-        raise FormulaNonValida("con le date si può solo fare la differenza, oppure aggiungere o togliere giorni")
+        raise FormulaNonValida(t("con le date si può solo fare la differenza, oppure aggiungere o togliere giorni"))
     if segno == "/" and due == "ee":
         return "n"
     return "e" if "e" in due else "n"
@@ -112,8 +113,8 @@ def controlla(voce, voci):
     """Restituisce True se il risultato c'è sempre, qualunque cosa si compili."""
     trovato = albero(voce["formula"], voci)
     if trovato["k"] not in RISULTATI[voce["tipo"]]:
-        raise FormulaNonValida("la formula dà " + {"n": "un numero", "e": "un importo", "d": "una data", "t": "un testo"}[trovato["k"]]
-                               + ", ma il risultato scelto è di un altro tipo")
+        raise FormulaNonValida((t("la formula dà") + " ") + {"n": t("un numero"), "e": t("un importo"), "d": t("una data"), "t": t("un testo")}[trovato["k"]]
+                               + t(", ma il risultato scelto è di un altro tipo"))
     return voce["tipo"] != "testo" and _sempre(trovato, voci)
 
 
@@ -149,10 +150,10 @@ def _entra(voce, valore):
 
 def calcola(voce, voci, valori):
     """Il valore del campo calcolato, come se l'avesse scritto una persona; None se manca un dato indispensabile."""
-    trovato = _valuta(albero(voce["formula"], voci), voci, valori)
-    if voce["tipo"] == "testo":
-        return _testo(*trovato).strip()[:5000] or None
-    valore = trovato[1]
+    with in_lingua():  # un testo resta nei dati e può servire a una condizione: non dipende da chi compila
+        genere, valore = _valuta(albero(voce["formula"], voci), voci, valori)
+        if voce["tipo"] == "testo":
+            return _testo(genere, valore).strip()[:5000] or None
     if valore is None:
         return None
     if voce["tipo"] == "data":
@@ -178,13 +179,14 @@ def _testo(genere, valore):
         return valore
     if genere == "d":
         try:
-            return f"{INIZIO + timedelta(days=floor(valore)):%d/%m/%Y}"
+            return breve(INIZIO + timedelta(days=floor(valore)))
         except OverflowError:
             return ""
     centesimi = _arrotonda(valore * 100)
     if genere == "e":
-        return f"{scrivi_importo(centesimi)} €"
-    return scrivi_importo(centesimi).replace(".", "").rstrip("0").rstrip(",") if centesimi % 100 else str(centesimi // 100)
+        return con_valuta(centesimi)
+    interi, resto = divmod(abs(centesimi), 100)
+    return "-" * (centesimi < 0) + str(interi) + (f"{adesso().formati['decimali']}{resto:02d}".rstrip("0") if resto else "")
 
 
 def _valuta(nodo, voci, valori):

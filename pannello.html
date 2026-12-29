@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it" data-dove="%DOVE%" data-versione="%VERSIONE%">
+<html lang="%CODICE%" data-dove="%DOVE%" data-versione="%VERSIONE%">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -42,7 +42,7 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.
 .copie { list-style: none; margin: 0; padding: 0; max-height: 19rem; overflow: auto; } .copie li { padding: .6rem 0; border-top: 1px solid var(--linea); }
 .copie li > div { min-width: 0; flex: 1 1 12rem; } section.copie-parte { display: grid; gap: .6rem; border-top: 1px solid var(--linea); padding-top: 1rem; }
 form { display: grid; gap: .6rem; } label { display: grid; gap: .2rem; font-size: .9rem; font-weight: 600; }
-input { font: inherit; font-weight: 400; padding: .45rem .6rem; border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--testo); width: 100%; }
+input, select { font: inherit; font-weight: 400; padding: .45rem .6rem; border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--testo); width: 100%; }
 summary { cursor: pointer; color: var(--accento); font-size: .9rem; } details form { margin-top: .6rem; }
 .novita { max-height: 19rem; overflow: auto; border: 1px solid var(--linea); border-radius: 6px; padding: .75rem 1rem; display: grid; gap: .75rem; } .novita ul { margin: .25rem 0 0; padding-left: 1.2rem; }
 #versione form, #versione details > div { max-width: 46rem; display: grid; gap: .75rem; } #versione details > div { margin-top: .6rem; } #versione label { max-width: 26rem; }
@@ -68,7 +68,8 @@ a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 <div><button hidden></button></div></form>
 <details id="indietro" hidden><summary></summary><div><p class="tenue"></p><label class="chiave" hidden>Password del pannello, di nuovo<input name="password" type="password" autocomplete="off"></label>
 <div><button class="secondario piccolo">Torna indietro…</button></div></div></details></section>
-<section class="foglio" id="programma"><div class="riga"><h2>Programma</h2><button class="secondario piccolo" id="installa">Installa le librerie</button></div><ul class="voci"></ul><p class="tenue" id="ora"></p></section>
+<section class="foglio" id="programma"><div class="riga"><h2>Programma</h2><button class="secondario piccolo" id="installa">Installa le librerie</button></div><ul class="voci"></ul>
+<div class="riga stretti" id="lingua" hidden><label>Lingua predefinita del programma<select></select></label></div><p class="tenue" id="nota-lingua" hidden>Vale per questo pannello, per la pagina di accesso, per documenti ed email e per chi non ha scelto la sua. Ognuno può cambiarla per sé dal menu in alto nel programma.</p><p class="tenue" id="ora"></p></section>
 <section class="foglio" id="certificato"><div class="riga"><h2>Certificato di cifratura</h2><span class="segno"></span></div>
 <p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="voci"></ul>
 <div class="azioni"><button class="secondario piccolo" id="scarica">Scarica per i PC</button><button class="secondario piccolo" id="del-programma">Torna a quello del programma</button></div>
@@ -108,15 +109,25 @@ a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 <dialog id="conferma"><div><h2></h2><p></p><div class="azioni"><button class="secondario" value="no">Annulla</button><button value="si"></button></div></div></dialog>
 <script nonce="%SIGLA%">
 "use strict";
+const LINGUA = %LINGUA%;
+const t = (testo, valori = {}) => (LINGUA.testi[testo] || testo).replace(/\{(\w+)\}/g, (tutto, nome) => nome in valori ? valori[nome] : tutto);
 const $ = (s, da = document) => da.querySelector(s);
 let firma = location.hash.slice(1);
 const DA_RETE = document.documentElement.dataset.dove === "rete";
 try { if (firma) sessionStorage.setItem("firma", firma); else firma = sessionStorage.getItem("firma") || ""; } catch {}
 if (location.hash) history.replaceState(null, "", "/");
-const NOMI = { effettivo: ["Ambiente effettivo", "I dati veri dell'ufficio."], prova: ["Ambiente di prova", "Persone e richieste inventate, separate dai dati veri."] };
-const STATI = { avviato: "Avviato", fermo: "Fermo", occupata: "Porta occupata", errore: "Impostazioni errate" }, ICONE = { bene: "✓", nota: "i", attenzione: "!", errore: "✕" };
-const ESITI = { bene: "a posto", nota: "nota", attenzione: "attenzione", errore: "errore" };
-const riquadri = {}, data = new Intl.DateTimeFormat("it", { dateStyle: "medium", timeStyle: "short" });
+const NOMI = { effettivo: [t("Ambiente effettivo"), t("I dati veri dell'ufficio.")], prova: [t("Ambiente di prova"), t("Persone e richieste inventate, separate dai dati veri.")] };
+const STATI = { avviato: t("Avviato"), fermo: t("Fermo"), occupata: t("Porta occupata"), errore: t("Impostazioni errate") }, ICONE = { bene: "✓", nota: "i", attenzione: "!", errore: "✕" };
+const ESITI = { bene: t("a posto"), nota: t("nota"), attenzione: t("attenzione"), errore: t("errore") };
+function scrivi(quando, forma) { // le lettere sono quelle dei formati di lingue.py
+  const d = new Date(quando), due = n => String(n).padStart(2, "0"), nome = come => new Intl.DateTimeFormat(LINGUA.codice, come).format(d), h = d.getHours(), dodici = h % 12 || 12, m = due(d.getMinutes());
+  const lettere = { d: due(d.getDate()), j: d.getDate(), m: due(d.getMonth() + 1), n: d.getMonth() + 1, Y: d.getFullYear(), y: due(d.getFullYear() % 100), D: nome({ weekday: "short" }), l: nome({ weekday: "long" }),
+    M: nome({ month: "short" }), b: nome({ month: "short" }), N: nome({ month: "short" }), F: nome({ month: "long" }), S: "", H: due(h), G: h, h: due(dodici), g: dodici, i: m, s: due(d.getSeconds()), A: h < 12 ? "AM" : "PM",
+    a: h < 12 ? "a.m." : "p.m.", P: `${dodici}:${m} ${h < 12 ? "a.m." : "p.m."}` };
+  return forma.replace(/\\(.)|([a-zA-Z])/g, (_, fisso, lettera) => fisso ?? lettere[lettera] ?? lettera);
+}
+const giorno = quando => { const g = scrivi(quando, LINGUA.formati.data_lunga); return LINGUA.formati.mesi_minuscoli ? g.toLowerCase() : g; };
+const riquadri = {}, data = { format: quando => `${giorno(quando)}, ${scrivi(quando, LINGUA.formati.ora)}` };
 let cambiaCertificato = false, scelto = null, riapre = 0;
 let stato = null, visti = "", attesa, inCorso = false;
 
@@ -130,8 +141,8 @@ async function chiama(percorso, dati) {
     try { risposta = await invia(); }
     catch (e) { if (dati) throw e; await new Promise(f => setTimeout(f, 2500)); risposta = await invia(); }  // la porta si riapre quando cambia l'accesso
   } catch {
-    if (DA_RETE && cambiaCertificato) throw new Error("Il certificato è cambiato: ricarica questa pagina (F5) e, se il browser lo chiede, accetta quello nuovo.");
-    throw new Error(DA_RETE ? "Il pannello non risponde. Controlla che sul server la sua finestra sia aperta." : "Il pannello è chiuso. Per usarlo riapri pannello.bat o pannello.sh."); }
+    if (DA_RETE && cambiaCertificato) throw new Error(t("Il certificato è cambiato: ricarica questa pagina (F5) e, se il browser lo chiede, accetta quello nuovo."));
+    throw new Error(DA_RETE ? t("Il pannello non risponde. Controlla che sul server la sua finestra sia aperta.") : t("Il pannello è chiuso. Per usarlo riapri pannello.bat o pannello.sh.")); }
   const corpo = await risposta.json();
   if (risposta.status === 401) { entrato(""); throw new Error(corpo.errore); }
   if (!risposta.ok) throw Object.assign(new Error(corpo.errore), { definitivo: true });
@@ -164,9 +175,9 @@ function voci(elenco, righe) {
 }
 async function ripristina(quale, file, descrizione) {
   const avviato = stato.ambienti[quale].stato === "avviato";
-  if (await conferma(`Ripristinare i dati: ${NOMI[quale][0].toLowerCase()}?`,
-    `I dati attuali saranno sostituiti con quelli della copia ${descrizione}. Quello che è stato inserito dopo non sarà più nel programma: i dati attuali vengono messi da parte, non cancellati.`
-    + (avviato ? " Il programma si ferma e poi riparte: chi lo sta usando perde ciò che non ha salvato." : ""), "Ripristina", true))
+  if (await conferma(t("Ripristinare i dati: {ambiente}?", { ambiente: NOMI[quale][0].toLowerCase() }),
+    t("I dati attuali saranno sostituiti con quelli della copia {descrizione}. Quello che è stato inserito dopo non sarà più nel programma: i dati attuali vengono messi da parte, non cancellati.", { descrizione })
+    + (avviato ? t(" Il programma si ferma e poi riparte: chi lo sta usando perde ciò che non ha salvato.") : ""), t("Ripristina"), true))
     comanda("ripristina", { ambiente: quale, file });
 }
 
@@ -179,17 +190,17 @@ for (const quale of Object.keys(NOMI)) {
     if (!azione) return;
     const dati = { ambiente: quale }, altro = quale === "prova" ? "effettivo" : "prova";
     if (azione === "avvia" && ora.conflitto) {
-      if (!await conferma(`Fermare l'${NOMI[altro][0].toLowerCase()}?`, `I due ambienti usano la stessa porta e non possono stare avviati insieme. Fermo l'${NOMI[altro][0].toLowerCase()} e avvio l'${NOMI[quale][0].toLowerCase()}. Chi lo sta usando perde ciò che non ha salvato.`, "Ferma e avvia")) return;
+      if (!await conferma(t("Fermare l'{ambiente}?", { ambiente: NOMI[altro][0].toLowerCase() }), t("I due ambienti usano la stessa porta e non possono stare avviati insieme. Fermo l'{ambiente} e avvio l'{altro}. Chi lo sta usando perde ciò che non ha salvato.", { ambiente: NOMI[altro][0].toLowerCase(), altro: NOMI[quale][0].toLowerCase() }), t("Ferma e avvia"))) return;
       dati.ferma_altro = true;
     }
-    if ((azione === "ferma" || azione === "riavvia") && !await conferma(`${azione === "ferma" ? "Fermare" : "Riavviare"} l'${NOMI[quale][0].toLowerCase()}?`,
-      "Chi lo sta usando perde ciò che non ha salvato.", azione === "ferma" ? "Ferma" : "Riavvia")) return;
+    if ((azione === "ferma" || azione === "riavvia") && !await conferma((azione === "ferma" ? t("Fermare l'{ambiente}?", { ambiente: NOMI[quale][0].toLowerCase() }) : t("Riavviare l'{ambiente}?", { ambiente: NOMI[quale][0].toLowerCase() })),
+      t("Chi lo sta usando perde ciò che non ha salvato."), azione === "ferma" ? t("Ferma") : t("Riavvia"))) return;
     comanda(azione, dati);
   });
   $(".altrove", r).addEventListener("submit", evento => { evento.preventDefault(); const file = evento.target.file.value.trim(); ripristina(quale, file, file); });
   $(".amministratore", r).addEventListener("submit", async evento => {
     evento.preventDefault(); const f = evento.target;
-    if (f.password.value !== f.ripeti.value) { avviso("Le due password sono diverse."); scrollTo({ top: 0 }); return; }
+    if (f.password.value !== f.ripeti.value) { avviso(t("Le due password sono diverse.")); scrollTo({ top: 0 }); return; }
     if (await comanda("amministratore", { nome: f.nome.value, email: f.email.value, password: f.password.value })) f.password.value = f.ripeti.value = "";
   });
 }
@@ -206,107 +217,108 @@ $("#scarica").addEventListener("click", () => {
   a.download = c.dell_ente ? "certificato-ente.crt" : "myprocessmaker.crt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 });
 async function cambiaIlCertificato(dati, titolo, testo, bottone) {
-  if (!await conferma(titolo, testo + " Per usarlo il programma va poi riavviato, quando ti fa comodo.", bottone)) return false;
+  if (!await conferma(titolo, testo + t(" Per usarlo il programma va poi riavviato, quando ti fa comodo."), bottone)) return false;
   cambiaCertificato = await comanda("certificato", dati); return cambiaCertificato;
 }
-$("#del-programma").addEventListener("click", () => cambiaIlCertificato({ azione: "programma" }, "Tornare al certificato del programma?",
-  "I PC che non lo hanno installato mostreranno un avviso. I file del certificato dell'ente restano sul server.", "Torna a quello del programma"));
-$("#crea").addEventListener("submit", evento => { evento.preventDefault(); cambiaIlCertificato({ azione: "crea", nomi: evento.target.nomi.value }, "Creare un certificato nuovo?",
-  "Sostituisce quello in uso, che resta accanto e non viene cancellato. I PC mostreranno un avviso finché non installi il nuovo.", "Crea"); });
-const inBase64 = file => new Promise((si, no) => { const l = new FileReader(); l.onload = () => si(l.result.split(",")[1] || ""); l.onerror = () => no(new Error("Non riesco a leggere il file.")); l.readAsDataURL(file); });
+$("#del-programma").addEventListener("click", () => cambiaIlCertificato({ azione: "programma" }, t("Tornare al certificato del programma?"),
+  t("I PC che non lo hanno installato mostreranno un avviso. I file del certificato dell'ente restano sul server."), t("Torna a quello del programma")));
+$("#crea").addEventListener("submit", evento => { evento.preventDefault(); cambiaIlCertificato({ azione: "crea", nomi: evento.target.nomi.value }, t("Creare un certificato nuovo?"),
+  t("Sostituisce quello in uso, che resta accanto e non viene cancellato. I PC mostreranno un avviso finché non installi il nuovo."), t("Crea")); });
+const inBase64 = file => new Promise((si, no) => { const l = new FileReader(); l.onload = () => si(l.result.split(",")[1] || ""); l.onerror = () => no(new Error(t("Non riesco a leggere il file."))); l.readAsDataURL(file); });
 $("#carica").addEventListener("submit", async evento => {
   evento.preventDefault(); const f = evento.target, primo = f.certificato.files[0], chiave = f.chiave.files[0];
-  if ([primo, chiave].some(x => x && x.size > 200000)) { avviso("Il file è troppo grande per essere un certificato."); scrollTo({ top: 0 }); return; }
+  if ([primo, chiave].some(x => x && x.size > 200000)) { avviso(t("Il file è troppo grande per essere un certificato.")); scrollTo({ top: 0 }); return; }
   try {
     const dati = { azione: "carica", certificato: await inBase64(primo), chiave: chiave ? await inBase64(chiave) : "", password: f.password.value };
-    if (await cambiaIlCertificato(dati, "Usare il certificato dell'ente?", "Prima controllo che sia valido e che la chiave corrisponda. Se qualcosa non va, resta quello attuale.", "Controlla e usa")) f.reset();
+    if (await cambiaIlCertificato(dati, t("Usare il certificato dell'ente?"), t("Prima controllo che sia valido e che la chiave corrisponda. Se qualcosa non va, resta quello attuale."), t("Controlla e usa"))) f.reset();
   } catch (e) { avviso(e.message); }
 });
 $("#rete").addEventListener("click", async evento => {
   const azione = evento.target.dataset.rete, f = $("#rete form");
   if (azione === "cambia") { f.hidden = !f.hidden; if (!f.hidden) f.password.focus(); }
-  if (azione === "disattiva" && await conferma("Disattivare l'uso dagli altri computer?", "Il pannello si aprirà solo da questo computer. Chi lo sta usando da un altro viene scollegato.", "Disattiva")) comanda("disattiva");
+  if (azione === "disattiva" && await conferma(t("Disattivare l'uso dagli altri computer?"), t("Il pannello si aprirà solo da questo computer. Chi lo sta usando da un altro viene scollegato."), t("Disattiva"))) comanda("disattiva");
 });
 $("#rete form").addEventListener("submit", async evento => {
   evento.preventDefault(); const f = evento.target;
-  if (f.password.value !== f.ripeti.value) { avviso("Le due password sono diverse."); scrollTo({ top: 0 }); return; }
+  if (f.password.value !== f.ripeti.value) { avviso(t("Le due password sono diverse.")); scrollTo({ top: 0 }); return; }
   if (await comanda("rete", { password: f.password.value })) { f.password.value = f.ripeti.value = ""; f.hidden = true; }
 });
 $("#ricontrolla").addEventListener("click", () => comanda("controlla"));
 $("#installa").addEventListener("click", () => comanda("installa"));
+$("#lingua select").addEventListener("change", async evento => { if (await comanda("lingua", { lingua: evento.target.value })) location.reload(); });
 
 function piu(chi, uno, tanti) { return `${chi} ${chi === 1 ? uno : tanti}`; }
 function dimentica(testo) {
   const f = $("#aggiorna"); scelto = null; $(".novita", f).hidden = $(".chiave", f).hidden = $("button", f).hidden = true; if (testo) $(".esame", f).textContent = testo;
 }
 $("#aggiorna").zip.addEventListener("change", async evento => {
-  const f = $("#aggiorna"), file = evento.target.files[0]; dimentica("Controllo il file…"); avviso("");
-  if (!file) { dimentica("Nessun file scelto."); return; }
+  const f = $("#aggiorna"), file = evento.target.files[0]; dimentica(t("Controllo il file…")); avviso("");
+  if (!file) { dimentica(t("Nessun file scelto.")); return; }
   try {
     const risposta = await fetch("/pacchetto", { method: "POST", headers: { "X-Firma": firma }, body: file }), esito = await risposta.json();
     if (risposta.status === 401) entrato("");
     if (!risposta.ok) throw new Error(esito.errore);
-    if (esito.confronto <= 0) { dimentica(esito.confronto ? `Lo zip contiene la versione ${esito.versione}, più vecchia della ${esito.attuale} che stai usando.` : `La versione ${esito.versione} è già installata.`); return; }
+    if (esito.confronto <= 0) { dimentica(esito.confronto ? t("Lo zip contiene la versione {versione}, più vecchia della {attuale} che stai usando.", { versione: esito.versione, attuale: esito.attuale }) : t("La versione {versione} è già installata.", { versione: esito.versione })); return; }
     scelto = esito;
-    $(".esame", f).textContent = `Lo zip è integro e contiene la versione ${esito.versione}. Adesso usi la ${esito.attuale}. Che cosa cambia:`;
-    $(".novita", f).replaceChildren(...esito.novita.map(n => { const d = crea("div"), u = crea("ul"); u.append(...n.voci.map(v => crea("li", v))); d.append(crea("h3", `${n.versione}, ${n.data}`), u); return d; }));
+    $(".esame", f).textContent = t("Lo zip è integro e contiene la versione {versione}. Adesso usi la {attuale}. Che cosa cambia:", { versione: esito.versione, attuale: esito.attuale });
+    $(".novita", f).replaceChildren(...esito.novita.map(n => { const d = crea("div"), u = crea("ul"); u.append(...n.voci.map(v => crea("li", v))); d.append(crea("h3", `${n.versione}, ${/^\d{4}-/.test(n.data) ? giorno(n.data + "T12:00") : n.data}`), u); return d; }));
     $(".novita", f).hidden = !esito.novita.length; $(".chiave", f).hidden = !DA_RETE; f.password.required = DA_RETE;
-    $("button", f).textContent = `Installa la versione ${esito.versione}…`; $("button", f).hidden = false;
-  } catch (e) { dimentica(e instanceof TypeError ? "Il file non è arrivato: riprova." : e.message); }
+    $("button", f).textContent = t("Installa la versione {versione}…", { versione: esito.versione }); $("button", f).hidden = false;
+  } catch (e) { dimentica(e instanceof TypeError ? t("Il file non è arrivato: riprova.") : e.message); }
 });
 function fermati() {
-  const quali = Object.keys(NOMI).filter(q => stato.ambienti[q].stato === "avviato").map(q => "l'" + NOMI[q][0].toLowerCase());
-  return quali.length ? `\nFermo ${quali.join(" e ")}, poi riavvio: chi sta lavorando perde ciò che non ha salvato.` : "";
+  const quali = Object.keys(NOMI).filter(q => stato.ambienti[q].stato === "avviato").map(q => t("l'{ambiente}", { ambiente: NOMI[q][0].toLowerCase() }));
+  return quali.length ? t("\nFermo {quali}, poi riavvio: chi sta lavorando perde ciò che non ha salvato.", { quali: quali.join(t(" e ")) }) : "";
 }
 $("#aggiorna").addEventListener("submit", async evento => {
   evento.preventDefault(); const f = evento.target; if (!scelto) return;
-  if (await conferma(`Installare la versione ${scelto.versione}?`, "Prima faccio una copia dei dati, poi controllo che non manchi niente. Se qualcosa non riesce, resta la versione di adesso con i suoi dati."
-    + fermati() + "\nAlla fine il pannello si riapre da solo.", "Installa") && await comanda("aggiorna", { impronta: scelto.impronta, password: f.password.value })) { f.reset(); dimentica("Installazione avviata: i messaggi sono in alto."); scrollTo({ top: 0 }); }
+  if (await conferma(t("Installare la versione {versione}?", { versione: scelto.versione }), t("Prima faccio una copia dei dati, poi controllo che non manchi niente. Se qualcosa non riesce, resta la versione di adesso con i suoi dati.")
+    + fermati() + t("\nAlla fine il pannello si riapre da solo."), t("Installa")) && await comanda("aggiorna", { impronta: scelto.impronta, password: f.password.value })) { f.reset(); dimentica(t("Installazione avviata: i messaggi sono in alto.")); scrollTo({ top: 0 }); }
 });
 function cheSiPerde(p) {
-  return Object.entries(p.copie).map(([quale, c]) => `${NOMI[quale][0]}: tornano i dati del ${data.format(new Date(c.creata))}, con ${piu(c.richieste, "richiesta", "richieste")}`
-    + (c.adesso === null ? "" : ` (adesso ${c.adesso === 1 ? "è" : "sono"} ${c.adesso})`) + ".").concat(Object.keys(p.copie).length ? ["Tutto ciò che è stato inserito o modificato dopo non si vedrà più nel programma."] : []).join("\n");
+  return Object.entries(p.copie).map(([quale, c]) => t("{ambiente}: tornano i dati del {data}, con {richieste}", { ambiente: NOMI[quale][0], data: data.format(new Date(c.creata)), richieste: piu(c.richieste, t("richiesta"), t("richieste")) })
+    + (c.adesso === null ? "" : c.adesso === 1 ? t(" (adesso è 1)") : t(" (adesso sono {n})", { n: c.adesso })) + ".").concat(Object.keys(p.copie).length ? [t("Tutto ciò che è stato inserito o modificato dopo non si vedrà più nel programma.")] : []).join("\n");
 }
 $("#indietro button").addEventListener("click", async () => {
   const p = stato.controlli.precedente, chiave = $("#indietro input"), copie = Object.fromEntries(Object.entries(p.copie).map(([q, c]) => [q, c.file]));
-  if (await conferma(`Tornare alla versione ${p.versione}?`, (cheSiPerde(p) + (cheSiPerde(p) ? "\nI dati di adesso non vengono cancellati: ne faccio prima una copia." : "I dati restano quelli di adesso.")) + fermati()
-    + "\nAlla fine il pannello si riapre, se serve in una scheda nuova.", "Torna indietro", true)
+  if (await conferma(t("Tornare alla versione {versione}?", { versione: p.versione }), (cheSiPerde(p) + (cheSiPerde(p) ? t("\nI dati di adesso non vengono cancellati: ne faccio prima una copia.") : t("I dati restano quelli di adesso."))) + fermati()
+    + t("\nAlla fine il pannello si riapre, se serve in una scheda nuova."), t("Torna indietro"), true)
     && await comanda("indietro", { versione: p.versione, copie, password: chiave.value })) { chiave.value = ""; scrollTo({ top: 0 }); }
 });
 function mostraPrecedente(p) {
   const r = $("#indietro"); r.hidden = !p; if (!p) return;
-  $("summary", r).textContent = `Torna alla versione ${p.versione}`; $(".chiave", r).hidden = !DA_RETE || !!p.problema; $("button", r).hidden = !!p.problema;
-  $("p", r).textContent = p.problema || `Rimette i file della ${p.versione}. ${cheSiPerde(p) ? cheSiPerde(p) + " I dati di adesso restano in una copia di sicurezza." : "I dati restano quelli di adesso."}`;
+  $("summary", r).textContent = t("Torna alla versione {versione}", { versione: p.versione }); $(".chiave", r).hidden = !DA_RETE || !!p.problema; $("button", r).hidden = !!p.problema;
+  $("p", r).textContent = p.problema || t("Rimette i file della {versione}. {perdita}", { versione: p.versione, perdita: cheSiPerde(p) ? cheSiPerde(p) + t(" I dati di adesso restano in una copia di sicurezza.") : t("I dati restano quelli di adesso.") });
 }
 
 function mostraRete(rete, occupato) {
   const r = $("#rete"), f = $("form", r); r.hidden = !rete; if (!rete) return;
-  $(".segno", r).textContent = rete.attiva ? "Attivo" : "Non attivo"; $(".segno", r).className = "segno " + (rete.attiva ? "avviato" : "");
-  $(".descrizione", r).textContent = rete.attiva ? "Dagli altri PC della rete apri uno di questi indirizzi e scrivi la password del pannello. La prima volta il browser può avvisare che non riconosce il certificato."
-    : "Adesso il pannello si apre solo da questo computer. Per usarlo anche dagli altri PC della rete scegli una password: chi la conosce può fermare il programma e sostituire i dati.";
+  $(".segno", r).textContent = rete.attiva ? t("Attivo") : t("Non attivo"); $(".segno", r).className = "segno " + (rete.attiva ? "avviato" : "");
+  $(".descrizione", r).textContent = rete.attiva ? t("Dagli altri PC della rete apri uno di questi indirizzi e scrivi la password del pannello. La prima volta il browser può avvisare che non riconosce il certificato.")
+    : t("Adesso il pannello si apre solo da questo computer. Per usarlo anche dagli altri PC della rete scegli una password: chi la conosce può fermare il programma e sostituire i dati.");
   $(".problema", r).textContent = rete.problema; $(".problema", r).hidden = !rete.problema;
   $(".nota", r).textContent = rete.nota; $(".nota", r).hidden = !rete.nota;
   const elenco = $(".indirizzi", r), testo = rete.indirizzi.join("\n"); elenco.hidden = !rete.attiva;
   if (elenco.dataset.testo !== testo) { elenco.dataset.testo = testo; elenco.replaceChildren(...rete.indirizzi.map(i => crea("li", i))); }
-  $(".sbagliati", r).hidden = !rete.sbagliati; $(".sbagliati", r).textContent = `Password sbagliate nell'ultima ora: ${rete.sbagliati}. Gli accessi sono annotati in dati/pannello/accessi.log.`;
+  $(".sbagliati", r).hidden = !rete.sbagliati; $(".sbagliati", r).textContent = t("Password sbagliate nell'ultima ora: {sbagliati}. Gli accessi sono annotati in dati/pannello/accessi.log.", { sbagliati: rete.sbagliati });
   $(".azioni", r).hidden = !rete.attiva;
-  if (r.dataset.attiva !== String(rete.attiva)) { r.dataset.attiva = rete.attiva; f.hidden = rete.attiva; $("button", f).textContent = rete.attiva ? "Salva" : "Attiva"; }
+  if (r.dataset.attiva !== String(rete.attiva)) { r.dataset.attiva = rete.attiva; f.hidden = rete.attiva; $("button", f).textContent = rete.attiva ? t("Salva") : t("Attiva"); }
   for (const b of r.querySelectorAll("button")) b.disabled = occupato;
   $("#firewall").textContent = `netsh advfirewall firewall add rule name="Pannello MyProcessMaker" dir=in action=allow protocol=TCP localport=${rete.porta} profile=domain,private`;
 }
 function mostraCertificato(c, occupato) {
-  const r = $("#certificato"), giorno = t => new Date(t).toLocaleDateString("it", { dateStyle: "long" }), righe = [];
+  const r = $("#certificato"), righe = [];
   $(".problema", r).textContent = c.errore || ""; $(".problema", r).hidden = !c.errore;
-  $(".segno", r).textContent = c.errore ? "Da controllare" : !c.esiste ? "Non ancora creato" : c.dell_ente ? "Dell'ente" : "Del programma";
+  $(".segno", r).textContent = c.errore ? t("Da controllare") : !c.esiste ? t("Non ancora creato") : c.dell_ente ? t("Dell'ente") : t("Del programma");
   $(".segno", r).className = "segno " + (c.errore ? "errore" : c.esiste ? "avviato" : "");
-  $(".descrizione", r).textContent = c.errore ? "" : c.programma ? "Lo usano il programma e questo pannello quando si aprono dagli altri PC."
-    : "Lo usa solo questo pannello, quando si apre dagli altri PC. " + (c.in_rete ? "Il programma risponde alla rete senza cifratura, perché in impostazioni.ini c'è «https = no»." : "Il programma risponde solo dal server e non ne ha bisogno.");
+  $(".descrizione", r).textContent = c.errore ? "" : c.programma ? t("Lo usano il programma e questo pannello quando si aprono dagli altri PC.")
+    : t("Lo usa solo questo pannello, quando si apre dagli altri PC. ") + (c.in_rete ? t("Il programma risponde alla rete senza cifratura, perché in impostazioni.ini c'è «https = no».") : t("Il programma risponde solo dal server e non ne ha bisogno."));
   if (c.esiste) {
-    righe.push(["Scadenza", c.giorni < 0 ? "errore" : c.giorni < 30 ? "attenzione" : "bene", (c.giorni < 0 ? "Scaduto il " : "Valido fino al ") + giorno(c.al) + (c.giorni >= 0 && c.giorni < 60 ? `, tra ${c.giorni} giorni.` : ".")]);
-    righe.push(["Nomi", c.mancano.length ? "attenzione" : "bene", c.nomi.join(", ") + (c.mancano.length ? `. Manca ${c.mancano.join(", ")}: chi apre il server con questo nome vede un avviso.` : "")]);
-    righe.push(["Emesso da", "nota", c.dell_ente ? `${c.emesso}, per ${c.intestato}` : "Creato dal programma: i PC lo riconoscono solo dopo averlo installato."]);
-    righe.push(["Impronta SHA-256", "nota", c.impronta.toUpperCase().match(/../g).join(" ")]);
-  } else if (!c.errore) righe.push(["Certificato", "nota", "Si crea quando attivi l'uso dagli altri computer o quando avvii il programma in rete."]);
+    righe.push([t("Scadenza"), c.giorni < 0 ? "errore" : c.giorni < 30 ? "attenzione" : "bene", (c.giorni < 0 ? t("Scaduto il ") : t("Valido fino al ")) + giorno(c.al) + (c.giorni >= 0 && c.giorni < 60 ? t(", tra {giorni} giorni.", { giorni: c.giorni }) : ".")]);
+    righe.push([t("Nomi"), c.mancano.length ? "attenzione" : "bene", c.nomi.join(", ") + (c.mancano.length ? t(". Manca {nomi}: chi apre il server con questo nome vede un avviso.", { nomi: c.mancano.join(", ") }) : "")]);
+    righe.push([t("Emesso da"), "nota", c.dell_ente ? t("{emesso}, per {intestato}", { emesso: c.emesso, intestato: c.intestato }) : t("Creato dal programma: i PC lo riconoscono solo dopo averlo installato.")]);
+    righe.push([t("Impronta SHA-256"), "nota", c.impronta.toUpperCase().match(/../g).join(" ")]);
+  } else if (!c.errore) righe.push([t("Certificato"), "nota", t("Si crea quando attivi l'uso dagli altri computer o quando avvii il programma in rete.")]);
   voci($(".voci", r), righe);
   $("#scarica").hidden = !c.da_installare; $("#del-programma").hidden = !c.dell_ente && !(c.errore && c.scelti);
   const nomi = $("#crea").nomi; if (document.activeElement !== nomi && c.scelti) nomi.value = c.scelti.join(", ");
@@ -316,25 +328,29 @@ function mostra() {
   l.hidden = !lavoro || lavoro.titolo === "Controllo" && lavoro.esito !== "fallito";
   if (!l.hidden) {
     l.className = "foglio lavoro " + (lavoro.esito || "");
-    $("h2", l).textContent = lavoro.titolo + (lavoro.da ? `, chiesto da ${lavoro.da}` : ""); $("span", l).textContent = lavoro.esito === null ? "In corso…" : lavoro.esito === "riuscito" ? "✓ Riuscito" : "✕ Non riuscito";
+    $("h2", l).textContent = lavoro.titolo + (lavoro.da ? t(", chiesto da {da}", { da: lavoro.da }) : ""); $("span", l).textContent = lavoro.esito === null ? t("In corso…") : lavoro.esito === "riuscito" ? t("✓ Riuscito") : t("✕ Non riuscito");
     const pre = $("pre", l), testo = lavoro.righe.join("\n");
     if (pre.textContent !== testo) { pre.textContent = testo; pre.scrollTop = pre.scrollHeight; }
   }
   mostraRete(stato.rete, occupato);
   for (const b of document.querySelectorAll("#versione button, #aggiorna input")) b.disabled = occupato || !controlli;
   for (const b of document.querySelectorAll("#certificato button")) b.disabled = occupato || !controlli || !controlli.librerie;
-  $("#ricontrolla").disabled = $("#installa").disabled = occupato;
-  $("#ricontrolla").textContent = occupato && lavoro.titolo === "Controllo" ? "Controllo…" : "Ricontrolla";
+  $("#ricontrolla").disabled = $("#installa").disabled = $("#lingua select").disabled = occupato;
+  if (!$("#lingua select").options.length) {
+    $("#lingua select").append(...stato.lingue.map(l => Object.assign(crea("option", l.nome), { value: l.codice, selected: l.codice === LINGUA.codice })));
+    $("#lingua").hidden = $("#nota-lingua").hidden = stato.lingue.length < 2;
+  }
+  $("#ricontrolla").textContent = occupato && lavoro.titolo === "Controllo" ? t("Controllo…") : t("Ricontrolla");
   for (const [quale, r] of Object.entries(riquadri)) {
     const a = ambienti[quale], c = controlli && controlli[quale], avviato = a.stato === "avviato", segno = $(".segno", r);
     segno.textContent = STATI[a.stato]; segno.className = "segno " + a.stato;
     $(".problema", r).textContent = a.problema; $(".problema", r).hidden = !a.problema;
     $(".indirizzo", r).hidden = !avviato;
-    if (avviato) $(".indirizzo", r).textContent = `Versione ${a.versione}, avviato il ${data.format(a.avviato * 1000)}, porta ${a.porta}.` + (a.collegamento ? ` I colleghi lo aprono da ${a.collegamento}/` : "");
+    if (avviato) $(".indirizzo", r).textContent = t("Versione {versione}, avviato il {data}, porta {porta}.", { versione: a.versione, data: data.format(a.avviato * 1000), porta: a.porta }) + (a.collegamento ? t(" I colleghi lo aprono da {collegamento}/", { collegamento: a.collegamento }) : "");
     $(".riavviare", r).textContent = a.riavviare || ""; $(".riavviare", r).hidden = !a.riavviare;
     const apri = $("a.bottone", r), indirizzo = !avviato ? "" : !DA_RETE ? a.apri : /\/\/(127\.|localhost)/.test(a.collegamento) ? "" : a.collegamento;
     apri.hidden = !indirizzo; if (/^https?:/.test(indirizzo)) apri.href = indirizzo;
-    if (avviato && DA_RETE && !indirizzo) $(".indirizzo", r).textContent += " Si apre solo dal server" + (quale === "prova" ? "." : ": per aprirlo dagli altri PC vedi «Uso in rete» nella guida.");
+    if (avviato && DA_RETE && !indirizzo) $(".indirizzo", r).textContent += t(" Si apre solo dal server") + (quale === "prova" ? "." : t(": per aprirlo dagli altri PC vedi «Uso in rete» nella guida."));
     for (const b of r.querySelectorAll("button")) b.disabled = occupato;
     const b = nome => $(`[data-azione=${nome}]`, r);
     b("avvia").hidden = avviato; b("ferma").hidden = b("riavvia").hidden = !avviato;
@@ -348,14 +364,14 @@ function mostra() {
     voci($("#programma .voci"), controlli.programma);
     mostraCertificato(controlli.certificato);
     mostraPrecedente(controlli.precedente);
-    $("#installa").hidden = controlli.librerie; $("#ora").textContent = `Ultimo controllo: ${data.format(controlli.ora * 1000)}.`;
+    $("#installa").hidden = controlli.librerie; $("#ora").textContent = t("Ultimo controllo: {data}.", { data: data.format(controlli.ora * 1000) });
     for (const [quale, r] of Object.entries(riquadri)) {
       voci($(".voci", r), controlli[quale].voci);
       $(".copie", r).replaceChildren(...controlli[quale].copie.map(copia => {
         const li = crea("li", "", "riga"), testo = crea("div"), quando = data.format(new Date(copia.creata));
-        testo.append(crea("p", quando), crea("p", copia.rovinata ? "Non leggibile" : `Richieste: ${copia.richieste}, utenti: ${copia.utenti}, versione ${copia.versione}, ${copia.mb < 0.1 ? "meno di 0,1" : String(copia.mb).replace(".", ",")} MB`, "tenue"));
+        testo.append(crea("p", quando), crea("p", copia.rovinata ? t("Non leggibile") : t("Richieste: {richieste}, utenti: {utenti}, versione {versione}, {mega} MB", { richieste: copia.richieste, utenti: copia.utenti, versione: copia.versione, mega: copia.mb < 0.1 ? t("meno di 0,1") : String(copia.mb).replace(".", LINGUA.formati.decimali) }), "tenue"));
         testo.title = copia.file; li.append(testo);
-        if (!copia.rovinata) { const b = crea("button", "Ripristina…", "secondario piccolo"); b.disabled = occupato; b.setAttribute("aria-label", `Ripristina la copia del ${quando}`); b.addEventListener("click", () => ripristina(quale, copia.file, `del ${quando}`)); li.append(b); }
+        if (!copia.rovinata) { const b = crea("button", t("Ripristina…"), "secondario piccolo"); b.disabled = occupato; b.setAttribute("aria-label", t("Ripristina la copia del {quando}", { quando })); b.addEventListener("click", () => ripristina(quale, copia.file, t("del {quando}", { quando }))); li.append(b); }
         return li;
       }));
       $(".copie", r).hidden = !controlli[quale].copie.length;
@@ -371,7 +387,7 @@ async function aggiorna() {
     riapre = stato.lavoro && stato.lavoro.riapre && stato.lavoro.esito === null ? Date.now() : 0; mostra(); if (chiuso || $("#avviso").dataset.chiuso) { avviso(""); delete $("#avviso").dataset.chiuso; } }
   catch (e) {
     if (DA_RETE && !firma) return;
-    if (riapre && firma && Date.now() - riapre < 180000 && !e.definitivo) { $("#lavoro span").textContent = "Il pannello si sta riaprendo…"; return; }
+    if (riapre && firma && Date.now() - riapre < 180000 && !e.definitivo) { $("#lavoro span").textContent = t("Il pannello si sta riaprendo…"); return; }
     avviso(e.message); $("#avviso").dataset.chiuso = "1"; for (const b of document.querySelectorAll("main button")) b.disabled = true; }
   finally { inCorso = false; clearTimeout(attesa); if (firma || !DA_RETE) attesa = setTimeout(aggiorna, stato && stato.lavoro && stato.lavoro.esito === null ? 700 : 4000); }
 }

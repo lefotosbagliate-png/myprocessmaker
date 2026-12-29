@@ -3,17 +3,30 @@ import json
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from . import posta
+from .formati import breve_ora, con_valuta
 from .forms import ModuloAssegnazione
+from .lingue import t, tl
 from .models import AccountPosta, Attivita, Elenco, Email, Parametro, Processo, Richiesta
 from .motore import avvisa_incaricato
 
 
+def momento(campo, nome):
+    """Una colonna con data e ora scritte nella lingua di chi legge, come nel resto del programma."""
+    @admin.display(description=tl(nome), ordering=campo, empty_value="-")
+    def colonna(oggetto):
+        quando = getattr(oggetto, campo)
+        return breve_ora(timezone.localtime(quando)) if quando else None
+    colonna.__name__ = f"{campo}_scritta"  # Django non accetta due colonne con lo stesso nome
+    return colonna
+
+
 class ModuloProcesso(forms.ModelForm):
-    file_bpmn = forms.FileField(label="File BPMN", required=False, help_text="Il disegno del processo (.bpmn).")
+    file_bpmn = forms.FileField(label=tl("File BPMN"), required=False, help_text=tl("Il disegno del processo (.bpmn)."))
     file_moduli = forms.FileField(
-        label="File dei moduli", required=False, help_text="I campi di ogni attività (.json).")
+        label=tl("File dei moduli"), required=False, help_text=tl("I campi di ogni attività (.json)."))
 
     class Meta:
         model = Processo
@@ -25,9 +38,9 @@ class ModuloProcesso(forms.ModelForm):
             try:
                 self.instance.bpmn = file.read().decode("utf-8-sig")
             except UnicodeDecodeError:
-                raise ValidationError("Il file deve essere in UTF-8.") from None
+                raise ValidationError(t("Il file deve essere in UTF-8.")) from None
         elif not self.instance.pk:
-            raise ValidationError("Per un nuovo processo serve il file BPMN.")
+            raise ValidationError(t("Per un nuovo processo serve il file BPMN."))
         return file
 
     def clean_file_moduli(self):
@@ -36,13 +49,13 @@ class ModuloProcesso(forms.ModelForm):
             try:
                 self.instance.moduli = json.loads(file.read().decode("utf-8-sig"))
             except (UnicodeDecodeError, ValueError) as errore:
-                raise ValidationError(f"Il file non è un JSON valido: {errore}") from errore
+                raise ValidationError(t("Il file non è un JSON valido: {errore}", errore=errore)) from errore
         return file
 
     def clean(self):
         puliti = super().clean()
         if self.files and self.instance.pk and hasattr(self.instance, "bozza"):
-            raise ValidationError("Questo processo ha una bozza aperta nella progettazione: pubblicala o eliminala prima.")
+            raise ValidationError(t("Questo processo ha una bozza aperta nella progettazione: pubblicala o eliminala prima."))
         return puliti
 
     def _post_clean(self):
@@ -52,7 +65,7 @@ class ModuloProcesso(forms.ModelForm):
 
 
 class ModuloParametro(forms.ModelForm):
-    testo = forms.CharField(label="Valore")
+    testo = forms.CharField(label=tl("Valore"))
 
     class Meta:
         model = Parametro
@@ -62,13 +75,13 @@ class ModuloParametro(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.fields["testo"].initial = self.instance.scrivi()
-            self.fields["testo"].help_text = "Euro, per esempio 5.000,00" if self.instance.tipo == "importo" else ""
+            self.fields["testo"].help_text = t("Per esempio {esempio}", esempio=con_valuta(500000)) if self.instance.tipo == "importo" else ""
 
     def clean_testo(self):
         try:
             self.instance.valore = self.instance.leggi(self.cleaned_data["testo"])
         except ValueError:
-            raise ValidationError("Il valore non è valido.") from None
+            raise ValidationError(t("Il valore non è valido.")) from None
         return self.cleaned_data["testo"]
 
 
@@ -78,7 +91,7 @@ class ParametriInline(admin.TabularInline):
     fields = ["testo"]
     extra = 0
     can_delete = False
-    verbose_name_plural = "parametri (valgono per le richieste avviate da ora in poi)"
+    verbose_name_plural = tl("parametri (valgono per le richieste avviate da ora in poi)")
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -104,9 +117,9 @@ class ProcessoAdmin(admin.ModelAdmin):
 
 class ModuloElenco(forms.ModelForm):
     testo = forms.CharField(
-        label="Valori", required=False, widget=forms.Textarea(attrs={"rows": 20, "cols": 60}),
-        help_text="Uno per riga, nell'ordine in cui devono comparire. Si possono incollare da Excel. "
-                  "I valori già scelti nelle richieste non cambiano.")
+        label=tl("Valori"), required=False, widget=forms.Textarea(attrs={"rows": 20, "cols": 60}),
+        help_text=tl("Uno per riga, nell'ordine in cui devono comparire. Si possono incollare da Excel. I valori già scelti "
+                     "nelle richieste non cambiano."))
 
     class Meta:
         model = Elenco
@@ -119,9 +132,9 @@ class ModuloElenco(forms.ModelForm):
     def clean_testo(self):
         voci = list(dict.fromkeys(" ".join(r.split()) for r in self.cleaned_data["testo"].splitlines() if r.strip()))
         if any(len(v) > 200 for v in voci):
-            raise ValidationError("Ogni valore può avere al massimo 200 caratteri.")
+            raise ValidationError(t("Ogni valore può avere al massimo 200 caratteri."))
         if len(voci) > 5000:
-            raise ValidationError("Un elenco può avere al massimo 5000 valori.")
+            raise ValidationError(t("Un elenco può avere al massimo 5000 valori."))
         self.instance.voci = voci
         return self.cleaned_data["testo"]
 
@@ -133,14 +146,14 @@ class ElencoAdmin(admin.ModelAdmin):
     fields = ["nome", "testo", "usi"]
     readonly_fields = ["usi"]
 
-    @admin.display(description="valori")
+    @admin.display(description=tl("valori"))
     def quanti(self, elenco):
         return len(elenco.voci)
 
-    @admin.display(description="usato da")
+    @admin.display(description=tl("usato da"))
     def usi(self, elenco):
         usi = elenco.usato_da() if elenco.pk else []
-        return (", ".join(usi[:20]) + (" e altri" if len(usi) > 20 else "")) or "Nessuno"
+        return (", ".join(usi[:20]) + ((" " + t("e altri")) if len(usi) > 20 else "")) or t("Nessuno")
 
     def has_delete_permission(self, request, obj=None):
         # Si elimina uno per volta, e solo se non serve a nessuno.
@@ -159,7 +172,7 @@ class SolaLettura(admin.ModelAdmin):
 
 @admin.register(Richiesta)
 class RichiestaAdmin(SolaLettura):
-    list_display = ["id", "titolo", "processo", "richiedente", "stato", "esito", "aggiornata"]
+    list_display = ["id", "titolo", "processo", "richiedente", "stato", "esito", momento("aggiornata", "aggiornata")]
     list_filter = ["stato", "processo"]
     search_fields = ["titolo"]
 
@@ -167,15 +180,18 @@ class RichiestaAdmin(SolaLettura):
         return False
 
 
+COMPLETATA = momento("completata_il", "completata il")
+
+
 @admin.register(Attivita)
 class AttivitaAdmin(SolaLettura):
     """Serve a passare un'attività aperta a un'altra persona, per esempio in caso di assenza."""
 
     form = ModuloAssegnazione
-    list_display = ["nome", "richiesta", "ruolo", "assegnata_a", "creata", "completata_da"]
+    list_display = ["nome", "richiesta", "ruolo", "assegnata_a", momento("creata", "creata"), "completata_da"]
     list_filter = [("completata_il", admin.EmptyFieldListFilter), "nome"]
-    fields = ["richiesta", "nome", "ruolo", "assegnata_a", "forza", "completata_da", "completata_il"]
-    readonly_fields = ["richiesta", "nome", "ruolo", "completata_da", "completata_il"]
+    fields = ["richiesta", "nome", "ruolo", "assegnata_a", "forza", "completata_da", COMPLETATA]
+    readonly_fields = ["richiesta", "nome", "ruolo", "completata_da", COMPLETATA]
 
     def has_change_permission(self, request, obj=None):
         return super().has_change_permission(request, obj) and (
@@ -192,13 +208,13 @@ class AttivitaAdmin(SolaLettura):
 class ModuloAccount(forms.ModelForm):
     password = forms.CharField(
         required=False, strip=False, widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
-        help_text="Lasciala vuota per non cambiare quella salvata.")
+        help_text=tl("Lasciala vuota per non cambiare quella salvata."))
     fidati = forms.BooleanField(
-        label="Fidati del certificato di questo server", required=False,
-        help_text="Serve ai server interni con un certificato proprio. Vale solo per il certificato che il server usa adesso: "
-                  "se verrà rinnovato, salva di nuovo l'account con questa spunta.")
+        label=tl("Fidati del certificato di questo server"), required=False,
+        help_text=tl("Serve ai server interni con un certificato proprio. Vale solo per il certificato che il server usa "
+                     "adesso: se verrà rinnovato, salva di nuovo l'account con questa spunta."))
     prova_a = forms.EmailField(
-        label="Invia un'email di prova a", required=False, help_text="Parte appena salvi. Lascialo vuoto per salvare soltanto.")
+        label=tl("Invia un'email di prova a"), required=False, help_text=tl("Parte appena salvi. Lascialo vuoto per salvare soltanto."))
 
     class Meta:
         model = AccountPosta
@@ -211,7 +227,7 @@ class ModuloAccount(forms.ModelForm):
     def clean(self):
         puliti = super().clean()
         if puliti.get("imap_server") and not puliti.get("utente"):
-            self.add_error("utente", "Per salvare le copie con IMAP serve il nome utente.")
+            self.add_error("utente", t("Per salvare le copie con IMAP serve il nome utente."))
         for protocollo in ("smtp", "imap"):
             certificato = ""
             server, porta = puliti.get(f"{protocollo}_server"), puliti.get(f"{protocollo}_porta")
@@ -219,7 +235,7 @@ class ModuloAccount(forms.ModelForm):
                 try:
                     certificato = posta.leggi_certificato(protocollo, server, porta, puliti[f"{protocollo}_sicurezza"])
                 except posta.ErrorePosta as errore:
-                    self.add_error("fidati", f"Non riesco a leggere il certificato. {errore}")
+                    self.add_error("fidati", t("Non riesco a leggere il certificato. {errore}", errore=errore))
             setattr(self.instance, f"{protocollo}_certificato", certificato)
         if puliti.get("password"):
             self.instance.password_cifrata = posta.cifra(puliti["password"])
@@ -234,10 +250,10 @@ class AccountPostaAdmin(admin.ModelAdmin):
     list_display = ["nome", "indirizzo", "smtp_server", "predefinito", "attivo"]
     fieldsets = [
         (None, {"fields": ["nome", "indirizzo", "nome_mittente", "predefinito", "attivo"]}),
-        ("Accesso", {"fields": ["utente", "password", "fidati"]}),
-        ("Invio (SMTP)", {"fields": ["smtp_server", "smtp_porta", "smtp_sicurezza"]}),
-        ("Copia nella posta inviata (IMAP)", {"fields": ["imap_server", "imap_porta", "imap_sicurezza", "imap_cartella"]}),
-        ("Prova", {"fields": ["prova_a"]}),
+        (tl("Accesso"), {"fields": ["utente", "password", "fidati"]}),
+        (tl("Invio (SMTP)"), {"fields": ["smtp_server", "smtp_porta", "smtp_sicurezza"]}),
+        (tl("Copia nella posta inviata (IMAP)"), {"fields": ["imap_server", "imap_porta", "imap_sicurezza", "imap_cartella"]}),
+        (tl("Prova"), {"fields": ["prova_a"]}),
     ]
 
     def save_model(self, request, obj, form, change):
@@ -246,22 +262,26 @@ class AccountPostaAdmin(admin.ModelAdmin):
         if not destinatario:
             return
         try:
-            problema = posta.spedisci(obj, destinatario, "Prova di MyProcessMaker", "L'account di posta funziona.\n")
+            problema = posta.spedisci(obj, destinatario, t("Prova di MyProcessMaker"), (t("L'account di posta funziona.") + "\n"))
         except posta.ErrorePosta as errore:
-            messages.error(request, f"L'email di prova non è partita. {errore}")
+            messages.error(request, t("L'email di prova non è partita. {errore}", errore=errore))
         else:
-            messages.success(request, f"Email di prova inviata a {destinatario}.")
+            messages.success(request, t("Email di prova inviata a {destinatario}.", destinatario=destinatario))
             if problema:
                 messages.warning(request, problema)
 
 
+CREATA, INVIATA = momento("creata", "creata"), momento("inviata_il", "inviata il")
+
+
 @admin.register(Email)
 class EmailAdmin(SolaLettura):
-    list_display = ["creata", "destinatario", "nome_destinatario", "oggetto", "stato", "inviata_il", "errore"]
+    list_display = [CREATA, "destinatario", "nome_destinatario", "oggetto", "stato", INVIATA, "errore"]
     list_filter = ["stato"]
     search_fields = ["oggetto", "destinatario", "nome_destinatario"]
     fields = ["richiesta", "account", "destinatario", "nome_destinatario", "rispondi_a", "oggetto", "testo", "documenti",
-              "stato", "tentativi", "creata", "inviata_il", "errore"]
+              "stato", "tentativi", CREATA, INVIATA, "errore"]
+    readonly_fields = [CREATA, INVIATA]
     actions = ["invia_di_nuovo"]
 
     def has_change_permission(self, request, obj=None):
@@ -270,7 +290,7 @@ class EmailAdmin(SolaLettura):
     def has_invio_permission(self, request):
         return request.user.has_perm("processi.change_email")
 
-    @admin.action(description="Invia di nuovo le email non inviate", permissions=["invio"])
+    @admin.action(description=tl("Invia di nuovo le email non inviate"), permissions=["invio"])
     def invia_di_nuovo(self, request, queryset):
         rimesse = posta.rimetti_in_attesa(queryset)
-        messages.info(request, f"Email rimesse in partenza: {rimesse}. Restano ferme quelle senza indirizzo o account.")
+        messages.info(request, t("Email rimesse in partenza: {rimesse}. Restano ferme quelle senza indirizzo o account.", rimesse=rimesse))

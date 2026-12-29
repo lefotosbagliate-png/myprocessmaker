@@ -1,4 +1,5 @@
 // Funzioni condivise dagli editor.
+import { CODICE, FORMATI, t } from "../lingua.js";
 
 export function el(nome, attributi = {}, ...figli) {
   const nodo = document.createElement(nome);
@@ -18,7 +19,7 @@ export const ALLEGATI = new Set(["allegato", "allegati"]);
 // Come `totali` in definizione.py: i totali di una tabella sono dati a sé, usabili in condizioni e documenti.
 export function totali(campo) {
   return (campo.colonne ?? []).filter((c) => c.totale && (c.tipo === "importo" || c.tipo === "numero"))
-    .map((c) => ({ nome: `${campo.nome}_${c.nome}_totale`, etichetta: `${campo.etichetta}: totale ${c.etichetta}`, tipo: c.tipo }));
+    .map((c) => ({ nome: `${campo.nome}_${c.nome}_totale`, etichetta: t("{etichetta}: totale {etichetta2}", { etichetta: campo.etichetta, etichetta2: c.etichetta }), tipo: c.tipo, unita: c.unita }));
 }
 
 let contatore = 0;
@@ -54,16 +55,41 @@ export function nomeInterno(etichetta, usati) {
   return nome;
 }
 
+// Come `leggi_importo` in formati.py, con i segni della lingua in uso.
+const alla = (segno) => segno.replace(/[.]/g, "\\.");
+const { decimali, migliaia } = FORMATI, gruppi = migliaia.trim() ? `\\d{1,3}(?:${alla(migliaia)}\\d{3})+|` : "";
+const IMPORTO = new RegExp(`^(?:(${gruppi}\\d+)(?:${alla(decimali)}(\\d{1,2}))?|(\\d+)${alla(decimali === "," ? "." : ",")}(\\d{1,2}))$`);
 export function leggiImporto(testo) {
-  const m = /^(?:(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?|(\d+)\.(\d{1,2}))$/.exec(testo.replace(/[\s€]/g, ""));
+  const m = IMPORTO.exec(testo.replace(/\s/g, "").replace(FORMATI.valuta.trim(), "").replace("€", ""));
   if (!m) return null;
-  return Number((m[1] ?? m[3]).replaceAll(".", "")) * 100 + Number((m[2] ?? m[4] ?? "").padEnd(2, "0"));
+  return Number((m[1] ?? m[3]).replace(/\D/g, "")) * 100 + Number((m[2] ?? m[4] ?? "").padEnd(2, "0"));
 }
 
-export function scriviImporto(centesimi) {
-  if (centesimi < 0) return `-${scriviImporto(-centesimi)}`;
-  return String(Math.floor(centesimi / 100)).replace(/\B(?=(\d{3})+$)/g, ".") + "," + String(centesimi % 100).padStart(2, "0");
+export function scriviImporto(centesimi, formati = FORMATI) {
+  if (centesimi < 0) return `-${scriviImporto(-centesimi, formati)}`;
+  return String(Math.floor(centesimi / 100)).replace(/\B(?=(\d{3})+$)/g, formati.migliaia) + formati.decimali + String(centesimi % 100).padStart(2, "0");
 }
+
+export function conValuta(centesimi, formati = FORMATI) {
+  if (!formati.valuta_prima) return `${scriviImporto(centesimi, formati)} ${formati.valuta}`;
+  return (centesimi < 0 ? "-" : "") + formati.valuta + (/\p{L}$/u.test(formati.valuta) ? " " : "") + scriviImporto(Math.abs(centesimi), formati);
+}
+
+// `unita` è come la scrive il server: «giorno|giorni», oppure niente.
+export function conUnita(numero, unita) {
+  const [uno, tanti] = (unita ?? "").split("|");
+  return unita ? `${numero} ${Math.abs(numero) === 1 ? uno : tanti ?? uno}` : String(numero);
+}
+
+// Una data in forma breve. Il formato è quello dei modelli di Django: d/m/Y.
+export function scriviData(giorno, formati = FORMATI) {
+  const numero = (n) => String(n).padStart(2, "0"), g = giorno.getUTCDate(), m = giorno.getUTCMonth(), a = String(giorno.getUTCFullYear()).padStart(4, "0");
+  const nome = (come) => new Intl.DateTimeFormat(CODICE, { timeZone: "UTC", ...come }).format(giorno);
+  const lettere = { d: () => numero(g), j: () => g, m: () => numero(m + 1), n: () => m + 1, Y: () => a, y: () => a.slice(-2), D: () => nome({ weekday: "short" }), l: () => nome({ weekday: "long" }),
+    M: () => nome({ month: "short" }), b: () => nome({ month: "short" }), N: () => nome({ month: "short" }), F: () => nome({ month: "long" }), S: () => "" };
+  return formati.data_breve.replace(/\\(.)|([a-zA-Z])/g, (_, fisso, lettera) => fisso ?? lettere[lettera]?.() ?? lettera);
+}
+export const dataEsempio = scriviData(new Date(Date.UTC(2026, 11, 28)));
 
 export function scarica(nome, testo, tipo) {
   const indirizzo = URL.createObjectURL(new Blob([testo], { type: tipo }));

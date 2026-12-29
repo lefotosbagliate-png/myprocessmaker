@@ -21,11 +21,12 @@ from django.db import connection, models, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
 
+from .lingue import t
 from .versione import VERSIONE, numeri
 
 FORMATO = 1
 ESCLUSE = {"sessions.Session"}  # dopo un ripristino ognuno accede di nuovo
-SUL_DISCO = ("allegati", "https", "chiave-segreta.txt")  # dentro la cartella dei dati
+SUL_DISCO = ("allegati", "https", "lingue", "chiave-segreta.txt")  # dentro la cartella dei dati
 
 
 class ErroreBackup(Exception):
@@ -71,7 +72,7 @@ def crea(cartella=None):
     cartella = Path(cartella or settings.BACKUP_DIR)
     ultime, app = _applicate()
     if not ultime:
-        raise ErroreBackup("L'archivio è vuoto: non c'è niente da copiare.")
+        raise ErroreBackup(t("L'archivio è vuoto: non c'è niente da copiare."))
     cartella.mkdir(parents=True, exist_ok=True)
     finale = cartella / f"{_prefisso()}{datetime.now():%Y-%m-%d-%H%M%S}.zip"
     parziale = finale.with_suffix(".parziale")
@@ -119,22 +120,22 @@ def controlla(file):
             rovinato = copia.testzip()
             nomi = copia.namelist()
     except (OSError, KeyError, ValueError, zipfile.BadZipFile, zlib.error) as errore:
-        raise ErroreBackup(f"Il file non è una copia di MyProcessMaker o è rovinato: {file}") from errore
+        raise ErroreBackup(t("Il file non è una copia di MyProcessMaker o è rovinato: {file}", file=file)) from errore
     if rovinato:
-        raise ErroreBackup(f"La copia è rovinata: non riesco a leggere {rovinato}.")
+        raise ErroreBackup(t("La copia è rovinata: non riesco a leggere {rovinato}.", rovinato=rovinato))
     if info.get("programma") != "myprocessmaker":
-        raise ErroreBackup("Il file non è una copia di MyProcessMaker.")
+        raise ErroreBackup(t("Il file non è una copia di MyProcessMaker."))
     note = MigrationLoader(None, ignore_no_migrations=True).graph.nodes
     if info["formato"] > FORMATO or any(tuple(m) not in note for m in info["migrazioni"]) or (
             numeri(info.get("versione", "0")) > numeri(VERSIONE)):
-        raise ErroreBackup("La copia viene da una versione più recente del programma: prima aggiorna il programma.")
+        raise ErroreBackup(t("La copia viene da una versione più recente del programma: prima aggiorna il programma."))
     for nome in nomi:
         parti = PurePosixPath(nome).parts
         if ".." in parti or "\\" in nome or ":" in nome or nome.startswith("/") or (
                 parti[0] == "file" and (len(parti) < 2 or parti[1] not in SUL_DISCO)):
-            raise ErroreBackup(f"La copia contiene un percorso non valido: {nome}")
+            raise ErroreBackup(t("La copia contiene un percorso non valido: {nome}", nome=nome))
     if info["prova"] and not settings.PROVA:
-        raise ErroreBackup("La copia viene dall'ambiente di prova, con password note a tutti: non si ripristina sui dati reali.")
+        raise ErroreBackup(t("La copia viene dall'ambiente di prova, con password note a tutti: non si ripristina sui dati reali."))
     return info
 
 
@@ -146,7 +147,7 @@ def ripristina(file, avviso=print):
     info = controlla(file)
     postgres = connection.vendor == "postgresql"
     if postgres and _applicate()[0]:
-        avviso(f"Prima copio i dati attuali: {crea()}")
+        avviso(t("Prima copio i dati attuali: {crea}", crea=crea()))
     accanto = settings.DATI_DIR / f"prima-del-ripristino-{datetime.now():%Y-%m-%d-%H%M%S}"
     accanto.mkdir()
     da_spostare = [settings.DATI_DIR / n for n in SUL_DISCO]
@@ -182,8 +183,8 @@ def ripristina(file, avviso=print):
                 attuali = settings.FILE_IMPOSTAZIONI
                 if not settings.PROVA and not (attuali.exists() and attuali.read_bytes() == salvate):
                     (settings.DATI_DIR / "impostazioni-dalla-copia.ini").write_bytes(salvate)
-                    avviso("Le impostazioni della copia sono diverse da quelle attuali, che non ho toccato. "
-                           "Le trovi in impostazioni-dalla-copia.ini, nella cartella dei dati.")
+                    avviso(t("Le impostazioni della copia sono diverse da quelle attuali, che non ho toccato. Le trovi in "
+                             "impostazioni-dalla-copia.ini, nella cartella dei dati."))
     except BaseException:
         connection.close()
         scartati = accanto / "non-riuscito"
@@ -212,7 +213,7 @@ def _ricostruisci(copia, info):
     app = MigrationLoader(connection).project_state(ultime).apps
     modelli = _modelli(app)
     if {m._meta.label for m in modelli} != set(info["righe"]):
-        raise ErroreBackup("La copia non contiene tutte le tabelle previste.")
+        raise ErroreBackup(t("La copia non contiene tutte le tabelle previste."))
     with transaction.atomic():
         if connection.vendor == "postgresql":  # le tabelle si caricano in un ordine qualsiasi: i legami si controllano alla fine
             with connection.cursor() as cursore:
@@ -249,7 +250,7 @@ def _carica(modello, copia, attese):
                 gruppo = []
     modello._base_manager.bulk_create(gruppo)
     if caricate != attese:
-        raise ErroreBackup(f"Nella copia mancano righe di {modello._meta.label}: {caricate} invece di {attese}.")
+        raise ErroreBackup(t("Nella copia mancano righe di {label}: {caricate} invece di {attese}.", label=modello._meta.label, caricate=caricate, attese=attese))
 
 
 def _ferma_email():
@@ -257,4 +258,4 @@ def _ferma_email():
     from .models import Email
     Email.objects.filter(stato__in=[Email.Stato.IN_ATTESA, Email.Stato.IN_INVIO]).update(
         stato=Email.Stato.ERRORE,
-        errore="Dati ripristinati da una copia: controlla se è arrivata prima di inviarla di nuovo.")
+        errore=t("Dati ripristinati da una copia: controlla se è arrivata prima di inviarla di nuovo."))

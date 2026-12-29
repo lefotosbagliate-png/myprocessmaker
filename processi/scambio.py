@@ -13,6 +13,7 @@ from pathlib import Path
 from lxml import etree
 
 from .definizione import BPMN, DISEGNO, ELEMENTI, DefinizioneNonValida, elenchi_usati
+from .lingue import t
 from .models import AccountPosta, Elenco, ImmagineDocumento
 
 FORMATO = 1
@@ -73,21 +74,21 @@ def leggi(file_caricati):
     for file in file_caricati:
         tipo = {".xml": ".bpmn"}.get(Path(file.name).suffix.lower(), Path(file.name).suffix.lower())
         if tipo not in (".zip", ".bpmn", ".json") or tipo in per_tipo:
-            raise DefinizioneNonValida("Scegli un file .zip esportato da qui, oppure un file .bpmn e, se c'è, il suo .json.")
+            raise DefinizioneNonValida(t("Scegli un file .zip esportato da qui, oppure un file .bpmn e, se c'è, il suo .json."))
         if file.size > MASSIMO:
-            raise DefinizioneNonValida("Il file è troppo grande.")
+            raise DefinizioneNonValida(t("Il file è troppo grande."))
         per_tipo[tipo] = file
     letto = Importato()
     if ".zip" in per_tipo:
         if len(per_tipo) > 1:
-            raise DefinizioneNonValida("Il file .zip contiene già tutto: caricalo da solo.")
+            raise DefinizioneNonValida(t("Il file .zip contiene già tutto: caricalo da solo."))
         disegno, moduli = _leggi_pacchetto(per_tipo[".zip"], letto)
     elif ".bpmn" in per_tipo:
         disegno = per_tipo[".bpmn"].read()
         moduli = per_tipo[".json"].read() if ".json" in per_tipo else None
     else:
-        raise DefinizioneNonValida("Manca il disegno: aggiungi il file .bpmn. Per cambiare solo i moduli di un processo aprilo "
-                                   "in Progettazione e usa «Carica i moduli», in «File e versioni».")
+        raise DefinizioneNonValida(t("Manca il disegno: aggiungi il file .bpmn. Per cambiare solo i moduli di un processo aprilo in "
+                                     "Progettazione e usa «Carica i moduli», in «File e versioni»."))
     _leggi_disegno(disegno, letto)
     letto.nome = letto.nome or Path(next(iter(per_tipo.values())).name).stem[:200]
     if moduli is not None:
@@ -100,7 +101,7 @@ def _leggi_pacchetto(file, letto):
     try:
         with zipfile.ZipFile(file) as pacchetto:
             if sum(v.file_size for v in pacchetto.infolist()) > MASSIMO:
-                raise DefinizioneNonValida("Il file è troppo grande.")
+                raise DefinizioneNonValida(t("Il file è troppo grande."))
             info = json.loads(pacchetto.read("info.json"))
             if info["programma"] != "myprocessmaker" or info["formato"] > FORMATO:
                 raise ValueError
@@ -112,7 +113,7 @@ def _leggi_pacchetto(file, letto):
                     letto.immagini[int(immagine[1])] = (Path(nome).name, pacchetto.read(nome))
             return pacchetto.read("processo.bpmn"), pacchetto.read("moduli.json")
     except (zipfile.BadZipFile, KeyError, ValueError, TypeError, AttributeError, RuntimeError) as errore:
-        raise DefinizioneNonValida("Il file .zip non è un processo esportato da MyProcessMaker.") from errore
+        raise DefinizioneNonValida(t("Il file .zip non è un processo esportato da MyProcessMaker.")) from errore
 
 
 def _leggi_disegno(xml, letto):
@@ -121,9 +122,9 @@ def _leggi_disegno(xml, letto):
         radice = etree.fromstring(xml, etree.XMLParser(
             resolve_entities=False, no_network=True, load_dtd=False, remove_comments=True, remove_pis=True))
     except (etree.XMLSyntaxError, ValueError) as errore:
-        raise DefinizioneNonValida(f"Il file BPMN non è un XML valido: {errore}") from errore
+        raise DefinizioneNonValida(t("Il file BPMN non è un XML valido: {errore}", errore=errore)) from errore
     if radice.getroottree().docinfo.doctype or radice.tag != BPMN + "definitions":
-        raise DefinizioneNonValida("Il file non è un BPMN 2.0.")
+        raise DefinizioneNonValida(t("Il file non è un BPMN 2.0."))
     for elemento in list(radice.iter(etree.Element)):
         estraneo = not elemento.tag.startswith((BPMN, *DISEGNO)) or elemento.tag == BPMN + "extensionElements"
         if estraneo and elemento.getparent() is not None:
@@ -137,13 +138,12 @@ def _leggi_disegno(xml, letto):
     etree.cleanup_namespaces(radice, keep_ns_prefixes=["bpmn", "xsi"])
     processi = list(radice.iter(BPMN + "process"))
     if len(processi) != 1:
-        raise DefinizioneNonValida("Il file deve contenere un solo processo.")
+        raise DefinizioneNonValida(t("Il file deve contenere un solo processo."))
     if next(radice.iter(DISEGNO[0] + "BPMNShape"), None) is None:
-        raise DefinizioneNonValida("Il file descrive il processo ma non contiene il disegno: esportalo di nuovo con il diagramma.")
+        raise DefinizioneNonValida(t("Il file descrive il processo ma non contiene il disegno: esportalo di nuovo con il diagramma."))
     altri = {etree.QName(e).localname for e in radice.iter(etree.Element) if e.tag.startswith(BPMN)} - ELEMENTI
     if altri:
-        letto.avvisi.append(f"Il disegno contiene elementi che qui non si usano: {', '.join(sorted(altri))}. "
-                            "Sostituiscili prima di pubblicare.")
+        letto.avvisi.append(t("Il disegno contiene elementi che qui non si usano: {altri}. Sostituiscili prima di pubblicare.", altri=', '.join(sorted(altri))))
     letto.codice = processi[0].get("id") or ""
     letto.nome = letto.nome or (processi[0].get("name") or "").strip()[:200]
     letto.bpmn = etree.tostring(radice, encoding="UTF-8", xml_declaration=True).decode()
@@ -172,7 +172,7 @@ def _leggi_moduli(contenuto):
     except (ValueError, AttributeError, TypeError, RecursionError):
         giusto = False
     if not giusto or set(moduli) - {"parametri", "attivita", "documenti", "email"}:
-        raise DefinizioneNonValida("Il file dei moduli non è valido: usa quello scaricato da MyProcessMaker.")
+        raise DefinizioneNonValida(t("Il file dei moduli non è valido: usa quello scaricato da MyProcessMaker."))
     return moduli
 
 
@@ -188,7 +188,7 @@ def _adatta(letto):
             else:
                 senza += 1
     if senza:
-        letto.avvisi.append("Alcune email usavano un account di posta che qui non c'è: ora partono da quello predefinito.")
+        letto.avvisi.append(t("Alcune email usavano un account di posta che qui non c'è: ora partono da quello predefinito."))
     perse = 0
     for contenitore in _nodi(letto.moduli.get("documenti", [])):
         figli = contenitore.get("content")
@@ -198,7 +198,7 @@ def _adatta(letto):
             perse += len(figli) - len(restano)
             contenitore["content"] = restano
     if perse:
-        letto.avvisi.append("Il file non contiene le immagini dei documenti: caricale di nuovo.")
+        letto.avvisi.append(t("Il file non contiene le immagini dei documenti: caricale di nuovo."))
 
 
 def metti_immagini(letto, salva):
@@ -228,8 +228,8 @@ def crea_elenchi(letto, permesso):
             creati.append(nome)
     avvisi = []
     if creati:
-        avvisi.append(f"Ho creato anche gli elenchi che usa: {', '.join(creati)}.")
+        avvisi.append(t("Ho creato anche gli elenchi che usa: {creati}.", creati=', '.join(creati)))
     if mancano:
-        avvisi.append(f"Il processo usa elenchi che qui non ci sono: {', '.join(mancano)}. Chiedi all'amministratore di crearli "
-                      "e poi scegli quello giusto in ogni campo «Lista».")
+        avvisi.append(t("Il processo usa elenchi che qui non ci sono: {mancano}. Chiedi all'amministratore di crearli e poi "
+                        "scegli quello giusto in ogni campo «Lista».", mancano=', '.join(mancano)))
     return avvisi

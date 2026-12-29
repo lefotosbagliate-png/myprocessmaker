@@ -4,6 +4,7 @@ import sys
 from django.core.management import BaseCommand, CommandError
 
 from processi import certificati, https
+from processi.lingue import t
 
 
 class Command(BaseCommand):
@@ -22,5 +23,5 @@ class Command(BaseCommand):
         except https.ErroreHttps as errore:
             raise CommandError(str(errore)) from errore
         except (OSError, ValueError) as errore:
-            raise CommandError(f"Non riesco a leggere il certificato. {errore}") from errore
+            raise CommandError(t("Non riesco a leggere il certificato. {errore}", errore=errore)) from errore
         self.stdout.write(json.dumps(esito))

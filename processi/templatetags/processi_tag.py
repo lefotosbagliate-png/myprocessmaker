@@ -1,12 +1,43 @@
+from datetime import datetime
+
 from django import template
 from django.template.defaultfilters import linebreaksbr
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString
+from django.utils.timezone import localtime
 
+from processi import formati, lingue
 from processi.definizione import voci_dati
 from processi.formati import leggi_tabella, leggibile
+from processi.lingue import da_tradurre, t
 
 register = template.Library()
+AZIONI = {"Aggiunto": da_tradurre("Aggiunto il file {file}"), "Tolto": da_tradurre("Tolto il file {file}"), "Rimesso": da_tradurre("Rimesso il file {file}")}
+
+
+@register.filter
+def unita(codice):
+    return lingue.unita(codice)
+
+
+@register.filter
+def unita_intera(codice):
+    return lingue.scritta_intera(codice)
+
+
+@register.filter
+def giorno(quando):
+    return formati.giorno(localtime(quando) if isinstance(quando, datetime) else quando) if quando else ""
+
+
+@register.filter
+def giorno_ora(quando):
+    return formati.giorno_ora(localtime(quando)) if quando else ""
+
+
+@register.filter
+def breve_ora(quando):
+    return formati.breve_ora(localtime(quando)) if quando else ""
 
 
 @register.filter
@@ -49,11 +80,11 @@ def cambi(intervento, richiesta):
     """Terne (etichetta, prima, dopo) dei dati corretti; `prima` è None per un file aggiunto."""
     voci, righe = voci_dati(richiesta.moduli), []
     for modifica in intervento.modifiche:
-        voce = voci.get(modifica["campo"], {"etichetta": modifica["campo"] or "Altri allegati", "tipo": "testo"})
+        voce = voci.get(modifica["campo"], {"etichetta": modifica["campo"] or t("Altri allegati"), "tipo": "testo"})
         if "file" in modifica:
-            righe.append((voce["etichetta"], None, f"{modifica.get('azione', 'Aggiunto')} il file {modifica['file']}"))
+            righe.append((voce["etichetta"], None, t(AZIONI.get(modifica.get("azione"), AZIONI["Aggiunto"]), file=modifica["file"])))
         else:
             righe.append((voce["etichetta"], *(
-                "(vuoto)" if valore in (None, "", []) else _tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore)
+                t("(vuoto)") if valore in (None, "", []) else _tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore)
                 for valore in (modifica["prima"], modifica["dopo"]))))
     return righe

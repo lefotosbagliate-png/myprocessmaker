@@ -103,6 +103,18 @@ La finestra del pannello sul server deve restare aperta. Chiuderla non ferma MyP
 `.cer` o `.pem` con la chiave) e scarichi il file da installare sui PC. Il pannello lo usa subito, il programma dopo un riavvio. I certificati
 caricati stanno in `dati/certificati`, non nelle copie di sicurezza: conserva il file originale.
 
+## Lingue
+
+Il programma è in italiano e in inglese. Ognuno sceglie la sua lingua dal menu in alto; quella predefinita, all'inizio l'italiano, si imposta dal
+pannello di controllo o in `impostazioni.ini` (`[lingua]`, `predefinita`) e vale per la pagina di accesso, i documenti e le email.
+
+In **Amministrazione**, «Lingue», l'amministratore cambia i testi, aggiunge altre lingue, importa ed esporta i file di lingua e imposta date, numeri,
+valuta e unità di misura. Cambia solo il modo di scrivere: nessun valore viene convertito. Le modifiche stanno in `dati/lingue`, entrano nelle copie
+di sicurezza e restano dopo un aggiornamento.
+
+I testi scritti da voi, come nomi di procedure, campi, documenti ed email, non vengono tradotti. Restano in italiano questa guida, i file `.bat` e
+`.sh`, `impostazioni.ini` e i nomi dei ruoli forniti.
+
 ## Porte di lavoro
 
 All'inizio il programma e l'ambiente di prova usano la porta 8000, il pannello di controllo la 8008. Per cambiarle avvia `porte.bat` o
@@ -241,6 +253,9 @@ Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le ren
 - `pannello.py` e `pannello.html` sono il pannello di controllo, che usa solo la libreria di base di Python; `processi/in_funzione.py` è il modo in
   cui riconosce e ferma il programma avviato, `manage.py stato` controlla un ambiente. Dopo un aggiornamento il pannello si riapre
   con `--riaperto` e legge da `dati/pannello/ripresa.json` come continuare: chi cambia quel formato pensi al pannello della versione precedente.
+- `processi/lingue.py` cerca i testi e i formati di ogni lingua; `processi/caricatore.py` traduce le pagine prima di compilarle. Nel codice i testi si
+  scrivono in italiano dentro `t("…")`. Dopo averne cambiato uno avvia `manage.py testi`, che aggiorna `processi/traduzioni/testi.json`, e
+  traducilo in `processi/traduzioni/en.json`: le prove automatiche controllano che non manchi niente.
 - `porte.py` cambia le porte; `processi/impostazioni.py` scrive in `impostazioni.ini` senza perdere commenti e valori; `processi/certificati.py`
   descrive e controlla i certificati.
 - `processi/https.py` è il server web con il certificato; `processi/backup.py` fa copie e ripristini; `processi/scambio.py` esporta e importa.

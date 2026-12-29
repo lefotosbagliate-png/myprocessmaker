@@ -15,6 +15,8 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from django.conf import settings
 
 from . import https
+from .formati import breve
+from .lingue import t
 
 CARTELLA = settings.DATI_DIR / "certificati"  # quelli caricati: fuori da «https», che un ripristino sostituisce
 
@@ -31,7 +33,7 @@ def _leggi(file):
     if file.suffix.lower() in (".pfx", ".p12"):
         _, primo, altri = pkcs12.load_key_and_certificates(contenuto, settings.PASSWORD_CERTIFICATO.encode() or None)
         if primo is None:
-            raise ValueError("il file non contiene un certificato")
+            raise ValueError(t("il file non contiene un certificato"))
         return [primo, *altri]
     return x509.load_pem_x509_certificates(contenuto)
 
@@ -114,7 +116,7 @@ def _chiave(contenuto, password):
     except TypeError:
         if password:  # la password c'è, ma la chiave non è protetta
             return leggi(contenuto, None)
-        raise https.ErroreHttps("La chiave è protetta: scrivi la sua password.") from None
+        raise https.ErroreHttps(t("La chiave è protetta: scrivi la sua password.")) from None
 
 
 def carica(certificato, chiave, password):
@@ -124,13 +126,13 @@ def carica(certificato, chiave, password):
         try:
             tutti = _certificati(certificato)
         except ValueError as errore:
-            raise https.ErroreHttps("Il primo file non è un certificato .pfx, .p12, .crt, .cer o .pem leggibile.") from errore
+            raise https.ErroreHttps(t("Il primo file non è un certificato .pfx, .p12, .crt, .cer o .pem leggibile.")) from errore
         if not chiave and b"PRIVATE KEY-----" not in certificato:
-            raise https.ErroreHttps("Manca la chiave privata: aggiungi anche il file .key, oppure usa un file .pfx.")
+            raise https.ErroreHttps(t("Manca la chiave privata: aggiungi anche il file .key, oppure usa un file .pfx."))
         try:
             privata = _chiave(chiave or certificato, password)
         except ValueError as errore:
-            raise https.ErroreHttps("Non riesco a leggere la chiave: controlla il file e la password.") from errore
+            raise https.ErroreHttps(t("Non riesco a leggere la chiave: controlla il file e la password.")) from errore
     else:
         try:
             privata, primo, altri = pkcs12.load_key_and_certificates(certificato, password)
@@ -138,26 +140,26 @@ def carica(certificato, chiave, password):
             try:
                 _certificati(certificato)
             except ValueError:
-                raise https.ErroreHttps("Non riesco ad aprire il file: controlla che sia un .pfx e che la password sia giusta.") from errore
-            raise https.ErroreHttps("Manca la chiave privata: aggiungi anche il file .key, oppure usa un file .pfx.") from errore
+                raise https.ErroreHttps(t("Non riesco ad aprire il file: controlla che sia un .pfx e che la password sia giusta.")) from errore
+            raise https.ErroreHttps(t("Manca la chiave privata: aggiungi anche il file .key, oppure usa un file .pfx.")) from errore
         if privata is None:
-            raise https.ErroreHttps("Il file non contiene la chiave privata: esporta di nuovo il certificato includendola.")
+            raise https.ErroreHttps(t("Il file non contiene la chiave privata: esporta di nuovo il certificato includendola."))
         tutti = [c for c in (primo, *altri) if c]
     pubblica = _spki(privata.public_key())
     primo = next((c for c in tutti if _spki(c.public_key()) == pubblica), None)
     if primo is None:
-        raise https.ErroreHttps("La chiave non corrisponde al certificato.")
+        raise https.ErroreHttps(t("La chiave non corrisponde al certificato."))
     adesso = datetime.now(timezone.utc)
     if primo.not_valid_after_utc < adesso:
-        raise https.ErroreHttps(f"Il certificato è scaduto il {primo.not_valid_after_utc:%d/%m/%Y}.")
+        raise https.ErroreHttps(t("Il certificato è scaduto il {giorno}.", giorno=breve(primo.not_valid_after_utc)))
     if primo.not_valid_before_utc > adesso:
-        raise https.ErroreHttps(f"Il certificato vale solo dal {primo.not_valid_before_utc:%d/%m/%Y}.")
+        raise https.ErroreHttps(t("Il certificato vale solo dal {giorno}.", giorno=breve(primo.not_valid_before_utc)))
     try:
         usi = primo.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
     except x509.ExtensionNotFound:
         usi = [ExtendedKeyUsageOID.SERVER_AUTH]
     if ExtendedKeyUsageOID.SERVER_AUTH not in usi and ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE not in usi:
-        raise https.ErroreHttps("Questo certificato non è per un server: forse è per la firma o per l'accesso di una persona.")
+        raise https.ErroreHttps(t("Questo certificato non è per un server: forse è per la firma o per l'accesso di una persona."))
     CARTELLA.mkdir(exist_ok=True)
     nome = f"ente-{datetime.now():%Y-%m-%d-%H%M%S}"
     file, file_chiave = CARTELLA / f"{nome}.crt", CARTELLA / f"{nome}-chiave.pem"
@@ -167,7 +169,7 @@ def carica(certificato, chiave, password):
     try:
         ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(file, file_chiave)
     except ssl.SSLError as errore:
-        raise https.ErroreHttps(f"Il certificato non si può usare per un collegamento cifrato. ({errore})") from errore
+        raise https.ErroreHttps(t("Il certificato non si può usare per un collegamento cifrato. ({errore})", errore=errore)) from errore
     return {"certificato": file.relative_to(settings.BASE_DIR).as_posix(), "chiave": file_chiave.relative_to(settings.BASE_DIR).as_posix()}
 
 

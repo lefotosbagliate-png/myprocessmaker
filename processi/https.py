@@ -20,6 +20,8 @@ from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from django.conf import settings
 
+from .lingue import t
+
 DURATA = timedelta(days=5 * 365)
 
 
@@ -44,24 +46,25 @@ def contesto():
                 tls.load_cert_chain(file, chiave, password)
                 certificato = x509.load_pem_x509_certificate(file.read_bytes())
         except (OSError, ValueError) as errore:
-            raise ErroreHttps(f"Non riesco a usare il certificato {file}. Controlla file, chiave e password. ({errore})") from errore
+            raise ErroreHttps(t("Non riesco a usare il certificato {file}. Controlla file, chiave e password. ({errore})", file=file, errore=errore)) from errore
     else:
         file, chiave, nuovo = certificato_proprio(settings.HTTPS_DIR, nomi_certificato(settings.ALLOWED_HOSTS))
         tls.load_cert_chain(file, chiave)
         certificato = x509.load_pem_x509_certificate(file.read_bytes())
         if nuovo:
-            avvisi.append(f"Ho creato un certificato nuovo: {file}\n"
-                          "Finché non lo installi sui computer dei colleghi, il browser mostra un avviso. Vedi LEGGIMI.md.")
+            avvisi.append(t("Ho creato un certificato nuovo: {file}\nFinché non lo installi sui computer dei colleghi, il browser "
+                            "mostra un avviso. Vedi LEGGIMI.md.", file=file))
     mancano = (certificato.not_valid_after_utc - datetime.now(timezone.utc)).days
     if mancano < 30:
-        avvisi.append(f"Attenzione: il certificato {'è scaduto' if mancano < 0 else f'scade tra {mancano} giorni'}.")
+        avvisi.append(t("Attenzione: il certificato è scaduto.") if mancano < 0
+                      else t("Attenzione: il certificato scade tra {mancano} giorni.", mancano=mancano))
     return tls, avvisi
 
 
 def _pem_da_pfx(file, password):
     chiave, certificato, altri = pkcs12.load_key_and_certificates(file.read_bytes(), password.encode() or None)
     if chiave is None or certificato is None:
-        raise ValueError("il file non contiene un certificato con la sua chiave")
+        raise ValueError(t("il file non contiene un certificato con la sua chiave"))
     return pem_chiave(chiave) + b"".join(uno.public_bytes(serialization.Encoding.PEM) for uno in (certificato, *altri)), certificato
 
 

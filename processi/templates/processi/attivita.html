@@ -5,7 +5,7 @@
 {% block contenuto %}
 <p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
 <h1>{{ attivita.nome }}</h1>
-{% if ritorno %}<p class="messaggio warning">{{ ritorno.autore|persona }} ha riportato la richiesta a questo passaggio, {{ ritorno.quando|date:"j F Y, H:i"|lower }}. I dati di prima sono già nel modulo.{% if ritorno.motivo %} Motivo: {{ ritorno.motivo }}{% endif %}</p>{% endif %}
+{% if ritorno %}<p class="messaggio warning">{{ ritorno.autore|persona }} ha riportato la richiesta a questo passaggio, {{ ritorno.quando|giorno_ora }}. I dati di prima sono già nel modulo.{% if ritorno.motivo %} Motivo: {{ ritorno.motivo }}{% endif %}</p>{% endif %}
 <details class="dove"><summary>A che punto è la richiesta: mostra il disegno del processo</summary>
 {% include "processi/_disegno.html" %}</details>
 {% include "processi/_documenti.html" %}

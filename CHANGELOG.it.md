@@ -1,0 +1,94 @@
+# Novità di ogni versione
+
+English: [CHANGELOG.md](CHANGELOG.md)
+
+## 1.12.1 (29 dicembre 2026)
+
+- Corretto: scegliendo l'inglese come lingua predefinita prima del primo avvio, l'ambiente di prova restava senza le richieste di esempio. Se mancano, si aggiungono al prossimo avvio.
+
+## 1.12.0 (29 dicembre 2026)
+
+- Il programma è in italiano e in inglese. Ognuno sceglie la sua lingua dal menu in alto; quella predefinita si imposta dal pannello di controllo, e all'inizio è l'italiano.
+- I testi scritti da voi non vengono tradotti: nomi di procedure, campi, documenti, email e dati restano come sono.
+- In Amministrazione, «Lingue», l'amministratore cambia i testi, aggiunge lingue, importa ed esporta i file di lingua.
+- Date, numeri, valuta e unità di misura seguono la lingua di chi guarda. Cambia solo il modo di scriverli: nessun valore viene convertito.
+- In Progettazione, ai campi numerici si può dare un'unità di misura, per esempio giorni o km.
+
+## 1.11.0 (29 dicembre 2026)
+
+- Una nuova versione si installa dal pannello di controllo: scegli lo zip, leggi che cosa cambia e confermi. Il pannello ferma il programma, lo aggiorna con gli stessi controlli di aggiorna.bat e riavvia ciò che era avviato.
+- Dal pannello si torna anche alla versione precedente, con i dati di allora. Prima di confermare vedi che cosa si perde; i dati di adesso restano in una copia.
+- Da un altro computer della rete, per installare una versione o tornare indietro, serve di nuovo la password del pannello.
+- aggiorna.bat e aggiorna.sh restano, e servono ancora per passare a questa versione.
+
+## 1.10.1 (29 dicembre 2026)
+
+- Corretto: un documento aggiunto o modificato e poi pubblicato non veniva creato nelle richieste già avviate. Adesso vale anche per loro, dal passaggio successivo.
+- Se il passaggio era già stato completato, l'amministratore trova il documento in «Documenti che mancano», nella pagina della richiesta, e lo crea con «Crea adesso».
+- Nell'editor si legge «Bozza salvata, da pubblicare», per ricordare che le modifiche valgono solo dopo «Pubblica».
+
+## 1.10.0 (29 dicembre 2026)
+
+- L'amministratore riassegna un'attività direttamente dalla pagina della richiesta, con il pulsante «Riassegna». Le regole sono le stesse di Amministrazione, «Attività».
+- Accanto all'attività in corso si legge anche chi l'ha assegnata.
+
+## 1.9.0 (29 dicembre 2026)
+
+- Nella pagina di ogni richiesta c'è il disegno del processo, con i passaggi fatti, la strada percorsa e il punto in cui si trova adesso.
+- Lo stesso disegno si apre dalla pagina dell'attività che stai svolgendo.
+- Vale anche per le richieste già in corso o concluse: si vede il disegno con cui sono partite, non quello pubblicato dopo.
+
+## 1.8.0 (29 dicembre 2026)
+
+- Nel pannello di controllo si gestisce il certificato di cifratura: scadenza, certificato nuovo, certificato dell'ente, file per i PC.
+- Le porte di lavoro si cambiano con porte.bat o porte.sh: quella del programma, del pannello e dell'ambiente di prova.
+- Attenzione: la porta iniziale del pannello passa da 8001 a 8008. Cambia l'indirizzo salvato sugli altri computer e l'eventuale regola del firewall.
+
+## 1.7.0 (29 dicembre 2026)
+
+- Il pannello di controllo si può usare anche da un altro computer della rete, con una password propria e un collegamento cifrato.
+- L'uso dalla rete si attiva dal server, nel riquadro «Uso dagli altri computer»: finché non scegli la password resta spento.
+- Dopo cinque password sbagliate il pannello blocca per un po' quel computer, e annota ogni accesso.
+
+## 1.6.0 (29 dicembre 2026)
+
+- Pannello di controllo separato: si avvia con pannello.bat o pannello.sh e funziona anche se il programma è fermo.
+- Mostra se librerie, archivio, allegati, certificato e copie sono a posto, per l'ambiente effettivo e per quello di prova.
+- Avvia, ferma e riavvia ognuno dei due ambienti, fa le copie di sicurezza e le ripristina.
+
+## 1.5.0 (29 dicembre 2026)
+
+- Per ogni modulo si sceglie tra larghezza normale e tutto lo schermo, in Progettazione, «Moduli».
+
+## 1.4.0 (29 dicembre 2026)
+
+- L'amministratore può aggiungere e togliere allegati in ogni passaggio completato, anche dove il modulo non li prevede.
+- I file tolti non si vedono più, ma l'amministratore può rimetterli.
+
+## 1.3.0 (29 dicembre 2026)
+
+- L'amministratore può riportare una richiesta a un passaggio precedente, anche se è conclusa: il processo riparte da lì.
+- L'amministratore può correggere in ogni momento i dati inseriti da chiunque nei passaggi completati.
+- Lo storico riporta chi è intervenuto, quando, il motivo e i valori prima e dopo.
+
+## 1.2.0 (29 dicembre 2026)
+
+- Chi apre un'attività trova in alto tutti i documenti generati nei passaggi precedenti, anche per le richieste già in corso.
+- «Visualizza» apre il documento sopra la pagina, senza perdere i dati che si stanno inserendo.
+
+## 1.1.0 (29 dicembre 2026)
+
+- I documenti della stampa unione si creano anche in Word: nella richiesta, accanto a «Scarica PDF», c'è «Scarica Word».
+- Anche dall'anteprima dell'editor si scarica il file Word.
+- I documenti già creati restano solo in PDF, e le email continuano ad allegare il PDF.
+
+## 1.0.1 (28 dicembre 2026)
+
+- È cambiata la password degli utenti di prova: si legge nella pagina di accesso di prova.bat. Gli utenti veri non cambiano.
+
+## 1.0.0 (28 dicembre 2026)
+
+- Prima versione numerata: il numero si legge in fondo a ogni pagina e nelle copie di sicurezza.
+- Aiuto in linea, con una guida per ogni pagina e la ricerca.
+- Aggiornamento guidato con aggiorna.bat. Prima di aggiornare i dati il programma ne fa sempre una copia, e poi controlla che non manchi niente.
+- Nuovi campi nei moduli: campo calcolato, lista da un elenco e allegati multipli.

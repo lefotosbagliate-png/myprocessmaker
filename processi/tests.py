@@ -115,7 +115,7 @@ class ProcessoTestBase(TestCase):
         cls.processo.save()
         for nome, ruoli in {
             "anna": ["Richiedente"], "bruno": ["Ragioneria"], "carla": ["Richiedente", "Responsabile", "Seconda firma"],
-            "dario": ["Seconda firma"], "elena": ["Ufficio acquisti"], "fabio": ["Responsabile"],
+            "dario": ["Seconda firma"], "elena": ["Ufficio acquisti"], "franco": ["Responsabile"],
         }.items():
             utente = User.objects.create_user(nome, password="x")
             utente.groups.set(Group.objects.filter(name__in=ruoli))
@@ -217,17 +217,17 @@ class ProcessoTest(ProcessoTestBase):
         richiesta = self.nuova()
         self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
         attivita = self.aperta(richiesta)
-        carla, fabio = (User.objects.get(username=n) for n in ("carla", "fabio"))
+        carla, franco = (User.objects.get(username=n) for n in ("carla", "franco"))
         motore.prendi_in_carico(attivita, carla)
         with self.assertRaises(motore.OperazioneNonValida):
-            motore.prendi_in_carico(attivita, fabio)
+            motore.prendi_in_carico(attivita, franco)
         with self.assertRaises(motore.OperazioneNonValida):
-            motore.completa(attivita, fabio, {"esito": "approva"})
+            motore.completa(attivita, franco, {"esito": "approva"})
         motore.rilascia(attivita, carla)
-        motore.prendi_in_carico(attivita, fabio)
-        motore.completa(attivita, fabio, {"esito": "approva"})
+        motore.prendi_in_carico(attivita, franco)
+        motore.completa(attivita, franco, {"esito": "approva"})
         with self.assertRaisesRegex(motore.OperazioneNonValida, "già stata completata"):
-            motore.completa(attivita, fabio, {"esito": "approva"})
+            motore.completa(attivita, franco, {"esito": "approva"})
 
     def test_cruscotto(self):
         for giorni in (0, 5, 12):
@@ -1686,7 +1686,7 @@ class EmailTest(ProcessoTestBase):
         self.assertIn("Sedie &amp; tavoli", messaggio.alternatives[0][0])
         self.assertEqual(self.spedite(), {})  # una volta sola
         self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
-        self.assertEqual(set(self.spedite()), {"carla@ente.it", "fabio@ente.it"})
+        self.assertEqual(set(self.spedite()), {"carla@ente.it", "franco@ente.it"})
 
     def test_destinatari_mittente_e_casi(self):
         altro = AccountPosta.objects.create(nome="Protocollo", indirizzo="protocollo@ente.it", smtp_server="altro.interno")
@@ -2518,6 +2518,12 @@ class AggiornaProgrammaTest(SimpleTestCase):
         self.assertIn("Pannello di controllo", chiama("/", **{"X-Firma": ""})[1])
         self.assertEqual(chiama("/stato", **{"X-Firma": ""})[0], 403)
         self.assertEqual(chiama("/ferma", {"ambiente": "effettivo"}, **{"X-Firma": "altra"})[0], 403)
+        self.assertEqual(chiama("/lingua", {"lingua": "en"})[0], 200)
+        self.assertIn("predefinita = en", (self.qui / "impostazioni.ini").read_text(encoding="utf-8"))
+        self.assertEqual(chiama("/lingua", {"lingua": "../x"})[0], 409)
+        self.assertEqual(chiama("/lingua", {"lingua": "it"})[0], 200)  # anche se i controlli non sono finiti
+        while server.lavori.occupato.locked():
+            time.sleep(0.1)
         self.assertEqual(chiama("/", Host="sito-esterno.it")[0], 403)
         self.assertEqual(chiama("/avvia", {"ambiente": "altro"})[0], 400)
         self.assertEqual(chiama("/ripristina", {"ambiente": "effettivo", "file": "manca.zip"})[0], 409)

@@ -96,3 +96,5 @@ td > .calcolato:is([data-tipo=importo], [data-tipo=numero]), [data-totale] { whi
 .percorsa .djs-visual > path { stroke: #1c6b3c !important; stroke-width: 2.8px !important; } .passo-futuro .djs-visual { opacity: .5; }
 .dove { margin: .75rem 0 1rem; } .dove > .percorso { margin-top: .75rem; }
 @media print { .comandi, .dettaglio { display: none; } }
+.lingue { position: relative; } .lingue summary { cursor: pointer; } .lingue form { position: absolute; right: 0; z-index: 5; margin-top: .4rem; padding: .6rem .9rem; display: grid; gap: .55rem; justify-items: start; background: var(--foglio); border: 1px solid var(--linea); border-radius: .5rem; } .lingue [aria-current] { font-weight: 700; text-decoration: none; }
+.con-unita { display: flex; align-items: center; gap: .6rem; } .con-unita input { flex: 0 1 10rem; }

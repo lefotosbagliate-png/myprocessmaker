@@ -21,6 +21,7 @@ from SpiffWorkflow.specs.ExclusiveChoice import ExclusiveChoice
 from SpiffWorkflow.util.task import TaskState
 
 from .definizione import ALLEGATI, TIPI_DATO, leggi_bpmn, totali
+from .lingue import in_lingua, t
 from .models import Allegato, Attivita, Documento, Intervento, Richiesta, usa_dati, va_creato
 from .posta import prepara_email
 from .stampa import crea_pdf, valori_richiesta
@@ -36,9 +37,9 @@ class OperazioneNonValida(Exception):
 
 def avvia(processo, utente):
     if not processo.attivo:
-        raise OperazioneNonValida("Questo processo non è attivo.")
+        raise OperazioneNonValida(t("Questo processo non è attivo."))
     if not utente.groups.filter(pk=processo.ruolo_avvio_id).exists():
-        raise OperazioneNonValida(f"Per avviare questo processo serve il ruolo {processo.ruolo_avvio}.")
+        raise OperazioneNonValida(t("Per avviare questo processo serve il ruolo {ruolo_avvio}.", ruolo_avvio=processo.ruolo_avvio))
     flusso = BpmnWorkflow(leggi_bpmn(processo.bpmn))
     flusso.task_tree.data.update(processo.valori_parametri())
     with transaction.atomic():
@@ -55,7 +56,7 @@ def _avanza(richiesta, flusso):
     except SpiffWorkflowException as errore:
         log.exception("Il motore si è fermato sulla richiesta %s", richiesta.pk)
         raise OperazioneNonValida(
-            "Il processo non riesce a proseguire. Niente è stato salvato: avvisa chi amministra il programma."
+            t("Il processo non riesce a proseguire. Niente è stato salvato: avvisa chi amministra il programma.")
         ) from errore
     if flusso.is_completed():
         richiesta.stato = Richiesta.Stato.CONCLUSA
@@ -122,10 +123,10 @@ def _dati_avvio(richiesta):
 def motivo_blocco(attivita, utente):
     """Dice perché l'utente non può svolgere l'attività; None se può."""
     if attivita.assegnata_a_id and attivita.assegnata_a_id != utente.pk:
-        return "Questa attività è già di un'altra persona."
+        return t("Questa attività è già di un'altra persona.")
     affidata = attivita.assegnata_a_id and attivita.assegnata_da_id
     if attivita.ruolo_id and not affidata and attivita.ruolo_id not in {g.pk for g in utente.groups.all()}:
-        return f"Per questa attività serve il ruolo {attivita.ruolo}."
+        return t("Per questa attività serve il ruolo {ruolo}.", ruolo=attivita.ruolo)
     return None if affidata and attivita.regola_ignorata else incompatibilita(attivita, utente)
 
 
@@ -133,12 +134,12 @@ def incompatibilita(attivita, utente):
     """Dice perché l'attività spetta a un'altra persona, qualunque ruolo abbia l'utente; None se può svolgerla."""
     richiesta, scheda, motivi = attivita.richiesta, attivita.scheda, []
     if scheda.get("non_richiedente") and richiesta.richiedente_id == utente.pk:
-        motivi.append("Non puoi approvare una tua richiesta.")
+        motivi.append(t("Non puoi approvare una tua richiesta."))
     for codice in scheda.get("diverso_da", []):
         ultima = max((a for a in richiesta.attivita.all() if a.codice == codice and a.completata_il and not a.superata_da_id),
                      key=lambda a: a.completata_il, default=None)
         if ultima and ultima.completata_da_id == utente.pk:
-            motivi.append(f"Hai già svolto «{ultima.nome}»: qui serve un'altra persona.")
+            motivi.append(t("Hai già svolto «{nome}»: qui serve un'altra persona.", nome=ultima.nome))
     return " ".join(motivi) or None
 
 
@@ -165,7 +166,7 @@ def _blocca(attivita):
     Richiesta.objects.select_for_update().get(pk=attivita.richiesta_id)
     aperta = Attivita.objects.aperte().select_related("richiesta", "ruolo").filter(pk=attivita.pk).first()
     if aperta is None:
-        raise OperazioneNonValida("Questa attività non è più da svolgere: è già stata completata, oppure la richiesta è cambiata.")
+        raise OperazioneNonValida(t("Questa attività non è più da svolgere: è già stata completata, oppure la richiesta è cambiata."))
     return aperta
 
 
@@ -184,7 +185,7 @@ def prendi_in_carico(attivita, utente):
 def rilascia(attivita, utente):
     attivita = _blocca(attivita)
     if attivita.assegnata_a_id != utente.pk or attivita.ruolo_id is None:
-        raise OperazioneNonValida("Puoi rilasciare solo un'attività di gruppo che hai in carico.")
+        raise OperazioneNonValida(t("Puoi rilasciare solo un'attività di gruppo che hai in carico."))
     attivita.assegnata_a, attivita.assegnata_da, attivita.regola_ignorata = None, None, ""
     attivita.save(update_fields=["assegnata_a", "assegnata_da", "regola_ignorata"])
 
@@ -196,12 +197,13 @@ def riassegna(attivita, utente, persona, forza=False):
     if attivita.assegnata_a_id == (persona and persona.pk):
         return False
     if persona is None and attivita.ruolo_id is None:
-        raise OperazioneNonValida("Questa attività non ha un ruolo: scegli una persona.")
+        raise OperazioneNonValida(t("Questa attività non ha un ruolo: scegli una persona."))
     motivo = persona and incompatibilita(attivita, persona)
     if motivo and not forza:
-        raise OperazioneNonValida(f"Le regole del processo vietano questa assegnazione: «{motivo}»")
+        raise OperazioneNonValida(t("Le regole del processo vietano questa assegnazione: «{motivo}»", motivo=motivo))
     attivita.assegnata_a, attivita.assegnata_da = persona, utente if persona else None
-    attivita.regola_ignorata = (motivo or "")[:300]
+    with in_lingua():  # resta scritta nello storico
+        attivita.regola_ignorata = (motivo and incompatibilita(attivita, persona) or "")[:300]
     attivita.save(update_fields=["assegnata_a", "assegnata_da", "regola_ignorata"])
     avvisa_incaricato(attivita, utente)
     return True
@@ -216,7 +218,7 @@ def completa(attivita, utente, dati, allegati=()):
     attivita = _blocca(attivita)
     motivo = motivo_blocco(attivita, utente)
     if motivo is None and attivita.assegnata_a_id != utente.pk:
-        motivo = "Prima prendi in carico l'attività."
+        motivo = t("Prima prendi in carico l'attività.")
     if motivo:
         raise OperazioneNonValida(motivo)
     richiesta = attivita.richiesta
@@ -248,15 +250,15 @@ def _crea_documenti(attivita, dati, chiavi=None, nome=None):
                 and (chiavi is None or usa_dati(d, chiavi)) and nome in (None, d["nome"])]
     if not previsti:
         return 0
-    valori = valori_richiesta(attivita.richiesta, dati, attivita.completata_il)
     for documento in previsti:
         try:
-            pdf, word = crea_pdf(documento, valori), crea_docx(documento, valori)
+            with in_lingua():  # un documento resta com'è: non segue la lingua di chi ha premuto il pulsante
+                valori = valori_richiesta(attivita.richiesta, dati, attivita.completata_il)
+                pdf, word = crea_pdf(documento, valori), crea_docx(documento, valori)
         except Exception as errore:  # un documento mancante non deve passare inosservato
             log.exception("Documento %s non creato per la richiesta %s", documento["nome"], attivita.richiesta_id)
             raise OperazioneNonValida(
-                f"Non riesco a creare il documento «{documento['titolo']}». Niente è stato salvato: "
-                "avvisa chi amministra il programma.") from errore
+                t("Non riesco a creare il documento «{titolo}». Niente è stato salvato: avvisa chi amministra il programma.", titolo=documento['titolo'])) from errore
         Documento.objects.create(attivita=attivita, codice=documento["nome"], titolo=documento["titolo"],
                                  file=ContentFile(pdf, name="documento.pdf"),
                                  word=ContentFile(word, name="documento.docx"))
@@ -274,7 +276,7 @@ def _etichetta_esito(scheda, dati):
 def annulla(richiesta, utente):
     richiesta = Richiesta.objects.select_for_update().get(pk=richiesta.pk)
     if richiesta.richiedente_id != utente.pk or not richiesta.annullabile:
-        raise OperazioneNonValida("Questa richiesta non si può più annullare.")
+        raise OperazioneNonValida(t("Questa richiesta non si può più annullare."))
     richiesta.stato = Richiesta.Stato.ANNULLATA
     richiesta.save(update_fields=["stato", "aggiornata"])
     _avvisa(richiesta, utente, _dati_avvio(richiesta) | richiesta.dati, [])
@@ -304,7 +306,7 @@ def _valide(richiesta):
 
 def _da_rifare(richiesta, attivita):
     if attivita.completata_il is None or attivita.superata_da_id:
-        raise OperazioneNonValida("Si può tornare solo a un passo completato che non è già da rifare.")
+        raise OperazioneNonValida(t("Si può tornare solo a un passo completato che non è già da rifare."))
     flusso = serializzatore.deserialize_json(richiesta.flusso)
     compito = flusso.get_task_from_id(attivita.compito)
     tolti = _torna(flusso, compito)
@@ -355,7 +357,7 @@ def scheda_correzione(attivita):
         ultima = _proprietarie(richiesta).get(voce["nome"], attivita)
         (nomi if ultima.pk == attivita.pk else altrove).append(voce)
     cambiabili = {n for v in nomi for n in (v["nome"], *(t["nome"] for t in totali(v)))}
-    campi = [{**v, "obbligatorio": False, "aiuto": "Il file scelto si aggiunge a quelli già presenti."} if v["tipo"] in ALLEGATI else v
+    campi = [{**v, "obbligatorio": False, "aiuto": t("Il file scelto si aggiunge a quelli già presenti.")} if v["tipo"] in ALLEGATI else v
              for v in nomi] + richiesta.da_ricalcolare(cambiabili, cambiabili)
     return {"campi": [{k: v for k, v in c.items() if c["tipo"] not in ALLEGATI or k != "obbligatorio_se"} for c in campi]}, altrove
 
@@ -374,7 +376,7 @@ def correggi(attivita, utente, dati, allegati=(), motivo="", rifai_documenti=Tru
     richiesta = Richiesta.objects.select_for_update().get(pk=attivita.richiesta_id)
     attivita = richiesta.attivita.get(pk=attivita.pk)
     if attivita.completata_il is None or attivita.superata_da_id:
-        raise OperazioneNonValida("Questi dati non si possono più correggere: il passo è da rifare.")
+        raise OperazioneNonValida(t("Questi dati non si possono più correggere: il passo è da rifare."))
     proprietarie, modifiche, cambiate = _proprietarie(richiesta), [], {}
     for nome, valore in dati.items():
         sua = proprietarie.get(nome, attivita)
@@ -418,7 +420,7 @@ def crea_mancante(richiesta, nome):
     richiesta = Richiesta.objects.select_for_update().get(pk=richiesta.pk)
     attivita = next((a for a, d in richiesta.documenti_mancanti if d["nome"] == nome), None)
     if attivita is None:
-        raise OperazioneNonValida("Questo documento non è più da creare.")
+        raise OperazioneNonValida(t("Questo documento non è più da creare."))
     attivita.richiesta = richiesta
     flusso = serializzatore.deserialize_json(richiesta.flusso)
     _crea_documenti(attivita, flusso.get_task_from_id(attivita.compito).data, nome=nome)
@@ -433,7 +435,7 @@ def cambia_allegati(attivita, utente, aggiunti=(), togli=(), rimetti=(), motivo=
     richiesta = Richiesta.objects.select_for_update().get(pk=attivita.richiesta_id)
     attivita = richiesta.attivita.get(pk=attivita.pk)
     if attivita.completata_il is None:
-        raise OperazioneNonValida("Gli allegati si cambiano nei passi completati.")
+        raise OperazioneNonValida(t("Gli allegati si cambiano nei passi completati."))
     tolti = list(attivita.allegati.filter(pk__in=togli, tolto_da=None))
     rimessi = list(attivita.allegati.filter(pk__in=rimetti).exclude(tolto_da=None))
     modifiche = [{"campo": f.campo, "file": f.nome, "azione": azione} for azione, elenco in (("Tolto", tolti), ("Rimesso", rimessi)) for f in elenco]
@@ -450,6 +452,7 @@ def cambia_allegati(attivita, utente, aggiunti=(), togli=(), rimetti=(), motivo=
     return intervento
 
 
+@in_lingua()  # l'avviso resta scritto nello storico
 def _correggi_flusso(flusso, da, nuovi):
     """Mette i valori nuovi nei passi del motore da quando sono stati inseriti. Dice se a un bivio cambierebbe la strada."""
     bivi = [t for t in flusso.get_tasks(state=TaskState.COMPLETED) if isinstance(t.task_spec, ExclusiveChoice)]
@@ -461,8 +464,8 @@ def _correggi_flusso(flusso, da, nuovi):
                 passo.data[nome] = valore
     if all(_strada(b) == prima[b.id] for b in bivi):
         return ""
-    return ("Con questi dati il processo avrebbe preso un'altra strada. La richiesta è rimasta dov'era: se un passaggio va rifatto, "
-            "riportala indietro.")
+    return (t("Con questi dati il processo avrebbe preso un'altra strada. La richiesta è rimasta dov'era: se un "
+              "passaggio va rifatto, riportala indietro."))
 
 
 def _strada(bivio):

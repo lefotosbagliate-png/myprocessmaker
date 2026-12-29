@@ -16,7 +16,7 @@
   <td>{{ r.pk }}</td><td><a href="{{ r.get_absolute_url }}">{{ r.titolo|default:r.processo.nome }}</a></td>
   <td>{{ r.richiedente|persona }}</td><td><span class="stato {{ r.stato }}">{{ r.stato_leggibile }}</span></td>
   <td>{% if r.stato == "in_corso" %}{% for a in r.attive %}{{ a.nome }} ({{ a.in_attesa_di }}){% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</td>
-  <td>{{ r.aggiornata|date:"d/m/Y H:i" }}</td></tr>{% endfor %}</tbody>
+  <td>{{ r.aggiornata|breve_ora }}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if pagina.paginator.num_pages > 1 %}<nav class="pagine" aria-label="Pagine">
   {% if pagina.has_previous %}<a href="{% querystring pagina=pagina.previous_page_number %}">Precedente</a>{% endif %}

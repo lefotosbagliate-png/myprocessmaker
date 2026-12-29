@@ -1,0 +1,11 @@
+/* Pagine delle lingue in amministrazione: usano i colori di Django. */
+.lingue-admin table { width: 100%; margin-bottom: 1.5rem; } .lingue-admin td, .lingue-admin th { vertical-align: top; }
+.lingue-admin .fila { display: flex; flex-wrap: wrap; gap: .4rem; } .lingue-admin .fila form { margin: 0; } .lingue-admin a.button { padding: .45rem .9rem; }
+.lingue-admin button.button { padding: .5rem .9rem; } .lingue-admin .due { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.5rem; }
+.lingue-admin .due p { padding: 0 .6rem; } .lingue-admin .due label { display: block; float: none; width: auto; }
+.lingue-admin .schede { display: flex; gap: 1.2rem; } .lingue-admin .schede [aria-current] { font-weight: 700; text-decoration: none; color: var(--body-fg); }
+.lingue-admin .filtri { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; margin-bottom: 1rem; }
+.lingue-admin .form-row .help, .lingue-admin .form-row .help div { margin: .3rem 0 0; padding: 0; } .lingue-admin .form-row .vCheckboxLabel { float: none; display: inline; width: auto; padding: 0; }
+.lingue-admin .testi { table-layout: fixed; } .lingue-admin .testi td { white-space: pre-wrap; overflow-wrap: anywhere; } .lingue-admin .testi textarea { width: 100%; box-sizing: border-box; white-space: pre-wrap; }
+.lingue-admin .manca td { border-left: 4px solid var(--error-fg); } .lingue-admin .manca td + td, .lingue-admin .modificato td + td, .lingue-admin .errore td + td { border-left: 0; }
+.lingue-admin .modificato td { border-left: 4px solid var(--link-fg); } .lingue-admin .errore td { border-left: 4px solid var(--error-fg); }

@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'processi/lingue.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Amministrazione</a> › Lingue</div>{% endblock %}
+{% block content %}<div id="content-main" class="lingue-admin">
+<p>Ognuno sceglie la sua lingua dal menu in alto. La lingua predefinita, usata prima dell'accesso, nei documenti e nelle email, si imposta dal pannello di controllo. I nomi dei processi, i campi e i documenti che hai scritto tu non vengono tradotti.</p>
+<table><thead><tr><th>Lingua</th><th>Codice</th><th>Tradotta</th><th>Stato</th><th></th></tr></thead><tbody>
+{% for r in righe %}<tr><th scope="row"><a href="{% url 'lingua' r.lingua.codice %}">{{ r.lingua.nome }}</a></th><td>{{ r.lingua.codice }}</td>
+<td>{{ r.percento }}%{% if r.mancano %} <a href="{% url 'lingua' r.lingua.codice %}?mostra=mancanti">Mancano {{ r.mancano }} testi</a>{% endif %}{% if r.modificati %} <a href="{% url 'lingua' r.lingua.codice %}?mostra=modificati">Modificati qui: {{ r.modificati }}</a>{% endif %}</td>
+<td>{% if r.predefinita %}Predefinita{% elif r.lingua.attiva %}Si può scegliere{% else %}Non si può scegliere{% endif %}</td>
+<td class="fila"><a class="button" href="{% url 'lingua' r.lingua.codice %}">Testi</a> <a class="button" href="{% url 'formati_lingua' r.lingua.codice %}">Formati</a> <a class="button" href="{% url 'esporta_lingua' r.lingua.codice %}">Esporta</a>
+{% if not r.predefinita and r.lingua.codice != "it" %}<form method="post" action="{% url 'attiva_lingua' r.lingua.codice %}">{% csrf_token %}{% if r.lingua.attiva %}<button class="button" name="attiva" value="0">Disattiva</button>{% else %}<button class="button" name="attiva" value="1">Attiva</button>{% endif %}</form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<div class="due"><form method="post" action="{% url 'importa_lingua' %}" enctype="multipart/form-data" class="module aligned">{% csrf_token %}<h2>Importa un file di lingua</h2>
+<p>Serve un file esportato da qui e poi tradotto. Aggiunge o aggiorna la lingua scritta nel file; i testi vuoti non cambiano niente. Prima di importare, il file attuale resta da parte nella cartella dei dati.</p>
+<p><label for="file-lingua">File (.json)</label> <input id="file-lingua" type="file" name="file" accept=".json,application/json" required></p><p><button class="button default">Importa</button></p></form>
+<form method="post" action="{% url 'nuova_lingua' %}" class="module aligned">{% csrf_token %}<h2>Aggiungi una lingua</h2>
+<p>Parte con tutti i testi da tradurre. Finché non la attivi nessuno la vede nel menu.</p>
+<p><label for="codice-lingua">Codice</label> <input id="codice-lingua" name="codice" required maxlength="8" size="6" placeholder="fr"></p>
+<p><label for="nome-lingua">Nome, come lo legge chi la parla</label> <input id="nome-lingua" name="nome" required maxlength="50" placeholder="Français"></p><p><button class="button default">Aggiungi</button></p></form></div>
+</div>{% endblock %}

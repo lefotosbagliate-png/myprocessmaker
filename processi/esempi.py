@@ -14,7 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.datastructures import MultiValueDict
 
-from . import motore
+from . import lingue, motore
 from .definizione import esamina
 from .forms import ModuloAttivita
 from .models import Attivita, Processo, Richiesta
@@ -204,6 +204,7 @@ def _svolgi(richiesta, dati):
         motore.prendi_in_carico(attivita, utente)
     file = MultiValueDict({n: [v] for n, v in dati.items() if isinstance(v, SimpleUploadedFile)})
     testi = MultiValueDict({n: v if isinstance(v, list) else [v] for n, v in dati.items() if n not in file})
+    testi["_lingua"] = lingue.ITALIANO  # gli importi qui sopra sono scritti all'italiana, qualunque sia la lingua predefinita
     modulo = ModuloAttivita(testi, file, scheda=attivita.scheda, initial=attivita.richiesta.dati)
     if not modulo.is_valid():
         raise motore.OperazioneNonValida(f"«{attivita.nome}»: {modulo.errors.as_text()}")

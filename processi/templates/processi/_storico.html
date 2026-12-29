@@ -2,12 +2,12 @@
 <h2>Storico</h2>
 {% if storico %}<ol class="storico">{% for a in storico %}{% if a.tipo %}
 <li class="intervento"><p><strong>{% if a.tipo == "ritorno" %}Riportata a «{{ a.attivita.nome }}»{% elif a.tipo == "allegati" %}Cambiati gli allegati di «{{ a.attivita.nome }}»{% else %}Corretti i dati di «{{ a.attivita.nome }}»{% endif %}</strong></p>
-<p class="tenue">{{ a.autore|persona }}, {{ a.quando|date:"j F Y, H:i"|lower }}</p>
+<p class="tenue">{{ a.autore|persona }}, {{ a.quando|giorno_ora }}</p>
 {% if a.motivo %}<p>Motivo: {{ a.motivo|linebreaksbr }}</p>{% endif %}{% if a.avviso %}<p>{{ a.avviso }}</p>{% endif %}
 {% if a.modifiche %}<details open><summary>{% if a.tipo == "allegati" %}File cambiati{% else %}Dati cambiati{% endif %}</summary><dl>{% for etichetta, prima, dopo in a|cambi:richiesta %}<dt>{{ etichetta }}</dt><dd>{% if prima is None %}{{ dopo }}{% else %}<div>Prima: {{ prima|mostra }}</div><div>Dopo: {{ dopo|mostra }}</div>{% endif %}</dd>{% endfor %}</dl></details>{% endif %}</li>
 {% else %}
 <li{% if a.superata_da_id %} class="annullato"{% endif %}><p><strong>{{ a.nome }}</strong>{% if a.esito %}: {{ a.esito }}{% endif %}</p>
-<p class="tenue">{{ a.completata_da|persona }}{% if a.assegnata_da_id %} (assegnata da {{ a.assegnata_da|persona }}{% if a.regola_ignorata %} forzando la regola «{{ a.regola_ignorata }}»{% endif %}){% endif %}, {{ a.completata_il|date:"j F Y, H:i"|lower }}</p>
+<p class="tenue">{{ a.completata_da|persona }}{% if a.assegnata_da_id %} (assegnata da {{ a.assegnata_da|persona }}{% if a.regola_ignorata %} forzando la regola «{{ a.regola_ignorata }}»{% endif %}){% endif %}, {{ a.completata_il|giorno_ora }}</p>
 {% if a.superata_da_id %}<p>Non vale più: la richiesta è stata riportata a «{{ a.superata_da.attivita.nome }}».</p>{% endif %}
 {% righe_dati richiesta.moduli a.dati a.scheda as righe %}
 <details><summary>Dati inseriti</summary><dl>{% for etichetta, valore in righe %}<dt>{{ etichetta }}</dt><dd>{{ valore|mostra }}</dd>{% empty %}<dt>Nessun dato</dt><dd></dd>{% endfor %}</dl></details>

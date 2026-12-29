@@ -3,13 +3,22 @@ from django.contrib import admin
 from django.contrib.auth import views as auth
 from django.urls import include, path
 
+from processi import lingue_admin
+from processi.lingue import tl
 from processi.management.commands import dati_prova
 
-admin.site.site_header = "MyProcessMaker: amministrazione"
+admin.site.site_header = tl("MyProcessMaker: amministrazione")
 admin.site.site_title = "MyProcessMaker"
-admin.site.index_title = "Utenti, ruoli e processi"
+admin.site.index_title = tl("Utenti, ruoli e processi")
 
 urlpatterns = [
+    path("amministrazione/lingue/", lingue_admin.elenco, name="lingue"),
+    path("amministrazione/lingue/nuova/", lingue_admin.nuova, name="nuova_lingua"),
+    path("amministrazione/lingue/importa/", lingue_admin.importa, name="importa_lingua"),
+    path("amministrazione/lingue/<slug:codice>/", lingue_admin.testi, name="lingua"),
+    path("amministrazione/lingue/<slug:codice>/formati/", lingue_admin.formati, name="formati_lingua"),
+    path("amministrazione/lingue/<slug:codice>/esporta/", lingue_admin.esporta, name="esporta_lingua"),
+    path("amministrazione/lingue/<slug:codice>/attiva/", lingue_admin.attiva, name="attiva_lingua"),
     path("amministrazione/", admin.site.urls),
     path("accesso/", auth.LoginView.as_view(
         redirect_authenticated_user=True,

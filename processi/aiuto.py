@@ -8,30 +8,34 @@ from django.conf import settings
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from .formati import giorno, scrivi_importo
+from .lingue import t, tl
 from .models import Versione
 from .novita import NOVITA
+from .novita import giorno as quando
 from .versione import VERSIONE
 
-PROGETTA, AMMINISTRA = "Progettare le procedure", "Amministrare"
+PROGETTA, AMMINISTRA = tl("Progettare le procedure"), tl("Amministrare")
 SEZIONI = [  # (codice, titolo, gruppo)
-    ("primi_passi", "Come funziona", "Usare il programma"),
-    ("da_fare", "Da fare", "Usare il programma"),
-    ("compilare", "Avviare e compilare", "Usare il programma"),
-    ("richieste", "Seguire una richiesta", "Usare il programma"),
-    ("tabelle", "Tabelle ed Excel", "Usare il programma"),
-    ("problemi", "Se qualcosa non va", "Usare il programma"),
-    ("progettazione", "Disegnare un processo", PROGETTA),
-    ("moduli", "Moduli e campi", PROGETTA),
-    ("documenti", "Documenti PDF e Word", PROGETTA),
-    ("email", "Email automatiche", PROGETTA),
-    ("persone", "Persone, ruoli e attività", AMMINISTRA),
-    ("interventi", "Correggere una richiesta", AMMINISTRA),
-    ("elenchi", "Elenchi", AMMINISTRA),
-    ("posta", "Account di posta", AMMINISTRA),
-    ("pannello", "Pannello di controllo", AMMINISTRA),
-    ("copie", "Copie di sicurezza", AMMINISTRA),
-    ("aggiornare", "Aggiornare il programma", AMMINISTRA),
-    ("rete", "Uso in rete", AMMINISTRA),
+    ("primi_passi", tl("Come funziona"), tl("Usare il programma")),
+    ("da_fare", tl("Da fare"), tl("Usare il programma")),
+    ("compilare", tl("Avviare e compilare"), tl("Usare il programma")),
+    ("richieste", tl("Seguire una richiesta"), tl("Usare il programma")),
+    ("tabelle", tl("Tabelle ed Excel"), tl("Usare il programma")),
+    ("problemi", tl("Se qualcosa non va"), tl("Usare il programma")),
+    ("progettazione", tl("Disegnare un processo"), PROGETTA),
+    ("moduli", tl("Moduli e campi"), PROGETTA),
+    ("documenti", tl("Documenti PDF e Word"), PROGETTA),
+    ("email", tl("Email automatiche"), PROGETTA),
+    ("persone", tl("Persone, ruoli e attività"), AMMINISTRA),
+    ("interventi", tl("Correggere una richiesta"), AMMINISTRA),
+    ("elenchi", tl("Elenchi"), AMMINISTRA),
+    ("posta", tl("Account di posta"), AMMINISTRA),
+    ("lingue", tl("Lingue e formati"), AMMINISTRA),
+    ("pannello", tl("Pannello di controllo"), AMMINISTRA),
+    ("copie", tl("Copie di sicurezza"), AMMINISTRA),
+    ("aggiornare", tl("Aggiornare il programma"), AMMINISTRA),
+    ("rete", tl("Uso in rete"), AMMINISTRA),
 ]
 # La parte da aprire da ogni pagina.
 PAGINE = {
@@ -51,6 +55,6 @@ def aiuto(request):
         gruppi.setdefault(gruppo, []).append((codice, titolo, f"processi/aiuto/{codice}.html"))
     installate = dict(Versione.objects.values_list("numero", "installata_il"))
     return render(request, "processi/aiuto.html", {
-        "gruppi": gruppi, "novita": [(numero, data, voci, installate.get(numero)) for numero, data, voci in NOVITA], "versione": VERSIONE,
+        "gruppi": gruppi, "novita": [(numero, giorno(quando(data)), [t(v) for v in voci], installate.get(numero)) for numero, data, voci in NOVITA], "versione": VERSIONE, "esempio_importo": scrivi_importo(123456),
         "file_mb": settings.ALLEGATO_MAX_BYTE // 1024 // 1024, "tutti_mb": settings.ALLEGATI_MAX_BYTE // 1024 // 1024,
         "quanti_file": settings.ALLEGATI_MAX_FILE, "estensioni": ", ".join(settings.ALLEGATO_ESTENSIONI)})

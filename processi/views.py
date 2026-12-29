@@ -9,13 +9,14 @@ from django.db.models import Count, Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
 from . import in_funzione, motore
 from .definizione import ALLEGATI, voci_dati
 from .forms import ModuloAllegati, ModuloAttivita, ModuloRiassegna
+from .formati import giorno_ora
+from .lingue import t
 from .models import Allegato, Attivita, Documento, Processo, Richiesta
 from .percorso import percorso
 from .templatetags.processi_tag import persona
@@ -29,8 +30,8 @@ PASSI_NEL_GRAFICO = 7
 def home(request):
     mie, libere = motore.da_fare(request.user)
     tutte = mie + libere
-    fasce = [("Arrivate oggi", 0, 0, "recente"), ("Da 1 a 3 giorni", 1, 3, "recente"),
-             ("Da 4 a 7 giorni", 4, 7, "attenzione"), ("Oltre 7 giorni", 8, float("inf"), "ritardo")]
+    fasce = [(t("Arrivate oggi"), 0, 0, "recente"), (t("Da 1 a 3 giorni"), 1, 3, "recente"),
+             (t("Da 4 a 7 giorni"), 4, 7, "attenzione"), (t("Oltre 7 giorni"), 8, float("inf"), "ritardo")]
     attese = [{"nome": nome, "livello": livello, "n": sum(da <= a.giorni <= a_ for a in tutte)} for nome, da, a_, livello in fasce]
     visibili = Richiesta.objects.visibili_a(request.user).filter(stato=Richiesta.Stato.IN_CORSO)
     ferme = list(Attivita.objects.aperte().filter(richiesta__in=visibili.values("pk")).values("nome").annotate(
@@ -115,22 +116,23 @@ def disegno(request, pk):
     trovata = _richiesta_visibile(request.user, pk)
     trovato = percorso(trovata)
     if trovato is None:
-        return JsonResponse({"errore": "Il disegno con cui è partita questa richiesta non è fra quelli conservati. "
-                                       "I passaggi fatti si leggono nello storico."})
+        return JsonResponse({"errore": t("Il disegno con cui è partita questa richiesta non è fra quelli conservati. I passaggi fatti si leggono "
+                                         "nello storico.")})
     passi = {codice: {"stato": "fatto", "volte": len(fatte), "testo": [
-        f"Completata da {persona(a.completata_da)} il {date_format(timezone.localtime(a.completata_il), 'j F Y, H:i').lower()}"
+        t("Completata da {completata_da} il {completata_il}", completata_da=persona(a.completata_da), completata_il=giorno_ora(timezone.localtime(a.completata_il)))
         + (f": {a.esito}" if a.esito else "") for a in fatte]} for codice, fatte in trovato["fatti"].items()}
     ferma = trovata.stato == Richiesta.Stato.ANNULLATA
     for codice, a in trovato["attuali"].items():
         passo = passi.setdefault(codice, {"volte": 0, "testo": []})
         passo["stato"] = "fermo" if ferma else "attuale"
-        passo["testo"].append("Qui la richiesta è stata annullata" if ferma else f"La richiesta è qui, in attesa di {a.in_attesa_di()}")
+        passo["testo"].append(t("Qui la richiesta è stata annullata") if ferma else t("La richiesta è qui, in attesa di {a}", a=a.in_attesa_di()))
     for codice in trovato["arrivi"]:
-        passi[codice] = {"stato": "arrivo", "volte": 0, "testo": ["La richiesta si è conclusa qui"]}
+        passi[codice] = {"stato": "arrivo", "volte": 0, "testo": [t("La richiesta si è conclusa qui")]}
     fatte = list(dict.fromkeys(a.nome for elenco in trovato["fatti"].values() for a in elenco))
     adesso = [a.nome for a in trovato["attuali"].values()]
-    descrizione = f"Disegno del processo. Passaggi completati: {', '.join(fatte) or 'nessuno'}. " + (
-        f"{'Annullata mentre era a' if ferma else 'Adesso è a'}: {', '.join(adesso)}." if adesso else f"Richiesta conclusa: {trovata.stato_leggibile}.")
+    descrizione = (t("Disegno del processo. Passaggi completati: {fatte}.", fatte=", ".join(fatte) or t("nessuno")) + " ") + (
+        (t("Annullata mentre era a: {passaggi}.", passaggi=", ".join(adesso)) if ferma else t("Adesso è a: {passaggi}.", passaggi=", ".join(adesso)))
+        if adesso else t("Richiesta conclusa: {stato_leggibile}.", stato_leggibile=trovata.stato_leggibile))
     return JsonResponse({"bpmn": trovato["bpmn"], "passi": passi, "frecce": trovato["frecce"], "descrizione": descrizione})
 
 
@@ -141,7 +143,7 @@ def crea_documento(request, pk):
     trovata = _richiesta_visibile(request.user, pk)
     try:
         motore.crea_mancante(trovata, request.POST.get("documento", ""))
-        messages.success(request, "Documento creato.")
+        messages.success(request, t("Documento creato."))
     except motore.OperazioneNonValida as errore:
         messages.error(request, str(errore))
     return redirect(trovata)
@@ -152,7 +154,7 @@ def annulla(request, pk):
     trovata = _richiesta_visibile(request.user, pk)
     try:
         motore.annulla(trovata, request.user)
-        messages.success(request, "Richiesta annullata.")
+        messages.success(request, t("Richiesta annullata."))
     except motore.OperazioneNonValida as errore:
         messages.error(request, str(errore))
     return redirect(trovata)
@@ -169,7 +171,7 @@ def attivita(request, pk):
     aperta = trovata.completata_il is None and trovata.superata_da_id is None and trovata.richiesta.stato == Richiesta.Stato.IN_CORSO
     if not aperta or trovata.assegnata_a_id != request.user.pk or motore.motivo_blocco(trovata, request.user):
         if request.method == "POST":
-            messages.error(request, "Questa attività non è più in carico a te: i dati non sono stati salvati.")
+            messages.error(request, t("Questa attività non è più in carico a te: i dati non sono stati salvati."))
         elif aperta and trovata.assegnata_a_id == request.user.pk:
             messages.error(request, motore.motivo_blocco(trovata, request.user))
         return redirect(trovata.richiesta)
@@ -180,7 +182,7 @@ def attivita(request, pk):
         iniziali = {**iniziali, **ritorno.attivita.dati}
         gia = {f.campo for f in ritorno.attivita.allegati_validi}
         scheda = {**scheda, "campi": [
-            {**{k: v for k, v in c.items() if k != "obbligatorio_se"}, "obbligatorio": False, "aiuto": "Il file di prima resta nello storico: scegline uno solo se va sostituito."}
+            {**{k: v for k, v in c.items() if k != "obbligatorio_se"}, "obbligatorio": False, "aiuto": t("Il file di prima resta nello storico: scegline uno solo se va sostituito.")}
             if c["tipo"] in ALLEGATI and c["nome"] in gia else c for c in scheda.get("campi", [])]}
     noti = _per_calcolare(trovata.richiesta, scheda)
     if request.method == "POST":
@@ -191,7 +193,7 @@ def attivita(request, pk):
             except motore.OperazioneNonValida as errore:
                 messages.error(request, str(errore))
             else:
-                messages.success(request, f"«{trovata.nome}» completata.")
+                messages.success(request, t("«{nome}» completata.", nome=trovata.nome))
                 return redirect(aggiornata)
     else:
         modulo = ModuloAttivita(scheda=scheda, initial=iniziali, **noti)
@@ -218,7 +220,7 @@ def riporta(request, pk):
     try:
         if request.method == "POST":
             aggiornata = motore.riporta(trovata, request.user, request.POST.get("motivo", "").strip()[:2000])
-            messages.success(request, f"Richiesta riportata a «{trovata.nome}».")
+            messages.success(request, t("Richiesta riportata a «{nome}».", nome=trovata.nome))
             return redirect(aggiornata)
         effetti = motore.effetti_del_ritorno(trovata)
     except motore.OperazioneNonValida as errore:
@@ -235,7 +237,7 @@ def correggi(request, pk):
     trovata = _attivita_visibile(request.user, pk)
     sua = trovata.richiesta
     if trovata.completata_il is None or trovata.superata_da_id:
-        messages.error(request, "Si correggono solo i dati dei passi completati che valgono ancora.")
+        messages.error(request, t("Si correggono solo i dati dei passi completati che valgono ancora."))
         return redirect(sua)
     scheda, altrove = motore.scheda_correzione(trovata)
     opzioni = {"scheda": scheda, "initial": sua.dati | trovata.dati, **_per_calcolare(sua, scheda)}
@@ -250,18 +252,18 @@ def correggi(request, pk):
                 messages.error(request, str(errore))
             else:
                 if intervento is None:
-                    messages.info(request, "Nessun dato è cambiato.")
+                    messages.info(request, t("Nessun dato è cambiato."))
                 else:
                     rifatti = intervento.documenti_rifatti
-                    messages.success(request, "Dati corretti." + (
-                        f" Documenti creati di nuovo: {rifatti}." if rifatti else ""))
+                    messages.success(request, t("Dati corretti.") + (
+                        (" " + t("Documenti creati di nuovo: {rifatti}.", rifatti=rifatti)) if rifatti else ""))
                     if intervento.avviso:
                         messages.warning(request, intervento.avviso)
                 return redirect(sua)
     else:
         modulo = ModuloAttivita(**opzioni)
     return render(request, "processi/correggi.html", {
-        "attivita": trovata, "richiesta": sua, "modulo": modulo, "scheda": {"pulsante": "Salva la correzione"}, "altrove": altrove,
+        "attivita": trovata, "richiesta": sua, "modulo": modulo, "scheda": {"pulsante": t("Salva la correzione")}, "altrove": altrove,
         "con_documenti": any(sua.documenti), "motivo": request.POST.get("motivo", ""),
         "rifai": request.method != "POST" or "documenti" in request.POST, "limiti": _limiti()})
 
@@ -271,7 +273,7 @@ def allegati(request, pk):
     """L'amministratore aggiunge e toglie allegati in un'attività già completata."""
     trovata = _attivita_visibile(request.user, pk)
     if trovata.completata_il is None:
-        messages.error(request, "Gli allegati si cambiano nei passi completati.")
+        messages.error(request, t("Gli allegati si cambiano nei passi completati."))
         return redirect(trovata.richiesta)
     campi = [(v["nome"], v["etichetta"]) for v in trovata.scheda.get("campi", []) if v["tipo"] in ALLEGATI]
     modulo = ModuloAllegati(request.POST or None, request.FILES or None, campi=campi)
@@ -284,10 +286,10 @@ def allegati(request, pk):
         except motore.OperazioneNonValida as errore:
             messages.error(request, str(errore))
         else:
-            messages.success(request, "Allegati aggiornati." if intervento else "Nessun allegato è cambiato.")
+            messages.success(request, t("Allegati aggiornati.") if intervento else t("Nessun allegato è cambiato."))
         return redirect(trovata.richiesta)
     nomi = dict(campi)
-    tutti = [(f, nomi.get(f.campo, "Altri allegati")) for f in trovata.allegati.all()]
+    tutti = [(f, nomi.get(f.campo, t("Altri allegati"))) for f in trovata.allegati.all()]
     return render(request, "processi/allegati.html", {
         "attivita": trovata, "richiesta": trovata.richiesta, "modulo": modulo, "campi": nomi, "limiti": _limiti(),
         "presenti": [c for c in tutti if not c[0].tolto_da_id], "tolti": [c for c in tutti if c[0].tolto_da_id]})
@@ -299,7 +301,7 @@ def riassegna(request, pk):
     trovata = _attivita_visibile(request.user, pk)
     sua = trovata.richiesta
     if trovata.completata_il or trovata.superata_da_id or sua.stato != Richiesta.Stato.IN_CORSO:
-        messages.error(request, "Si riassegnano solo le attività ancora da svolgere.")
+        messages.error(request, t("Si riassegnano solo le attività ancora da svolgere."))
         return redirect(sua)
     prima = trovata.in_attesa_di()
     modulo = ModuloRiassegna(request.POST or None, instance=trovata)
@@ -310,9 +312,9 @@ def riassegna(request, pk):
         except motore.OperazioneNonValida as errore:
             messages.error(request, str(errore))
         else:
-            messages.success(request, "L'assegnazione non è cambiata." if not cambiata else
-                             f"«{trovata.nome}» assegnata a {persona(persona_scelta)}." if persona_scelta else
-                             f"«{trovata.nome}» è di nuovo disponibile per chi ha il ruolo {trovata.ruolo}.")
+            messages.success(request, t("L'assegnazione non è cambiata.") if not cambiata else
+                             t("«{nome}» assegnata a {persona_scelta}.", nome=trovata.nome, persona_scelta=persona(persona_scelta)) if persona_scelta else
+                             t("«{nome}» è di nuovo disponibile per chi ha il ruolo {ruolo}.", nome=trovata.nome, ruolo=trovata.ruolo))
         return redirect(sua)
     return render(request, "processi/riassegna.html", {"attivita": trovata, "richiesta": sua, "modulo": modulo, "prima": prima})
 
@@ -342,7 +344,7 @@ def allegato(request, pk):
     trovato = get_object_or_404(Allegato.objects.select_related("attivita"), pk=pk)
     _richiesta_visibile(request.user, trovato.attivita.richiesta_id)
     if trovato.tolto_da_id and not request.user.has_perm("processi.change_richiesta"):
-        raise Http404("Questo allegato è stato tolto.")
+        raise Http404(t("Questo allegato è stato tolto."))
     return FileResponse(trovato.file.open("rb"), as_attachment=True, filename=trovato.nome)
 
 
@@ -369,7 +371,7 @@ def documento_pdf(request, pk):
 def documento_word(request, pk):
     trovato, _ = _documento_visibile(request.user, pk)
     if not trovato.word:
-        raise Http404("Questo documento c'è solo in PDF.")
+        raise Http404(t("Questo documento c'è solo in PDF."))
     return FileResponse(trovato.word.open("rb"), as_attachment=True, filename=trovato.nome_word, content_type=TIPO_DOCX)
 
 

@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from processi import in_funzione
+from processi.lingue import t
 
 CARTELLA = Path(__file__).resolve().parent
 RADICE = "myprocessmaker"
@@ -34,7 +35,7 @@ class Errore(Exception):
 def versione(testo):
     trovata = re.search(r'^VERSIONE = "(\d+(?:\.\d+)*)"', testo, re.MULTILINE)
     if not trovata:
-        raise Errore("Non trovo il numero di versione.")
+        raise Errore(t("Non trovo il numero di versione."))
     return trovata[1]
 
 
@@ -48,19 +49,19 @@ def leggi(pacchetto):
         with zipfile.ZipFile(pacchetto) as z:
             nomi = [v.filename for v in z.infolist() if not v.is_dir()]
             if "info.json" in nomi:
-                raise Errore("Questo zip è una copia di sicurezza o un processo esportato, non una versione del programma.")
+                raise Errore(t("Questo zip è una copia di sicurezza o un processo esportato, non una versione del programma."))
             if f"{RADICE}/{FILE_VERSIONE}" not in nomi or f"{RADICE}/manage.py" not in nomi:
-                raise Errore("Questo zip non è un pacchetto di MyProcessMaker con numero di versione.")
+                raise Errore(t("Questo zip non è un pacchetto di MyProcessMaker con numero di versione."))
             if rovinato := z.testzip():
-                raise Errore(f"Il pacchetto è rovinato: non riesco a leggere {rovinato}. Scaricalo di nuovo.")
+                raise Errore(t("Il pacchetto è rovinato: non riesco a leggere {rovinato}. Scaricalo di nuovo.", rovinato=rovinato))
             nuova = versione(z.read(f"{RADICE}/{FILE_VERSIONE}").decode())
     except (OSError, zipfile.BadZipFile, EOFError) as errore:
-        raise Errore(f"Non riesco a leggere il pacchetto: {errore}") from errore
+        raise Errore(t("Non riesco a leggere il pacchetto: {errore}", errore=errore)) from errore
     file = {}
     for nome in nomi:
         parti = PurePosixPath(nome).parts
         if len(parti) < 2 or parti[0] != RADICE or ".." in parti or "\\" in nome or ":" in nome or parti[1].lower() in MAI_TOCCATI:
-            raise Errore(f"Il pacchetto contiene un file che non dovrebbe esserci: {nome}")
+            raise Errore(t("Il pacchetto contiene un file che non dovrebbe esserci: {nome}", nome=nome))
         file["/".join(parti[1:])] = nome
     return nuova, file
 
@@ -96,7 +97,7 @@ def archivi():
     if postgres or (CARTELLA / "dati" / "archivio.sqlite3").exists():
         yield "dati", "0"
     if (CARTELLA / "dati-prova" / "archivio.sqlite3").exists():
-        yield "dati di prova", "1"
+        yield t("dati di prova"), "1"
 
 
 def esegui(*argomenti, prova="0"):
@@ -146,38 +147,38 @@ def aggiorna(pacchetto):
     nuova, file = leggi(pacchetto)
     attuale = versione((CARTELLA / FILE_VERSIONE).read_text(encoding="utf-8"))
     if numeri(nuova) == numeri(attuale):
-        print(f"La versione {attuale} è già installata: non c'è niente da fare.")
+        print(t("La versione {attuale} è già installata: non c'è niente da fare.", attuale=attuale))
         return
     if numeri(nuova) < numeri(attuale):
-        raise Errore(f"Il pacchetto contiene la versione {nuova}, più vecchia di quella installata, la {attuale}.")
+        raise Errore(t("Il pacchetto contiene la versione {nuova}, più vecchia di quella installata, la {attuale}.", nuova=nuova, attuale=attuale))
     if in_uso():
-        raise Errore("Il programma è avviato: fermalo con Ctrl+C e riprova.")
+        raise Errore(t("Il programma è avviato: fermalo con Ctrl+C e riprova."))
     da_parte = CARTELLA / "versioni-precedenti" / f"{attuale}-{datetime.now():%Y-%m-%d-%H%M%S}"
     da_parte.mkdir(parents=True)
     (da_parte / CAMBIATI).write_text("\n".join(file), encoding="utf-8")
-    print(f"Aggiorno dalla versione {attuale} alla {nuova}.")
+    print(t("Aggiorno dalla versione {attuale} alla {nuova}.", attuale=attuale, nuova=nuova))
     try:
         metti(pacchetto, file, da_parte)
-        print("Controllo le librerie...")
+        print(t("Controllo le librerie..."))
         if not librerie():
-            raise Errore("Non riesco a installare le librerie: serve internet.")
+            raise Errore(t("Non riesco a installare le librerie: serve internet."))
         for numero, (nome, prova) in enumerate(archivi()):
-            print(f"\nControllo i {nome}...", flush=True)
+            print(("\n" + t("Controllo i {nome}...", nome=nome)), flush=True)
             if esegui("manage.py", "prepara", "--senza-amministratore", prova=prova):
                 continue
             if numero == 0:  # nessun archivio è ancora passato alla versione nuova: si può tornare indietro
-                raise Errore(f"Non riesco ad aggiornare i {nome}.")
-            print("I dati di prova non si sono aggiornati e sono rimasti com'erano. Quelli veri sono a posto.")
+                raise Errore(t("Non riesco ad aggiornare i {nome}.", nome=nome))
+            print(t("I dati di prova non si sono aggiornati e sono rimasti com'erano. Quelli veri sono a posto."))
     except BaseException as errore:
-        print("\nQualcosa non è riuscito: rimetto la versione di prima...")
+        print(("\n" + t("Qualcosa non è riuscito: rimetto la versione di prima...")))
         rimetti(da_parte, file)
         librerie()
         if isinstance(errore, (Errore, OSError, zipfile.BadZipFile)):
-            raise Errore(f"Aggiornamento annullato, resta la versione {attuale} con i suoi dati. {errore}") from errore
+            raise Errore(t("Aggiornamento annullato, resta la versione {attuale} con i suoi dati. {errore}", attuale=attuale, errore=errore)) from errore
         raise
-    print(f"\nVersione {nuova} installata. I file della {attuale} sono in {da_parte}")
+    print(("\n" + t("Versione {nuova} installata. I file della {attuale} sono in {da_parte}", nuova=nuova, attuale=attuale, da_parte=da_parte)))
     if sys.stdout.isatty():
-        print("Ora puoi avviare il programma come sempre.")
+        print(t("Ora puoi avviare il programma come sempre."))
 
 
 def precedente():
@@ -188,7 +189,7 @@ def precedente():
     possibili = [(versione((d / FILE_VERSIONE).read_text(encoding="utf-8")), d) for d in possibili]
     possibili = [(numeri(v), d.name, v, d) for v, d in possibili if numeri(v) < numeri(attuale)]
     if not possibili:
-        raise Errore("Non c'è una versione precedente a cui tornare.")
+        raise Errore(t("Non c'è una versione precedente a cui tornare."))
     _, _, vecchia, da_parte = max(possibili)
     return attuale, vecchia, da_parte
 
@@ -201,7 +202,7 @@ def indietro(copie=None):
     """
     attuale, vecchia, da_parte = precedente()
     if in_uso():
-        raise Errore("Il programma è avviato: fermalo con Ctrl+C e riprova.")
+        raise Errore(t("Il programma è avviato: fermalo con Ctrl+C e riprova."))
     file = (da_parte / CAMBIATI).read_text(encoding="utf-8").splitlines()
     tolta = da_parte.parent / f"tolta-{attuale}-{datetime.now():%Y-%m-%d-%H%M%S}"  # senza CAMBIATI: non è una versione a cui tornare
     for percorso in [f for f in file if (CARTELLA / f).exists()]:
@@ -211,41 +212,42 @@ def indietro(copie=None):
         return _indietro_con_i_dati(attuale, vecchia, da_parte, tolta, file, copie)
     rimetti(da_parte, file)
     if not librerie():
-        print("Non sono riuscito a controllare le librerie: lo farà il prossimo avvio, serve internet.")
-    print(f"\nHo rimesso la versione {vecchia}. I dati sono ancora quelli usati con la {attuale}, che la {vecchia} non apre:")
-    print("avvia ripristina.bat e scegli la copia fatta prima dell'aggiornamento.")
+        print(t("Non sono riuscito a controllare le librerie: lo farà il prossimo avvio, serve internet."))
+    print(("\n" + t("Ho rimesso la versione {vecchia}. I dati sono ancora quelli usati con la {attuale}, che la {vecchia} non "
+            "apre:", vecchia=vecchia, attuale=attuale)))
+    print(t("avvia ripristina.bat e scegli la copia fatta prima dell'aggiornamento."))
 
 
 def _indietro_con_i_dati(attuale, vecchia, da_parte, tolta, file, copie):
     """File e dati tornano insieme, oppure resta tutto com'è."""
     for prova in copie:  # con questa copia si può tornare ai dati di adesso, dopo aver installato di nuovo la versione attuale
-        print("Copio i dati attuali...", flush=True)
+        print(t("Copio i dati attuali..."), flush=True)
         if not esegui("manage.py", "backup", prova=prova):
-            print("Copia non riuscita: i dati attuali restano comunque da parte, nella loro cartella.")
-    print(f"Rimetto la versione {vecchia}.", flush=True)
+            print(t("Copia non riuscita: i dati attuali restano comunque da parte, nella loro cartella."))
+    print(t("Rimetto la versione {vecchia}.", vecchia=vecchia), flush=True)
     try:
         rimetti(da_parte, file)
         if not librerie():
-            raise Errore("Non riesco a installare le librerie: serve internet.")
+            raise Errore(t("Non riesco a installare le librerie: serve internet."))
         for numero, (prova, copia) in enumerate(sorted(copie.items())):
             if esegui("manage.py", "ripristina", "--si", copia, prova=prova):
                 continue
             if numero == 0:
-                raise Errore("Non riesco a ripristinare la copia.")
-            print("I dati di prova non si sono ripristinati. Quelli veri sono a posto.")
+                raise Errore(t("Non riesco a ripristinare la copia."))
+            print(t("I dati di prova non si sono ripristinati. Quelli veri sono a posto."))
     except BaseException as errore:
-        print(f"\nQualcosa non è riuscito: rimetto la versione {attuale}...")
+        print(("\n" + t("Qualcosa non è riuscito: rimetto la versione {attuale}...", attuale=attuale)))
         rimetti(tolta, file)
         librerie()
         if isinstance(errore, (Errore, OSError)):
-            raise Errore(f"Resta la versione {attuale} con i suoi dati. {errore}") from errore
+            raise Errore(t("Resta la versione {attuale} con i suoi dati. {errore}", attuale=attuale, errore=errore)) from errore
         raise
-    print(f"\nHo rimesso la versione {vecchia}. I file della {attuale} sono in {tolta}")
+    print(("\n" + t("Ho rimesso la versione {vecchia}. I file della {attuale} sono in {tolta}", vecchia=vecchia, attuale=attuale, tolta=tolta)))
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or not sys.argv[1].strip():
-        sys.exit("Trascina lo zip della nuova versione sull'icona di aggiorna.bat, oppure scrivi: ./aggiorna.sh pacchetto.zip")
+        sys.exit(t("Trascina lo zip della nuova versione sull'icona di aggiorna.bat, oppure scrivi: ./aggiorna.sh pacchetto.zip"))
     try:
         scelto = Path(sys.argv[1]).resolve()
         if scelto.name == "indietro" and not scelto.exists():

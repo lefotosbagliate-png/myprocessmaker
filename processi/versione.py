@@ -4,7 +4,7 @@ Il primo numero cambia per novità che chiedono attenzione, il secondo per nuove
 A ogni versione vanno aggiornati anche `novita.py` e l'aiuto, in `templates/processi/aiuto/`.
 """
 
-VERSIONE = "1.11.0"
+VERSIONE = "1.12.1"
 
 
 def numeri(versione):

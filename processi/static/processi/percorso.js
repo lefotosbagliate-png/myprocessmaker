@@ -1,6 +1,7 @@
 // Il disegno del processo, in sola lettura, con i passi fatti e il punto in cui si trova la richiesta.
-const MARGINE = 24, SOTTO = 42 /* il logo di bpmn.io resta libero */, LEGGIBILE = 0.6, SEGNI = { fatto: "✓", attuale: "È qui", fermo: "Annullata qui", arrivo: "Conclusa qui" };
-const LEGENDA = { fatto: "Passaggio fatto", attuale: "La richiesta è qui", fermo: "Annullata qui", arrivo: "Conclusa qui" };
+import { t } from "./lingua.js";
+const MARGINE = 24, SOTTO = 42 /* il logo di bpmn.io resta libero */, LEGGIBILE = 0.6, SEGNI = { fatto: "✓", attuale: t("È qui"), fermo: t("Annullata qui"), arrivo: t("Conclusa qui") };
+const LEGENDA = { fatto: t("Passaggio fatto"), attuale: t("La richiesta è qui"), fermo: t("Annullata qui"), arrivo: t("Conclusa qui") };
 
 const crea = (nome, proprieta = {}, ...figli) => {
   const elemento = Object.assign(document.createElement(nome), proprieta);
@@ -23,7 +24,7 @@ async function mostra(riquadro) {
     await disegna(riquadro, dati);
   } catch (errore) {
     console.error(errore);
-    avviso("Non riesco a mostrare il disegno. I passaggi fatti si leggono nello storico.");
+    avviso(t("Non riesco a mostrare il disegno. I passaggi fatti si leggono nello storico."));
   }
 }
 
@@ -31,7 +32,7 @@ async function disegna(riquadro, { bpmn, passi, frecce, descrizione }) {
   const tela = crea("div", { className: "tela", tabIndex: 0 });
   tela.setAttribute("role", "img");
   tela.setAttribute("aria-label", descrizione);
-  const dettaglio = crea("p", { className: "dettaglio tenue" }, "Scegli una figura per sapere chi l'ha svolta e quando.");
+  const dettaglio = crea("p", { className: "dettaglio tenue" }, t("Scegli una figura per sapere chi l'ha svolta e quando."));
   dettaglio.setAttribute("role", "status");
   const comandi = crea("div", { className: "comandi" }), sopra = crea("div", { className: "sopra-disegno" });
   const presenti = new Set(Object.values(passi).map((p) => p.stato));
@@ -43,10 +44,10 @@ async function disegna(riquadro, { bpmn, passi, frecce, descrizione }) {
   await visore.importXML(bpmn);
   tela.querySelector("svg").setAttribute("tabindex", "-1"); // alla tastiera basta il riquadro
   const canvas = visore.get("canvas"), figure = visore.get("elementRegistry"), etichette = visore.get("overlays");
-  const nome = (figura) => figura.businessObject.name || "Passaggio automatico";
+  const nome = (figura) => figura.businessObject.name || t("Passaggio automatico");
   const racconta = (figura) => {
     const passo = passi[figura.businessObject.id];
-    return `${nome(figura)}. ${passo ? passo.testo.join(". ") || "Superato" : "Non fa parte della strada percorsa finora"}.`;
+    return `${nome(figura)}. ${passo ? passo.testo.join(". ") || t("Superato") : t("Non fa parte della strada percorsa finora")}.`;
   };
   for (const figura of figure.filter((f) => f.businessObject.$instanceOf("bpmn:FlowNode") && f.type !== "label")) {
     const passo = passi[figura.id];
@@ -55,7 +56,7 @@ async function disegna(riquadro, { bpmn, passi, frecce, descrizione }) {
     titolo.textContent = racconta(figura);
     figure.getGraphics(figura).prepend(titolo);
     if (!passo || (passo.stato === "fatto" && !passo.testo.length)) continue; // bivi ed eventi: basta il colore
-    const segno = crea("span", { className: `segno ${passo.stato}${figura.width < 60 ? " centrato" : ""}` }, SEGNI[passo.stato] + (passo.stato === "fatto" && passo.volte > 1 ? ` ${passo.volte} volte` : ""));
+    const segno = crea("span", { className: `segno ${passo.stato}${figura.width < 60 ? " centrato" : ""}` }, SEGNI[passo.stato] + (passo.stato === "fatto" && passo.volte > 1 ? t(" {volte} volte", { volte: passo.volte }) : ""));
     etichette.add(figura.id, { position: figura.width < 60 ? { top: -28, left: figura.width / 2 } : { top: -13, left: figura.width + 8 }, html: segno, show: { minZoom: 0 } });
   }
   for (const freccia of figure.filter((f) => f.businessObject.$instanceOf("bpmn:SequenceFlow") && f.type !== "label"))
@@ -91,10 +92,10 @@ async function disegna(riquadro, { bpmn, passi, frecce, descrizione }) {
   };
   const comando = (testo, titolo, azione) => comandi.append(crea("button", { type: "button", className: "secondario piccolo", title: titolo, ariaLabel: titolo,
     onclick: () => { scelta = true; azione(); } }, testo));
-  comando("−", "Rimpicciolisci il disegno", () => inquadra(...centro(), scala / 1.25));
-  comando("+", "Ingrandisci il disegno", () => inquadra(...centro(), scala * 1.25));
-  comando("Tutto", "Mostra tutto il disegno", vediTutto);
-  if (posto) comando("Vai al punto", "Vai al punto in cui si trova la richiesta", vediPosto);
+  comando("−", t("Rimpicciolisci il disegno"), () => inquadra(...centro(), scala / 1.25));
+  comando("+", t("Ingrandisci il disegno"), () => inquadra(...centro(), scala * 1.25));
+  comando(t("Tutto"), t("Mostra tutto il disegno"), vediTutto);
+  if (posto) comando(t("Vai al punto"), t("Vai al punto in cui si trova la richiesta"), vediPosto);
 
   // Si trascina con il mouse o con il dito; in verticale il dito continua a scorrere la pagina.
   tela.addEventListener("pointerdown", (evento) => {

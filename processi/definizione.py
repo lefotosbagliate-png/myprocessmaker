@@ -18,6 +18,7 @@ from SpiffWorkflow.bpmn.workflow import BpmnWorkflow
 from SpiffWorkflow.util.task import TaskState
 
 from . import formule
+from .lingue import UNITA, t
 
 BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
 DISEGNO = ("{http://www.omg.org/spec/BPMN/20100524/DI}", "{http://www.omg.org/spec/DD/20100524/")
@@ -75,10 +76,11 @@ CONTENUTI = {
 }
 STILI = {"bold", "italic", "underline"}
 CHIAVI_CAMPO = {
+    "unita",
     "nome", "etichetta", "tipo", "obbligatorio", "obbligatorio_se", "scelte", "aiuto", "larghezza", "aspetto", "colonne", "elenco",
     "formula",
 }
-CHIAVI_COLONNA = {"nome", "etichetta", "tipo", "obbligatorio", "scelte", "totale", "elenco", "formula"}
+CHIAVI_COLONNA = {"nome", "etichetta", "tipo", "obbligatorio", "scelte", "totale", "elenco", "formula", "unita"}
 MAX_COLONNE = 10
 
 
@@ -116,22 +118,22 @@ def _apri(xml):
         radice = etree.fromstring(
             xml, etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, encoding="utf-8"))
     except etree.XMLSyntaxError as errore:
-        _errore(f"Il file BPMN non è un XML valido: {errore}")
+        _errore(t("Il file BPMN non è un XML valido: {errore}", errore=errore))
     if radice.getroottree().docinfo.doctype:
-        _errore("Il file BPMN non può contenere una dichiarazione DOCTYPE.")
+        _errore(t("Il file BPMN non può contenere una dichiarazione DOCTYPE."))
     if radice.tag != BPMN + "definitions":
-        _errore("Il file non è un BPMN 2.0.")
+        _errore(t("Il file non è un BPMN 2.0."))
     for elemento in radice.iter(etree.Element):
         if elemento.tag.startswith(DISEGNO):
             continue
         if not elemento.tag.startswith(BPMN) or elemento.tag[len(BPMN):] not in ELEMENTI:
-            _errore(f"Elemento non ammesso nel BPMN: {etree.QName(elemento).localname}.", elemento.get("id"))
+            _errore(t("Elemento non ammesso nel BPMN: {localname}.", localname=etree.QName(elemento).localname), elemento.get("id"))
     for flusso in radice.iter(BPMN + "sequenceFlow"):
         for condizione in flusso.iter(BPMN + "conditionExpression"):
             _albero(condizione.text or "", flusso.get("id"))
     processi = [p.get("id") for p in radice.iter(BPMN + "process")]
     if len(processi) != 1 or not processi[0]:
-        _errore("Il file deve contenere un solo processo, con un id.")
+        _errore(t("Il file deve contenere un solo processo, con un id."))
     return processi[0], radice
 
 
@@ -147,17 +149,17 @@ def _specifica(codice, radice):
         parser.add_bpmn_xml(radice)
         return parser.get_spec(codice)
     except Exception as errore:  # la libreria usa tipi di errore diversi
-        _errore(f"Il motore non riesce a leggere il processo: {errore}")
+        _errore(t("Il motore non riesce a leggere il processo: {errore}", errore=errore))
 
 
 def _albero(testo, flusso):
     try:
         albero = ast.parse(testo.strip(), mode="eval")
     except (SyntaxError, ValueError, RecursionError, MemoryError):
-        _errore(f"Condizione non valida: {testo}", flusso)
+        _errore(t("Condizione non valida: {quale}", quale=testo), flusso)
     for nodo in ast.walk(albero):
         if not isinstance(nodo, NODI_AMMESSI):
-            _errore(f"Condizione non ammessa: {testo}. Sono permessi solo confronti tra campi e valori.", flusso)
+            _errore(t("Condizione non ammessa: {quale}. Sono permessi solo confronti tra campi e valori.", quale=testo), flusso)
     return albero
 
 
@@ -178,17 +180,17 @@ def esamina(xml, moduli):
         for riferimento in corsia.iter(BPMN + "flowNodeRef"):
             corsie[(riferimento.text or "").strip()] = (corsia.get("name") or "").strip()
     if not compiti:
-        _errore("Il processo non contiene attività.")
+        _errore(t("Il processo non contiene attività."))
     for compito in compiti:
         nome, identificativo = (compito.get("name") or "").strip(), compito.get("id")
         if not nome:
-            _errore("Un'attività non ha un nome.", identificativo)
+            _errore(t("Un'attività non ha un nome."), identificativo)
         if len(nome) > 200:
-            _errore("Il nome dell'attività è troppo lungo.", identificativo)
+            _errore(t("Il nome dell'attività è troppo lungo."), identificativo)
         if not corsie.get(identificativo):
-            _errore(f"L'attività «{nome}» non è in una corsia con un nome: serve per sapere chi la svolge.", identificativo)
+            _errore(t("L'attività «{nome}» non è in una corsia con un nome: serve per sapere chi la svolge.", nome=nome), identificativo)
         if len(corsie[identificativo]) > 150:
-            _errore("Il nome della corsia è troppo lungo.", identificativo)
+            _errore(t("Il nome della corsia è troppo lungo."), identificativo)
     variabili = controlla_moduli(moduli, {c.get("id") for c in compiti})
     controlla_documenti(moduli, variabili, {c.get("id") for c in compiti})
     controlla_email(moduli, variabili, {c.get("id") for c in compiti})
@@ -202,9 +204,9 @@ def esamina(xml, moduli):
     except DefinizioneNonValida:
         raise
     except Exception as errore:
-        _errore(f"Il processo non parte: {errore}")
+        _errore(t("Il processo non parte: {errore}", errore=errore))
     if len(prime) != 1:
-        _errore("Il processo deve iniziare con una sola attività.")
+        _errore(t("Il processo deve iniziare con una sola attività."))
     return Esame(codice, list(dict.fromkeys(corsie[c.get("id")] for c in compiti)), prime[0].task_spec.lane)
 
 
@@ -214,28 +216,28 @@ def _tipo(nodo):
 
 def _nome(nodo):
     return nodo.get("name") or {
-        "startEvent": "Inizio", "endEvent": "Fine", "exclusiveGateway": "Bivio", "parallelGateway": "Passaggio parallelo",
+        "startEvent": t("Inizio"), "endEvent": t("Fine"), "exclusiveGateway": t("Bivio"), "parallelGateway": t("Passaggio parallelo"),
     }.get(_tipo(nodo), nodo.get("id"))
 
 
 def _controlla_percorsi(nodi, flussi):
     inizi = [i for i, n in nodi.items() if _tipo(n) == "startEvent"]
     if len(inizi) != 1:
-        _errore("Il processo deve avere un solo evento iniziale.", inizi[1] if inizi else None)
+        _errore(t("Il processo deve avere un solo evento iniziale."), inizi[1] if inizi else None)
     seguenti, precedenti = {i: [] for i in nodi}, {i: [] for i in nodi}
     for flusso in flussi:
         da, a = flusso.get("sourceRef"), flusso.get("targetRef")
         if da not in nodi or a not in nodi:
-            _errore("Una freccia non collega due elementi del processo.", flusso.get("id"))
+            _errore(t("Una freccia non collega due elementi del processo."), flusso.get("id"))
         seguenti[da].append(a)
         precedenti[a].append(da)
     for i, nodo in nodi.items():
         if not precedenti[i] and i != inizi[0]:
-            _errore(f"«{_nome(nodo)}» non è collegato: nessuna freccia ci arriva.", i)
+            _errore(t("«{nodo}» non è collegato: nessuna freccia ci arriva.", nodo=_nome(nodo)), i)
         if not seguenti[i] and _tipo(nodo) != "endEvent":
-            _errore(f"Dopo «{_nome(nodo)}» il processo si interrompe: collega il passaggio successivo.", i)
+            _errore(t("Dopo «{nodo}» il processo si interrompe: collega il passaggio successivo.", nodo=_nome(nodo)), i)
         if _tipo(nodo) == "endEvent" and not (nodo.get("name") or "").strip():
-            _errore("Dai un nome all'evento finale: diventa l'esito della richiesta.", i)
+            _errore(t("Dai un nome all'evento finale: diventa l'esito della richiesta."), i)
     raggiunti, da_vedere = set(), [inizi[0]]
     while da_vedere:
         i = da_vedere.pop()
@@ -244,13 +246,13 @@ def _controlla_percorsi(nodi, flussi):
             da_vedere += seguenti[i]
     for i in nodi:
         if i not in raggiunti:
-            _errore(f"«{_nome(nodi[i])}» non si può raggiungere dall'inizio.", i)
+            _errore(t("«{nodi}» non si può raggiungere dall'inizio.", nodi=_nome(nodi[i])), i)
     # Un giro senza attività non si fermerebbe mai: si tolgono via via i nodi senza ingressi.
     automatici = {i for i, n in nodi.items() if _tipo(n) not in COMPITI}
     while liberi := {i for i in automatici if not automatici.intersection(precedenti[i])}:
         automatici -= liberi
     if automatici:
-        _errore("C'è un giro senza attività: il processo non si fermerebbe mai.", sorted(automatici)[0])
+        _errore(t("C'è un giro senza attività: il processo non si fermerebbe mai."), sorted(automatici)[0])
 
 
 def _controlla_condizioni(nodi, flussi, moduli, variabili):
@@ -263,18 +265,18 @@ def _controlla_condizioni(nodi, flussi, moduli, variabili):
         bivio = _tipo(nodo) == "exclusiveGateway" and len(frecce) > 1
         predefinita = nodo.get("default")
         if bivio and predefinita not in {f.get("id") for f in frecce}:
-            _errore(f"Nel bivio «{_nome(nodo)}» scegli la freccia da seguire in tutti gli altri casi.", origine)
+            _errore(t("Nel bivio «{nodo}» scegli la freccia da seguire in tutti gli altri casi.", nodo=_nome(nodo)), origine)
         for freccia in frecce:
             condizione = freccia.find(BPMN + "conditionExpression")
             testo = "" if condizione is None else (condizione.text or "").strip()
             if not bivio:
                 if testo:
-                    _errore("Una condizione vale solo su una freccia che esce da un bivio.", freccia.get("id"))
+                    _errore(t("Una condizione vale solo su una freccia che esce da un bivio."), freccia.get("id"))
                 continue
             if freccia.get("id") == predefinita:
                 continue
             if not testo:
-                _errore(f"Una freccia del bivio «{_nome(nodo)}» non ha una condizione.", freccia.get("id"))
+                _errore(t("Una freccia del bivio «{nodo}» non ha una condizione.", nodo=_nome(nodo)), freccia.get("id"))
             _controlla_tipi(testo, freccia.get("id"), variabili, noti[origine])
 
 
@@ -308,13 +310,11 @@ def _controlla_tipi(testo, flusso, variabili, noti):
     albero = _albero(testo, flusso)
     nomi = {n.id for n in ast.walk(albero) if isinstance(n, ast.Name)}
     if nomi - set(variabili):
-        _errore(f"La condizione «{testo}» usa campi che nessun modulo contiene: "
-                f"{', '.join(sorted(nomi - set(variabili)))}.", flusso)
+        _errore(t("La condizione «{quale}» usa campi che nessun modulo contiene: {nomi}.", quale=testo, nomi=', '.join(sorted(nomi - set(variabili)))), flusso)
     if any(variabili[n].tipo == "tabella" for n in nomi):
-        _errore(f"La condizione «{testo}» usa una tabella: usa il totale di una sua colonna.", flusso)
+        _errore(t("La condizione «{quale}» usa una tabella: usa il totale di una sua colonna.", quale=testo), flusso)
     if nomi - noti:
-        _errore(f"La condizione «{testo}» usa campi che a quel punto possono non essere ancora compilati: "
-                f"{', '.join(sorted(nomi - noti))}.", flusso)
+        _errore(t("La condizione «{quale}» usa campi che a quel punto possono non essere ancora compilati: {nomi}.", quale=testo, nomi=', '.join(sorted(nomi - noti))), flusso)
     for confronto in (n for n in ast.walk(albero) if isinstance(n, ast.Compare)):
         termini = [confronto.left, *confronto.comparators]
         campi = [variabili[t.id] for t in termini if isinstance(t, ast.Name)]
@@ -323,47 +323,47 @@ def _controlla_tipi(testo, flusso, variabili, noti):
             famiglie = {"numero" if c.tipo in {"numero", "importo"} else c.tipo for c in campi} | {
                 "numero" if type(v) is int else "data" for v in valori}
             if len(famiglie) != 1 or not famiglie <= {"numero", "data"} or len(campi) + len(valori) != len(termini):
-                _errore(f"La condizione «{testo}» confronta valori di tipo diverso.", flusso)
+                _errore(t("La condizione «{quale}» confronta valori di tipo diverso.", quale=testo), flusso)
             if not all(c.obbligatorio for c in campi):
-                _errore(f"Per usarlo in «{testo}», il campo deve essere obbligatorio.", flusso)
+                _errore(t("Per usarlo in «{quale}», il campo deve essere obbligatorio.", quale=testo), flusso)
         for campo in campi:
             for valore in valori:
                 if campo.tipo == "scelta" and valore not in campo.scelte:
-                    _errore(f"La condizione «{testo}» usa una scelta che il campo non prevede.", flusso)
+                    _errore(t("La condizione «{quale}» usa una scelta che il campo non prevede.", quale=testo), flusso)
 
 
 def controlla_moduli(moduli, compiti):
     """Controlla i moduli e restituisce i campi e i parametri, per nome."""
     if not isinstance(moduli, dict) or set(moduli) - {"parametri", "attivita", "documenti", "email"}:
-        _errore("Il file dei moduli deve contenere solo «parametri», «attivita», «documenti» e «email».")
+        _errore(t("Il file dei moduli deve contenere solo «parametri», «attivita», «documenti» e «email»."))
     variabili = {}
     parametri, attivita = moduli.get("parametri", []), moduli.get("attivita", {})
     if not isinstance(parametri, list) or not isinstance(attivita, dict):
-        _errore("Nel file dei moduli «parametri» è un elenco e «attivita» un oggetto.")
+        _errore(t("Nel file dei moduli «parametri» è un elenco e «attivita» un oggetto."))
     for parametro in parametri:
         if not isinstance(parametro, dict) or set(parametro) != {"nome", "etichetta", "tipo", "predefinito"}:
-            _errore("Ogni valore da impostare ha nome, etichetta, tipo e predefinito.")
+            _errore(t("Ogni valore da impostare ha nome, etichetta, tipo e predefinito."))
         _controlla_nome(parametro["nome"])
-        _controlla_testo(parametro["etichetta"], "Un valore da impostare non ha un'etichetta.")
+        _controlla_testo(parametro["etichetta"], t("Un valore da impostare non ha un'etichetta."))
         if parametro["tipo"] not in TIPI_PARAMETRO:
-            _errore(f"Tipo di valore sconosciuto: {parametro['tipo']}.")
+            _errore(t("Tipo di valore sconosciuto: {tipo}.", tipo=parametro['tipo']))
         atteso = str if parametro["tipo"] == "testo" else int
         if type(parametro["predefinito"]) is not atteso:
-            _errore(f"Il valore iniziale di «{parametro['etichetta']}» non corrisponde al tipo.")
+            _errore(t("Il valore iniziale di «{etichetta}» non corrisponde al tipo.", etichetta=parametro['etichetta']))
         if parametro["nome"] in variabili:
-            _errore(f"Il nome {parametro['nome']} è usato due volte.")
+            _errore(t("Il nome {nome} è usato due volte.", nome=parametro['nome']))
         variabili[parametro["nome"]] = Campo(parametro["tipo"], obbligatorio=True)
     parametri = set(variabili)
     for codice, scheda in attivita.items():
         if codice not in compiti:
-            _errore(f"Il modulo «{codice}» non corrisponde a un'attività del disegno.")
+            _errore(t("Il modulo «{codice}» non corrisponde a un'attività del disegno.", codice=codice))
         propri = controlla_scheda(scheda, codice)
         if set(scheda.get("diverso_da", [])) - set(compiti):
-            _errore("La regola sulle persone diverse indica un'attività che non esiste più.", codice)
+            _errore(t("La regola sulle persone diverse indica un'attività che non esiste più."), codice)
         for nome, campo in propri.items():
             altro = variabili.get(nome)
             if nome in parametri or (altro and altro.tipo != campo.tipo):
-                _errore(f"Il nome {nome} è già usato per un altro tipo di dato.", codice)
+                _errore(t("Il nome {nome} è già usato per un altro tipo di dato.", nome=nome), codice)
             if altro:  # lo stesso campo in due attività: vale la regola meno stretta
                 campo = Campo(campo.tipo, campo.obbligatorio and altro.obbligatorio, campo.scelte + altro.scelte)
             variabili[nome] = campo
@@ -400,7 +400,7 @@ def controlla_formule(scheda, altre, codice=None, incomplete=False):
         try:
             esiti[voce["nome"]] = formule.controlla(voce, voci)
         except formule.FormulaNonValida as errore:
-            _errore(f"Campo calcolato «{voce['etichetta']}»{dove}: {errore}.", codice)
+            _errore(t("Campo calcolato «{etichetta}»{dove}: {errore}.", etichetta=voce['etichetta'], dove=dove, errore=errore), codice)
 
     proprie = _voci_scheda(scheda)
     dopo = {c["nome"] for c in scheda.get("campi", []) if "formula" in c}
@@ -410,7 +410,7 @@ def controlla_formule(scheda, altre, codice=None, incomplete=False):
             for colonna in campo["colonne"]:
                 if "formula" in colonna:
                     _controlla_ordine(colonna, seguenti, codice)
-                    controlla(colonna, colonne, f" della tabella «{campo['etichetta']}»")
+                    controlla(colonna, colonne, (" " + t("della tabella «{etichetta}»", etichetta=campo['etichetta'])))
                     seguenti.discard(colonna["nome"])
         elif "formula" in campo:
             _controlla_ordine(campo, dopo, codice)
@@ -422,7 +422,8 @@ def controlla_formule(scheda, altre, codice=None, incomplete=False):
 
 def _controlla_ordine(voce, dopo, codice):
     if dopo & formule.nomi(voce["formula"]):
-        _errore(f"Il campo calcolato «{voce['etichetta']}» usa sé stesso o un altro campo calcolato che viene dopo: spostalo più in basso.", codice)
+        _errore(t("Il campo calcolato «{etichetta}» usa sé stesso o un altro campo calcolato che viene dopo: spostalo più "
+                  "in basso.", etichetta=voce['etichetta']), codice)
 
 
 def _controlla_dati_delle_formule(nodi, flussi, moduli, variabili):
@@ -431,8 +432,7 @@ def _controlla_dati_delle_formule(nodi, flussi, moduli, variabili):
     for codice, scheda in moduli.get("attivita", {}).items():
         for campo in scheda.get("campi", []):
             if mancano := formule.nomi(campo.get("formula", "")) - noti[codice]:
-                _errore(f"Il campo calcolato «{campo['etichetta']}» usa dati che a quel punto possono non esserci ancora: "
-                        f"{', '.join(sorted(mancano))}.", codice)
+                _errore(t("Il campo calcolato «{etichetta}» usa dati che a quel punto possono non esserci ancora: {mancano}.", etichetta=campo['etichetta'], mancano=', '.join(sorted(mancano))), codice)
 
 
 def elenchi_usati(moduli):
@@ -444,29 +444,29 @@ def elenchi_usati(moduli):
 def controlla_scheda(scheda, codice=None):
     """Controlla il modulo di un'attività e restituisce i suoi dati, per nome."""
     if not isinstance(scheda, dict) or set(scheda) - CHIAVI_ATTIVITA:
-        _errore("Il modulo contiene voci sconosciute.", codice)
+        _errore(t("Il modulo contiene voci sconosciute."), codice)
     if not isinstance(scheda.get("campi", []), list):
-        _errore("I campi del modulo devono essere un elenco.", codice)
+        _errore(t("I campi del modulo devono essere un elenco."), codice)
     for chiave in ("istruzioni", "pulsante"):
         if not isinstance(scheda.get(chiave, ""), str) or len(scheda.get(chiave, "")) > 2000:
-            _errore("Istruzioni e pulsante devono essere testi.", codice)
+            _errore(t("Istruzioni e pulsante devono essere testi."), codice)
     if scheda.get("larghezza", "piena") != "piena":
-        _errore("La larghezza del modulo non è valida.", codice)
+        _errore(t("La larghezza del modulo non è valida."), codice)
     for chiave in ("diverso_da", "dati_visibili", "modificabili"):
         if not isinstance(scheda.get(chiave, []), list) or not all(isinstance(v, str) for v in scheda.get(chiave, [])):
-            _errore(f"«{chiave}» deve essere un elenco di nomi.", codice)
+            _errore(t("«{chiave}» deve essere un elenco di nomi.", chiave=chiave), codice)
     propri, nomi = {}, set()
     for campo in scheda.get("campi", []):
         _controlla_campo(codice, campo, propri, nomi)
     if scheda.get("campo_esito") and getattr(propri.get(scheda["campo_esito"]), "tipo", None) != "scelta":
-        _errore("Il campo che dà l'esito deve essere una scelta di questo modulo.", codice)
+        _errore(t("Il campo che dà l'esito deve essere una scelta di questo modulo."), codice)
     return {n: c for n, c in propri.items() if c.tipo not in ALLEGATI}
 
 
 def _controlla_nome(nome, codice=None):
     if not isinstance(nome, str) or not nome.isascii() or not nome.isidentifier() or nome.startswith("_") \
             or keyword.iskeyword(nome) or len(nome) > 100:
-        _errore(f"Nome non valido: {nome!r}. Usa lettere senza accenti, numeri e _.", codice)
+        _errore(t("Nome non valido: {nome}. Usa lettere senza accenti, numeri e _.", nome=repr(nome)), codice)
 
 
 def _controlla_testo(testo, messaggio, codice=None):
@@ -476,19 +476,19 @@ def _controlla_testo(testo, messaggio, codice=None):
 
 def _controlla_campo(codice, campo, propri, nomi):
     if not isinstance(campo, dict) or set(campo) - CHIAVI_CAMPO or not {"nome", "etichetta", "tipo"} <= set(campo):
-        _errore("Un campo del modulo ha voci mancanti o sconosciute.", codice)
+        _errore(t("Un campo del modulo ha voci mancanti o sconosciute."), codice)
     nome, tipo, etichetta = campo["nome"], campo["tipo"], campo["etichetta"]
     _controlla_nome(nome, codice)
-    _controlla_testo(etichetta, "Un campo del modulo non ha un'etichetta.", codice)
+    _controlla_testo(etichetta, t("Un campo del modulo non ha un'etichetta."), codice)
     if nome in nomi:
-        _errore(f"Il campo {nome} è ripetuto nel modulo.", codice)
+        _errore(t("Il campo {nome} è ripetuto nel modulo.", nome=nome), codice)
     nomi.add(nome)
     if not isinstance(tipo, str) or tipo not in TIPI_CAMPO:
-        _errore(f"Tipo di campo sconosciuto: {tipo}.", codice)
+        _errore(t("Tipo di campo sconosciuto: {tipo}.", tipo=tipo), codice)
     if not isinstance(campo.get("aiuto", ""), str):
-        _errore(f"L'aiuto di «{etichetta}» deve essere un testo.", codice)
+        _errore(t("L'aiuto di «{etichetta}» deve essere un testo.", etichetta=etichetta), codice)
     if campo.get("larghezza", "intera") not in ("intera", "meta") or campo.get("aspetto", "elenco") not in ("elenco", "menu"):
-        _errore(f"L'aspetto di «{etichetta}» non è valido.", codice)
+        _errore(t("L'aspetto di «{etichetta}» non è valido.", etichetta=etichetta), codice)
     if tipo not in TIPI_DATO:
         return
     valori = ()
@@ -497,20 +497,22 @@ def _controlla_campo(codice, campo, propri, nomi):
         if not isinstance(scelte, list) or not scelte or not all(
             isinstance(s, list) and len(s) == 2 and all(isinstance(v, str) and v.strip() for v in s) for s in scelte
         ):
-            _errore(f"Scrivi almeno una scelta per «{etichetta}», e nessuna vuota.", codice)
+            _errore(t("Scrivi almeno una scelta per «{etichetta}», e nessuna vuota.", etichetta=etichetta), codice)
         valori = tuple(s[0] for s in scelte)
         if len(set(valori)) != len(valori):
-            _errore(f"Due scelte di «{etichetta}» sono uguali.", codice)
+            _errore(t("Due scelte di «{etichetta}» sono uguali.", etichetta=etichetta), codice)
+    if "unita" in campo and (tipo != "numero" or not isinstance(campo["unita"], str) or not UNITA.fullmatch(campo["unita"])):
+        _errore(t("L'unità di misura di «{etichetta}» non è valida.", etichetta=etichetta), codice)
     if tipo == "tabella":
         _controlla_colonne(codice, campo)
     if tipo == "lista" and not isinstance(campo.get("elenco"), str):
-        _errore(f"Scegli l'elenco da cui «{etichetta}» prende i valori.", codice)
+        _errore(t("Scegli l'elenco da cui «{etichetta}» prende i valori.", etichetta=etichetta), codice)
     if "formula" in campo and (not isinstance(campo["formula"], str) or tipo not in formule.RISULTATI
                                or {"obbligatorio", "obbligatorio_se"} & set(campo)):
-        _errore(f"Il campo calcolato «{etichetta}» non è valido.", codice)
+        _errore(t("Il campo calcolato «{etichetta}» non è valido.", etichetta=etichetta), codice)
     for totale in totali(campo):
         if totale["nome"] in nomi:
-            _errore(f"Il nome {totale['nome']} è già usato dal totale di «{etichetta}».", codice)
+            _errore(t("Il nome {nome} è già usato dal totale di «{etichetta}».", nome=totale['nome'], etichetta=etichetta), codice)
         nomi.add(totale["nome"])
         propri[totale["nome"]] = Campo(totale["tipo"], True)
     regola = campo.get("obbligatorio_se")
@@ -519,18 +521,18 @@ def _controlla_campo(codice, campo, propri, nomi):
         and isinstance(regola["campo"], str) and regola["campo"] in propri
         and all(isinstance(v, str) and v in propri[regola["campo"]].scelte for v in regola["valori"])
     ):
-        _errore(f"La regola «obbligatorio se» di «{etichetta}» deve indicare una scelta che viene prima nel modulo.", codice)
+        _errore(t("La regola «obbligatorio se» di «{etichetta}» deve indicare una scelta che viene prima nel modulo.", etichetta=etichetta), codice)
     propri[nome] = Campo(tipo, bool(campo.get("obbligatorio")), valori)
 
 
 def _controlla_colonne(codice, tabella):
     colonne, etichetta = tabella.get("colonne"), tabella["etichetta"]
     if not isinstance(colonne, list) or not 1 <= len(colonne) <= MAX_COLONNE:
-        _errore(f"La tabella «{etichetta}» deve avere da 1 a {MAX_COLONNE} colonne.", codice)
+        _errore(t("La tabella «{etichetta}» deve avere da 1 a {max_colonne} colonne.", etichetta=etichetta, max_colonne=MAX_COLONNE), codice)
     nomi = set()
     for colonna in colonne:
         if not isinstance(colonna, dict) or set(colonna) - CHIAVI_COLONNA or colonna.get("tipo") not in TIPI_COLONNA:
-            _errore(f"Una colonna della tabella «{etichetta}» non è valida.", codice)
+            _errore(t("Una colonna della tabella «{etichetta}» non è valida.", etichetta=etichetta), codice)
         _controlla_campo(codice, {c: v for c, v in colonna.items() if c != "totale"}, {}, nomi)
 
 
@@ -538,8 +540,8 @@ def totali(campo):
     """I totali di colonna di una tabella: dati a sé, che condizioni e documenti possono usare."""
     if campo["tipo"] != "tabella":
         return []
-    return [{"nome": f"{campo['nome']}_{c['nome']}_totale", "etichetta": f"{campo['etichetta']}: totale {c['etichetta']}",
-             "tipo": c["tipo"], "colonna": c["nome"]}
+    return [{"nome": f"{campo['nome']}_{c['nome']}_totale", "etichetta": t("{etichetta}: totale {etichetta2}", etichetta=campo['etichetta'], etichetta2=c['etichetta']),
+             "tipo": c["tipo"], "colonna": c["nome"], "unita": c.get("unita", "")}
             for c in campo["colonne"] if c.get("totale") and c["tipo"] in ("numero", "importo")]
 
 
@@ -559,47 +561,47 @@ def _controlla_casi(regola, moduli, attivita, cosa, dove):
     if not isinstance(regola, dict) or set(regola) != {"campo", "valori"} or regola["campo"] not in scelte \
             or not isinstance(regola["valori"], list) or not regola["valori"] \
             or not all(isinstance(v, str) and v in scelte[regola["campo"]] for v in regola["valori"]):
-        _errore(f"{cosa}: indica per quali scelte dell'attività vale.", dove)
+        _errore(t("{cosa}: indica per quali scelte dell'attività vale.", cosa=cosa), dove)
 
 
 def controlla_documenti(moduli, variabili, compiti):
     """Controlla i documenti da creare e i dati che richiamano."""
     documenti = moduli.get("documenti", [])
     if not isinstance(documenti, list):
-        _errore("I documenti devono essere un elenco.")
+        _errore(t("I documenti devono essere un elenco."))
     chiavi = _chiavi(moduli, variabili, compiti)
     nomi = set()
     for documento in documenti:
         nome = controlla_documento(documento, chiavi)
         if nome in nomi:
-            _errore(f"Due documenti hanno lo stesso nome interno: {nome}.", f"documento:{nome}")
+            _errore(t("Due documenti hanno lo stesso nome interno: {nome}.", nome=nome), f"documento:{nome}")
         nomi.add(nome)
         dove, titolo = f"documento:{nome}", documento["titolo"]
         if documento.get("dopo") not in compiti:
-            _errore(f"Scegli dopo quale attività creare il documento «{titolo}».", dove)
-        _controlla_casi(documento.get("solo_se"), moduli, documento["dopo"], f"Documento «{titolo}»", dove)
+            _errore(t("Scegli dopo quale attività creare il documento «{titolo}».", titolo=titolo), dove)
+        _controlla_casi(documento.get("solo_se"), moduli, documento["dopo"], t("Documento «{titolo}»", titolo=titolo), dove)
 
 
 def controlla_documento(documento, chiavi=None):
     """Controlla un documento e ne restituisce il nome. Senza `chiavi` accetta qualsiasi dato richiamato."""
     if not isinstance(documento, dict) or set(documento) - CHIAVI_DOCUMENTO:
-        _errore("Un documento contiene voci sconosciute.")
+        _errore(t("Un documento contiene voci sconosciute."))
     nome = documento.get("nome")
     _controlla_nome(nome)
     dove = f"documento:{nome}"
-    _controlla_testo(documento.get("titolo"), "Un documento non ha un titolo.", dove)
+    _controlla_testo(documento.get("titolo"), t("Un documento non ha un titolo."), dove)
     titolo = documento["titolo"]
     for chiave in ("titolo", "intestazione", "pie"):
         if not isinstance(documento.get(chiave, ""), str) or len(documento.get(chiave, "")) > 200:
-            _errore(f"Titolo, intestazione e piè di pagina di «{titolo[:50]}» possono avere al massimo 200 caratteri.", dove)
+            _errore(t("Titolo, intestazione e piè di pagina di «{titolo}» possono avere al massimo 200 caratteri.", titolo=titolo[:50]), dove)
     if documento.get("carattere", "sans") not in ("sans", "serif") \
             or documento.get("orientamento", "verticale") not in ("verticale", "orizzontale") \
             or not _intero(documento.get("corpo", 11), 8, 16) or not _intero(documento.get("margine", 20), 10, 40):
-        _errore(f"Le impostazioni di pagina di «{titolo}» non sono valide.", dove)
+        _errore(t("Le impostazioni di pagina di «{titolo}» non sono valide.", titolo=titolo), dove)
     contenuto = documento.get("contenuto")
     if not isinstance(contenuto, dict) or contenuto.get("type") != "doc":
-        _errore(f"Il documento «{titolo}» non ha un contenuto.", dove)
-    _controlla_blocco(contenuto, chiavi, f"Il documento «{titolo}»", dove, 0)
+        _errore(t("Il documento «{titolo}» non ha un contenuto.", titolo=titolo), dove)
+    _controlla_blocco(contenuto, chiavi, t("Il documento «{titolo}»", titolo=titolo), dove, 0)
     return nome
 
 
@@ -626,11 +628,11 @@ def _controlla_blocco(blocco, chiavi, cosa, dove, livello):
     elif valido and tipo in ("table", "tableRow"):
         valido = bool(figli) and len(figli) <= (30 if tipo == "tableRow" else 500)
     if not valido:
-        _errore(f"{cosa} contiene un elemento non ammesso.", dove)
+        _errore(t("{cosa} contiene un elemento non ammesso.", cosa=cosa), dove)
     if tipo == "campo":
         chiave = attributi.get("chiave")
         if not isinstance(chiave, str) or chiavi is not None and chiave not in chiavi:
-            _errore(f"{cosa} usa un dato che non esiste più, segnato in rosso nel testo.", dove)
+            _errore(t("{cosa} usa un dato che non esiste più, segnato in rosso nel testo.", cosa=cosa), dove)
     for figlio in figli:
         _controlla_blocco(figlio, chiavi, cosa, dove, livello + 1)
 
@@ -639,35 +641,35 @@ def controlla_email(moduli, variabili, compiti):
     """Controlla le email da inviare. Che il mittente esista lo controlla chi conosce il database."""
     elenco = moduli.get("email", [])
     if not isinstance(elenco, list):
-        _errore("Le email devono essere un elenco.")
+        _errore(t("Le email devono essere un elenco."))
     chiavi = _chiavi(moduli, variabili, compiti) | DATI_EMAIL
     documenti = {d["nome"] for d in moduli.get("documenti", [])}
     nomi = set()
     for email in elenco:
         nome = controlla_testo_email(email, chiavi)
         if nome in nomi:
-            _errore(f"Due email hanno lo stesso nome interno: {nome}.", f"email:{nome}")
+            _errore(t("Due email hanno lo stesso nome interno: {nome}.", nome=nome), f"email:{nome}")
         nomi.add(nome)
-        dove, cosa, quando = f"email:{nome}", f"Email «{email['titolo']}»", email.get("quando")
+        dove, cosa, quando = f"email:{nome}", t("Email «{titolo}»", titolo=email['titolo']), email.get("quando")
         if quando not in MOMENTI:
-            _errore(f"{cosa}: scegli quando inviarla.", dove)
+            _errore(t("{cosa}: scegli quando inviarla.", cosa=cosa), dove)
         attivita = email.get("attivita")
         if quando in ("completata", "attivata") and attivita != "*" and attivita not in compiti:
-            _errore(f"{cosa}: scegli l'attività.", dove)
+            _errore(t("{cosa}: scegli l'attività.", cosa=cosa), dove)
         if email.get("solo_se") is not None and quando != "completata":
-            _errore(f"{cosa}: le scelte valgono solo quando un'attività viene completata.", dove)
+            _errore(t("{cosa}: le scelte valgono solo quando un'attività viene completata.", cosa=cosa), dove)
         _controlla_casi(email.get("solo_se"), moduli, attivita, cosa, dove)
         if type(email.get("da", 1)) is not int or email.get("rispondi_a") not in (None, "richiedente", "svolta"):
-            _errore(f"{cosa}: il mittente non è valido.", dove)
+            _errore(t("{cosa}: il mittente non è valido.", cosa=cosa), dove)
         allega = email.get("allega", [])
         if not isinstance(allega, list) or not all(isinstance(a, str) and a in documenti for a in allega):
-            _errore(f"{cosa}: un documento da allegare non esiste più.", dove)
+            _errore(t("{cosa}: un documento da allegare non esiste più.", cosa=cosa), dove)
         destinatari = email.get("a")
         if not isinstance(destinatari, list) or not destinatari:
-            _errore(f"{cosa}: scegli almeno un destinatario.", dove)
+            _errore(t("{cosa}: scegli almeno un destinatario.", cosa=cosa), dove)
         for a in destinatari:
             if not isinstance(a, str) or not _destinatario_valido(a, variabili, compiti, quando):
-                _errore(f"{cosa}: il destinatario «{a}» non è valido.", dove)
+                _errore(t("{cosa}: il destinatario «{a}» non è valido.", cosa=cosa, a=a), dove)
 
 
 def _destinatario_valido(a, variabili, compiti, quando):
@@ -697,21 +699,21 @@ def indirizzo_valido(testo):
 def controlla_testo_email(email, chiavi=None):
     """Controlla oggetto e testo di un'email e ne restituisce il nome."""
     if not isinstance(email, dict) or set(email) - CHIAVI_EMAIL:
-        _errore("Un'email contiene voci sconosciute.")
+        _errore(t("Un'email contiene voci sconosciute."))
     nome = email.get("nome")
     _controlla_nome(nome)
     dove = f"email:{nome}"
-    _controlla_testo(email.get("titolo"), "Un'email non ha un nome.", dove)
+    _controlla_testo(email.get("titolo"), t("Un'email non ha un nome."), dove)
     if len(email["titolo"]) > 200:
-        _errore("Il nome di un'email può avere al massimo 200 caratteri.", dove)
-    for parte, che in (("oggetto", "l'oggetto"), ("contenuto", "il testo")):
+        _errore(t("Il nome di un'email può avere al massimo 200 caratteri."), dove)
+    for parte, che in (("oggetto", "l'oggetto"), ("contenuto", t("il testo"))):
         contenuto = email.get(parte)
         if not isinstance(contenuto, dict) or contenuto.get("type") != "doc" or vuoto(contenuto):
-            _errore(f"Email «{email['titolo']}»: scrivi {che}.", dove)
-        _controlla_blocco(contenuto, chiavi, f"L'email «{email['titolo']}»", dove, 0)
+            _errore(t("Email «{titolo}»: scrivi {che}.", titolo=email['titolo'], che=che), dove)
+        _controlla_blocco(contenuto, chiavi, t("L'email «{titolo}»", titolo=email['titolo']), dove, 0)
         if any(b["type"] in ("immagine", "interruzione") or parte == "oggetto" and b["type"] not in ("doc", "paragraph", "text", "campo")
                for b in blocchi(contenuto)):
-            _errore(f"L'email «{email['titolo']}» contiene un elemento non ammesso.", dove)
+            _errore(t("L'email «{titolo}» contiene un elemento non ammesso.", titolo=email['titolo']), dove)
     return nome
 
 

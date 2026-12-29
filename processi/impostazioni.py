@@ -13,6 +13,8 @@ from pathlib import Path
 
 from . import in_funzione
 
+from processi.lingue import t
+
 FILE = "impostazioni.ini"
 PORTE = {"programma": ("server", 8000), "pannello": ("pannello", 8008), "prova": ("prova", 8000)}  # sezione e valore iniziale
 # Porte su cui i browser si rifiutano di aprire una pagina (https://fetch.spec.whatwg.org/#port-blocking).
@@ -31,7 +33,7 @@ def _analizza(testo):
     try:
         ini.read_string(testo)
     except configparser.Error as errore:
-        raise ErroreImpostazioni(f"Non riesco a leggere {FILE}. {errore}") from errore
+        raise ErroreImpostazioni(t("Non riesco a leggere {file}. {errore}", file=FILE, errore=errore)) from errore
     return ini
 
 
@@ -40,7 +42,7 @@ def leggi(cartella):
     try:
         return _analizza(file.read_text(encoding="utf-8-sig") if file.exists() else "")
     except (OSError, UnicodeDecodeError) as errore:
-        raise ErroreImpostazioni(f"Non riesco a leggere {FILE}. {errore}") from errore
+        raise ErroreImpostazioni(t("Non riesco a leggere {file}. {errore}", file=FILE, errore=errore)) from errore
 
 
 def _con(testo, sezione, chiave, valore):
@@ -74,7 +76,7 @@ def cambia(cartella, valori):
     nuovo = vecchio
     for (sezione, chiave), valore in valori.items():
         if "\n" in str(valore) or "\r" in str(valore):
-            raise ErroreImpostazioni("Un valore non può andare a capo.")
+            raise ErroreImpostazioni(t("Un valore non può andare a capo."))
         nuovo = _con(nuovo, sezione, chiave, valore)
     atteso = _analizza(vecchio)
     for (sezione, chiave), valore in valori.items():
@@ -83,7 +85,7 @@ def cambia(cartella, valori):
         atteso.set(sezione, chiave, str(valore))
     letto = _analizza(nuovo)
     if {s: dict(letto[s]) for s in letto} != {s: dict(atteso[s]) for s in atteso}:
-        raise ErroreImpostazioni(f"Non riesco a cambiare {FILE} in modo sicuro: modificalo a mano.")
+        raise ErroreImpostazioni(t("Non riesco a cambiare {file} in modo sicuro: modificalo a mano.", file=FILE))
     if prima is not None:
         dati = Path(cartella) / "dati"
         dati.mkdir(exist_ok=True)
@@ -113,16 +115,17 @@ def porta(ini, quale):
     sezione, predefinita = PORTE[quale]
     scritta = ini.get(sezione, "porta", fallback=str(predefinita))
     if not scritta.strip().isdecimal() or not 0 < int(scritta) < 65536:
-        raise ErroreImpostazioni(f"In {FILE}, nella sezione [{sezione}], la porta «{scritta}» non è valida: correggila con porte.bat o porte.sh.")
+        raise ErroreImpostazioni(t("In {file}, nella sezione [{sezione}], la porta «{scritta}» non è valida: correggila con porte.bat o "
+                                   "porte.sh.", file=FILE, sezione=sezione, scritta=scritta))
     return int(scritta)
 
 
 def problema(numero):
     """Perché quella porta non si può usare su questo computer, o una stringa vuota."""
     if numero in VIETATE:
-        return f"I browser non aprono pagine sulla porta {numero}: scegline un'altra."
+        return t("I browser non aprono pagine sulla porta {numero}: scegline un'altra.", numero=numero)
     if in_funzione.porta_occupata("127.0.0.1", numero, 0.5):
-        return f"La porta {numero} è già usata da un altro programma."
+        return t("La porta {numero} è già usata da un altro programma.", numero=numero)
     try:
         with socket.socket() as presa:
             if os.name == "nt":  # altrimenti Windows permette di dividerla con chi la usa già
@@ -131,9 +134,9 @@ def problema(numero):
                 presa.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             presa.bind(("0.0.0.0", numero))
     except PermissionError:
-        return f"Il sistema non permette di usare la porta {numero}: scegline un'altra."
+        return t("Il sistema non permette di usare la porta {numero}: scegline un'altra.", numero=numero)
     except OSError:
-        return f"La porta {numero} è già usata da un altro programma."
+        return t("La porta {numero} è già usata da un altro programma.", numero=numero)
     return ""
 
 
@@ -141,9 +144,9 @@ def controlla(nuove, attuali, in_corso=()):
     """Il motivo per cui le porte scelte non vanno bene, o una stringa vuota. `in_corso`: quelle che i nostri programmi usano adesso."""
     for numero in nuove.values():
         if not 0 < numero < 65536:
-            return "Una porta è un numero tra 1 e 65535."
+            return t("Una porta è un numero tra 1 e 65535.")
     if nuove["pannello"] in (nuove["programma"], nuove["prova"]):
-        return f"Il pannello non può usare la porta {nuove['pannello']}, che serve al programma: devono essere diverse."
+        return t("Il pannello non può usare la porta {pannello}, che serve al programma: devono essere diverse.", pannello=nuove['pannello'])
     for quale, numero in nuove.items():
         if numero != attuali.get(quale) and numero not in in_corso and (motivo := problema(numero)):
             return motivo

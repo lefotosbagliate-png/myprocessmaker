@@ -17,6 +17,7 @@ from .definizione import (
 )
 from .formati import leggi_importo, scrivi_importo
 from .formule import nomi as nomi_formula
+from .lingue import t
 
 PROGETTISTI = "Progettazione dei processi"  # il gruppo che può disegnare e pubblicare
 
@@ -103,7 +104,7 @@ def controlla_mittenti(moduli):
     for manca in set(usati) - set(AccountPosta.objects.filter(pk__in=usati, attivo=True).values_list("pk", flat=True)):
         email = usati[manca]
         raise DefinizioneNonValida(
-            f"Email «{email['titolo']}»: l'account di posta scelto non c'è più, scegline un altro.", f"email:{email['nome']}")
+            t("Email «{titolo}»: l'account di posta scelto non c'è più, scegline un altro.", titolo=email['titolo']), f"email:{email['nome']}")
 
 
 class Versione(models.Model):
@@ -147,10 +148,10 @@ class Elenco(models.Model):
 
     def usato_da(self):
         """I processi, le bozze e le richieste in corso che ne hanno bisogno."""
-        usi = [f"processo «{p.nome}»" for p in Processo.objects.only("nome", "moduli") if self.codice in elenchi_usati(p.moduli)]
-        usi += [f"bozza «{b.nome}»" for b in Bozza.objects.only("nome", "moduli") if _usa_elenco(b.moduli, self.codice)]
+        usi = [t("processo «{nome}»", nome=p.nome) for p in Processo.objects.only("nome", "moduli") if self.codice in elenchi_usati(p.moduli)]
+        usi += [t("bozza «{nome}»", nome=b.nome) for b in Bozza.objects.only("nome", "moduli") if _usa_elenco(b.moduli, self.codice)]
         aperte = Richiesta.objects.filter(stato=Richiesta.Stato.IN_CORSO).only("moduli")
-        return usi + [f"richiesta n. {r.pk}" for r in aperte if self.codice in elenchi_usati(r.moduli)]
+        return usi + [t("richiesta n. {r}", r=r.pk) for r in aperte if self.codice in elenchi_usati(r.moduli)]
 
 
 def _usa_elenco(moduli, codice):
@@ -167,8 +168,8 @@ def controlla_elenchi(moduli):
             for voce in (campo, *(campo.get("colonne") or [])):
                 if voce["tipo"] == "lista" and voce["elenco"] not in noti:
                     raise DefinizioneNonValida(
-                        f"L'elenco da cui «{voce['etichetta']}» prende i valori non c'è: scegline un altro, "
-                        "o chiedi all'amministratore di crearlo in Amministrazione, Elenchi.", codice)
+                        t("L'elenco da cui «{etichetta}» prende i valori non c'è: scegline un altro, o chiedi all'amministratore di "
+                          "crearlo in Amministrazione, Elenchi.", etichetta=voce['etichetta']), codice)
 
 
 class Processo(models.Model):
@@ -200,9 +201,9 @@ class Processo(models.Model):
         except DefinizioneNonValida as errore:
             raise ValidationError(str(errore)) from errore
         if self.pk and self.codice != esame.codice:
-            raise ValidationError(f"Questo BPMN descrive il processo «{esame.codice}», non «{self.codice}».")
+            raise ValidationError(t("Questo BPMN descrive il processo «{codice}», non «{codice2}».", codice=esame.codice, codice2=self.codice))
         if not self.pk and Processo.objects.filter(codice=esame.codice).exists():
-            raise ValidationError(f"Il processo «{esame.codice}» esiste già: aprilo per aggiornarlo.")
+            raise ValidationError(t("Il processo «{codice}» esiste già: aprilo per aggiornarlo.", codice=esame.codice))
 
     @transaction.atomic
     def save(self, *args, **kwargs):
@@ -250,7 +251,7 @@ class VersioneProcesso(models.Model):
         constraints = [models.UniqueConstraint(fields=["processo", "numero"], name="versione_unica")]
 
     def __str__(self):
-        return f"{self.processo}, versione {self.numero}"
+        return t("{processo}, versione {numero}", processo=self.processo, numero=self.numero)
 
 
 class Bozza(models.Model):
@@ -338,7 +339,7 @@ class Richiesta(models.Model):
         ordering = ["-aggiornata"]
 
     def __str__(self):
-        return f"N. {self.pk}: {self.titolo or self.processo.nome}"
+        return t("N. {numero}: {titolo}", numero=self.pk, titolo=self.titolo or self.processo.nome)
 
     def get_absolute_url(self):
         return reverse("richiesta", args=[self.pk])
@@ -418,11 +419,11 @@ class Richiesta(models.Model):
         for documento in sorted((d for a in self.attivita.all() for d in a.documenti.all()), key=lambda d: -d.pk):
             ultimo = documento.codice not in visti
             if not ultimo:
-                documento.nota = "Sostituito da una versione più recente"
+                documento.nota = t("Sostituito da una versione più recente")
             elif documento.attivita.superata_da_id:
-                documento.nota = "Creato in un passaggio che ora va rifatto"
+                documento.nota = t("Creato in un passaggio che ora va rifatto")
             elif any(i.quando > documento.creato and usa_dati(previsti.get(documento.codice), i.chiavi) for i in correzioni):
-                documento.nota = "Contiene i dati di prima dell'ultima correzione"
+                documento.nota = t("Contiene i dati di prima dell'ultima correzione")
             elenco.append((documento, ultimo))
             visti.add(documento.codice)
         return elenco
@@ -502,7 +503,7 @@ class Attivita(models.Model):
 
     @property
     def attesa(self):
-        return ("oggi", "da ieri")[self.giorni] if self.giorni < 2 else f"da {self.giorni} giorni"
+        return (t("oggi"), t("da ieri"))[self.giorni] if self.giorni < 2 else t("da {giorni} giorni", giorni=self.giorni)
 
     @property
     def livello(self):
@@ -635,3 +636,17 @@ class Email(models.Model):
 
     def __str__(self):
         return f"{self.oggetto} ({self.destinatario or self.nome_destinatario})"
+
+
+class Preferenza(models.Model):
+    """Ciò che ognuno sceglie per sé. Chi non ha scelto usa la lingua predefinita."""
+
+    utente = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="preferenza")
+    lingua = models.CharField(max_length=12)
+
+    class Meta:
+        verbose_name = "preferenza"
+        verbose_name_plural = "preferenze"
+
+    def __str__(self):
+        return f"{self.utente}: {self.lingua}"

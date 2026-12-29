@@ -1,7 +1,8 @@
 # Prima di consegnare una versione
 
 1. Cambia il numero in `processi/versione.py` e descrivi la versione in `processi/novita.py`.
-2. Aggiorna l'aiuto in `processi/templates/processi/aiuto/` e, se serve, `LEGGIMI.md`.
+2. Aggiorna l'aiuto in `processi/templates/processi/aiuto/` e, se serve, `LEGGIMI.md` e `GUIDE.md`.
+   Se è cambiato un testo: `manage.py testi`, poi traduci quelli nuovi in `processi/traduzioni/en.json`. Le prove si fermano se manca qualcosa.
 3. Le migrazioni già consegnate non si toccano: se ne aggiungono di nuove. Se una cambia apposta valori già inseriti, dichiaralo in
    `CAMBIATI_APPOSTA` (`processi/aggiornamento.py`) e spiegalo nelle novità; poi svuotalo nella versione seguente.
 4. Se cambia un processo fornito, aggiungi l'impronta di quello precedente a `VERSIONI_SUPERATE` in `prepara.py`.

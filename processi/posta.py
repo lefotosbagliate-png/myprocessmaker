@@ -27,6 +27,7 @@ from django.utils.html import escape
 
 from .definizione import indirizzo_valido
 from .formati import ValoreTabella
+from .lingue import in_lingua, t
 from .models import AccountPosta, Email
 from .stampa import valori_richiesta
 
@@ -53,7 +54,7 @@ def _password(account):
     try:
         return _cifrario().decrypt(account.password_cifrata.encode()).decode() if account.password_cifrata else ""
     except InvalidToken:
-        raise ErrorePosta("La password salvata non si può più leggere: scrivila di nuovo nell'account di posta.") from None
+        raise ErrorePosta(t("La password salvata non si può più leggere: scrivila di nuovo nell'account di posta.")) from None
 
 
 class ErrorePosta(Exception):
@@ -104,26 +105,26 @@ def _testo(risposta):
 def spiega(errore):
     """L'errore di rete in parole comprensibili."""
     if isinstance(errore, smtplib.SMTPAuthenticationError):
-        return f"nome utente o password non accettati dal server ({_testo(errore.smtp_error)})."
+        return t("nome utente o password non accettati dal server ({smtp_error}).", smtp_error=_testo(errore.smtp_error))
     if isinstance(errore, ssl.SSLCertVerificationError):
-        return ("il certificato del server non è riconosciuto da questo computer. Se è il server del tuo ente, "
-                "spunta «Fidati del certificato di questo server» nell'account.")
+        return (t("il certificato del server non è riconosciuto da questo computer. Se è il server del tuo ente, spunta "
+                  "«Fidati del certificato di questo server» nell'account."))
     if isinstance(errore, ssl.SSLError):
-        return f"la connessione cifrata non riesce: controlla porta e sicurezza ({errore.reason})."
+        return t("la connessione cifrata non riesce: controlla porta e sicurezza ({reason}).", reason=errore.reason)
     if isinstance(errore, socket.gaierror):
-        return "il nome del server non esiste o non è raggiungibile."
+        return t("il nome del server non esiste o non è raggiungibile.")
     if isinstance(errore, TimeoutError):
-        return "il server non risponde: controlla indirizzo e porta."
+        return t("il server non risponde: controlla indirizzo e porta.")
     if isinstance(errore, ConnectionRefusedError):
-        return "il server rifiuta la connessione: controlla indirizzo e porta."
+        return t("il server rifiuta la connessione: controlla indirizzo e porta.")
     if isinstance(errore, smtplib.SMTPRecipientsRefused):
-        return "destinatario rifiutato dal server: " + "; ".join(_testo(r) for _, r in errore.recipients.values())
+        return (t("destinatario rifiutato dal server:") + " ") + "; ".join(_testo(r) for _, r in errore.recipients.values())
     if isinstance(errore, smtplib.SMTPNotSupportedError):
-        return "il server non offre questo tipo di accesso o di cifratura: controlla la sicurezza e il nome utente."
+        return t("il server non offre questo tipo di accesso o di cifratura: controlla la sicurezza e il nome utente.")
     if isinstance(errore, smtplib.SMTPServerDisconnected):
-        return "il server ha chiuso la connessione: controlla porta, sicurezza, nome utente e password."
+        return t("il server ha chiuso la connessione: controlla porta, sicurezza, nome utente e password.")
     if isinstance(errore, smtplib.SMTPResponseException):
-        return f"il server ha rifiutato il messaggio ({errore.smtp_code} {_testo(errore.smtp_error)})."
+        return t("il server ha rifiutato il messaggio ({smtp_code} {smtp_error}).", smtp_code=errore.smtp_code, smtp_error=_testo(errore.smtp_error))
     return str(errore) or type(errore).__name__
 
 
@@ -191,14 +192,14 @@ def spedisci(account, destinatario, oggetto, testo, html=None, rispondi_a="", al
         messaggio.connection = connessione
         messaggio.send()
     except (OSError, smtplib.SMTPException) as errore:
-        raise ErrorePosta(f"SMTP: {spiega(errore)}", _definitivo(errore)) from errore
+        raise ErrorePosta(t("SMTP: {errore}", errore=spiega(errore)), _definitivo(errore)) from errore
     if not account.imap_server:
         return ""
     try:
         _copia_inviata(account, messaggio.message().as_bytes(linesep="\r\n"))
     except (OSError, imaplib.IMAP4.error, ErrorePosta) as errore:
         log.warning("Copia non salvata nella posta inviata di %s: %s", account, errore)
-        return f"Copia non salvata nella posta inviata. IMAP: {spiega(errore)}"
+        return t("Copia non salvata nella posta inviata. IMAP: {errore}", errore=spiega(errore))
     return ""
 
 
@@ -216,7 +217,7 @@ def _copia_inviata(account, contenuto):
         cartella = _utf7(account.imap_cartella) if account.imap_cartella else _posta_inviata(posta)
         esito, risposta = posta.append(f'"{cartella}"', r"(\Seen)", imaplib.Time2Internaldate(time.time()), contenuto)
         if esito != "OK":
-            raise ErrorePosta(f"la cartella «{account.imap_cartella or cartella}» non accetta il messaggio ({_testo(risposta[0])}).")
+            raise ErrorePosta(t("la cartella «{imap_cartella}» non accetta il messaggio ({risposta}).", imap_cartella=account.imap_cartella or cartella, risposta=_testo(risposta[0])))
 
 
 def _posta_inviata(posta):
@@ -231,7 +232,7 @@ def _posta_inviata(posta):
     for consueto in ("sent", "sent items", "sent messages", "inviata", "posta inviata", "inviati"):
         if consueto in nomi:
             return nomi[consueto]
-    raise ErrorePosta("non trovo la cartella della posta inviata: scrivine il nome nell'account.")
+    raise ErrorePosta(t("non trovo la cartella della posta inviata: scrivine il nome nell'account."))
 
 
 def _utf7(nome):
@@ -380,21 +381,22 @@ def _destinatari(email, richiesta, dati, attivita, incaricati):
             trovate = list(get_user_model().objects.filter(is_active=True, groups__name=resto))
             persone += trovate
             if not trovate:
-                altri.append((None, "", f"ruolo {resto}", "Nessuna persona attiva ha questo ruolo."))
+                altri.append((None, "", t("ruolo {resto}", resto=resto), t("Nessuna persona attiva ha questo ruolo.")))
         else:
             indirizzo = str(dati.get(resto) or "").strip() if tipo == "campo" else a
             if indirizzo:  # un campo lasciato vuoto non è un errore
                 valido = indirizzo_valido(indirizzo)
-                altri.append((None, indirizzo[:254], "", "" if valido else "L'indirizzo scritto nel modulo non è valido."))
+                altri.append((None, indirizzo[:254], "", "" if valido else t("L'indirizzo scritto nel modulo non è valido.")))
     viste = {}
     for persona in persone:
-        problema = "" if indirizzo_valido(persona.email) else "Questa persona non ha un indirizzo email valido tra i suoi dati."
+        problema = "" if indirizzo_valido(persona.email) else t("Questa persona non ha un indirizzo email valido tra i suoi dati.")
         viste.setdefault(persona.email.lower() or persona.pk, (persona, persona.email, _nome(persona), problema))
     for altro in altri:
         viste.setdefault(altro[1].lower() or altro[2], altro)
     return list(viste.values())
 
 
+@in_lingua()  # chi riceve non è chi ha premuto il pulsante
 def prepara_email(richiesta, momento, utente, dati, attivita=None, incaricati=(), solo_incaricati=False):
     """Mette in attesa le email previste per `momento`. Va chiamata nella transazione che cambia la richiesta."""
     previste = [e for e in richiesta.moduli.get("email", []) if e["quando"] == momento
@@ -423,12 +425,12 @@ def prepara_email(richiesta, momento, utente, dati, attivita=None, incaricati=()
         rispondi = {"richiedente": richiesta.richiedente, "svolta": chi}.get(email.get("rispondi_a"))
         for persona, indirizzo, nome, problema in _destinatari(email, richiesta, dati, attivita, incaricati):
             if not problema and mittente is None:
-                problema = "Manca l'account di posta da cui inviare."
+                problema = t("Manca l'account di posta da cui inviare.")
             suoi = {**valori, "destinatario:nome": nome}
             nuova = Email.objects.create(
                 richiesta=richiesta, attivita=attivita, account=mittente, persona=persona, destinatario=indirizzo, nome_destinatario=nome,
                 rispondi_a=rispondi.email if rispondi and indirizzo_valido(rispondi.email) else "",
-                oggetto=oggetto(email["oggetto"], suoi) or "(senza oggetto)",
+                oggetto=oggetto(email["oggetto"], suoi) or t("(senza oggetto)"),
                 testo=testo_semplice(email["contenuto"], suoi), html=testo_html(email["contenuto"], suoi),
                 stato=Email.Stato.ERRORE if problema else Email.Stato.IN_ATTESA, errore=problema)
             nuova.documenti.set(ultimi[n] for n in email.get("allega", []) if n in ultimi)
@@ -454,7 +456,7 @@ def _invia(email):
     email.tentativi += 1
     try:
         if email.account is None or not email.account.attivo:
-            raise ErrorePosta("L'account di posta non c'è più o non è attivo.", definitivo=True)
+            raise ErrorePosta(t("L'account di posta non c'è più o non è attivo."), definitivo=True)
         allegati = []
         for documento in email.documenti.all():
             with documento.file.open("rb") as file:
@@ -495,7 +497,7 @@ def avvia_invio():
     # Interrotte da uno spegnimento: forse sono arrivate, quindi non si ripetono da sole.
     Email.objects.filter(stato=Email.Stato.IN_INVIO).update(
         stato=Email.Stato.ERRORE,
-        errore="Il programma si è fermato durante l'invio: controlla se è arrivata prima di inviarla di nuovo.")
+        errore=t("Il programma si è fermato durante l'invio: controlla se è arrivata prima di inviarla di nuovo."))
     threading.Thread(target=_ciclo, name="email", daemon=True).start()
 
 

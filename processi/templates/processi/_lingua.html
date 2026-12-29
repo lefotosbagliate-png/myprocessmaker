@@ -1,0 +1,2 @@
+{% if lingue|length > 1 %}<details class="lingue"><summary aria-label="Lingua: {{ lingua.nome }}">{{ lingua.nome }}</summary>
+<form method="post" action="{% url 'cambia_lingua' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">{% for altra in lingue %}<button class="link" name="lingua" value="{{ altra.codice }}" lang="{{ altra.codice }}"{% if altra.codice == lingua.codice %} aria-current="true"{% endif %}>{{ altra.nome }}</button>{% endfor %}</form></details>{% endif %}

@@ -5,6 +5,7 @@ from django.core.management import BaseCommand, CommandError
 from django.utils.text import slugify
 
 from processi import esempi, motore
+from processi.lingue import t
 
 PASSWORD = "Password123!"
 # Le persone che il programma creava in passato: restano negli archivi già in uso.
@@ -24,7 +25,7 @@ def _di_prova():
 def reimposta_password():
     """Dà la password attuale alle persone di prova di un archivio creato quando era un'altra."""
     if not settings.PROVA:
-        raise CommandError("Le password si reimpostano solo in modalità di prova.")
+        raise CommandError(t("Le password si reimpostano solo in modalità di prova."))
     for utente in _di_prova()[1]:
         utente.set_password(PASSWORD)
         utente.save(update_fields=["password"])
@@ -37,7 +38,7 @@ def elenco():
     for utente in utenti.filter(is_active=True).prefetch_related("groups"):
         funzioni = sorted(g.name for g in utente.groups.all())
         if utente.is_superuser:
-            funzioni.append("Amministrazione")
+            funzioni.append(t("Amministrazione"))
         if funzioni:
             persone.append((utente.username, ", ".join(funzioni), utente.username in dedicate or utente.is_superuser))
     return sorted(persone, key=lambda p: (not p[2], p[1]))
@@ -48,7 +49,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opzioni):
         if not settings.PROVA:
-            raise CommandError("Le persone di prova si creano solo in modalità di prova: usa prova.bat o prova.sh.")
+            raise CommandError(t("Le persone di prova si creano solo in modalità di prova: usa prova.bat o prova.sh."))
         Utente = get_user_model()
         for ruolo in Group.objects.all():
             self.crea_utente(nome_utente(ruolo.name), ruolo.name[:140], "(prova)", ruolo)
@@ -59,10 +60,10 @@ class Command(BaseCommand):
             Utente.objects.create_superuser("admin", password=PASSWORD)
         try:
             if creati := esempi.crea():
-                self.stdout.write(f"Ho aggiunto {creati} richieste di esempio.")
+                self.stdout.write(t("Ho aggiunto {creati} richieste di esempio.", creati=creati))
         except motore.OperazioneNonValida as errore:  # per esempio se una funzione non ha più nessuno
-            self.stdout.write(f"Non ho potuto aggiungere le richieste di esempio. {errore}")
-        self.stdout.write(f"\nPersone di prova (password per tutti: {PASSWORD})")
+            self.stdout.write(t("Non ho potuto aggiungere le richieste di esempio. {errore}", errore=errore))
+        self.stdout.write(("\n" + t("Persone di prova (password per tutti: {password})", password=PASSWORD)))
         for nome, funzioni, _ in elenco():
             self.stdout.write(f"  {nome:<26} {funzioni}")
         self.stdout.write("")

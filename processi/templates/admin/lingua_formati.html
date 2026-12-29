@@ -1,0 +1,8 @@
+{% extends "admin/base_site.html" %}{% load static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}"><link rel="stylesheet" href="{% static 'processi/lingue.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Amministrazione</a> › <a href="{% url 'lingue' %}">Lingue</a> › {{ scelta.nome }}</div>{% endblock %}
+{% block content %}<div id="content-main" class="lingue-admin">{% include "admin/lingua_schede.html" with scheda="formati" %}
+<form method="post">{% csrf_token %}{{ modulo.non_field_errors }}<fieldset class="module aligned">
+<div class="form-row"><label for="nome">Nome della lingua</label> <input id="nome" name="nome" value="{{ scelta.nome }}" maxlength="50" required></div>
+{% for campo in modulo %}<div class="form-row">{{ campo.errors }}{% if campo.widget_type == "checkbox" %}{{ campo }} <label class="vCheckboxLabel" for="{{ campo.id_for_label }}">{{ campo.label }}</label>{% else %}<label for="{{ campo.id_for_label }}">{{ campo.label }}</label> {{ campo }}{% endif %}{% if campo.help_text %}<div class="help"><div>{{ campo.help_text }}</div></div>{% endif %}</div>{% endfor %}
+</fieldset><div class="submit-row"><input type="submit" class="default" value="Salva"></div></form></div>{% endblock %}

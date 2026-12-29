@@ -4,6 +4,7 @@ import { Disegno } from "./disegno.js";
 import { Documenti } from "./documenti.js";
 import { EditorEmail } from "./email.js";
 import { Moduli } from "./moduli.js";
+import { t } from "../lingua.js";
 
 const $ = (id) => document.getElementById(id);
 const radice = $("editor"), { salva, controlla, pubblica, anteprima, anteprimaPdf, anteprimaEmail, immagini, token } = radice.dataset;
@@ -17,10 +18,10 @@ async function invia(indirizzo, dati) {
       body: dati instanceof FormData ? dati : JSON.stringify(dati) });
     const tipo = risposta.headers.get("Content-Type") ?? "";
     if (tipo.includes("pdf") || tipo.includes("wordprocessingml")) return { file: await risposta.blob() };
-    if (!tipo.includes("json")) return { errore: risposta.redirected || risposta.status === 403 ? "La sessione è scaduta: accedi di nuovo in un'altra scheda." : "Il programma non risponde correttamente.", guasto: true };
+    if (!tipo.includes("json")) return { errore: risposta.redirected || risposta.status === 403 ? t("La sessione è scaduta: accedi di nuovo in un'altra scheda.") : t("Il programma non risponde correttamente."), guasto: true };
     return { ...(await risposta.json()), conflitto: risposta.status === 409 };
   } catch {
-    return { errore: "Il programma non risponde: controlla che sia avviato.", guasto: true };
+    return { errore: t("Il programma non risponde: controlla che sia avviato."), guasto: true };
   }
 }
 
@@ -35,7 +36,7 @@ const stato = (testo) => { $("salvataggio").textContent = testo; };
 
 function cambiato() {
   modifiche++;
-  stato("Modifiche da salvare...");
+  stato(t("Modifiche da salvare..."));
   clearTimeout(attesa);
   if (!bloccata) attesa = setTimeout(() => manda(salva), 800);
 }
@@ -50,8 +51,8 @@ function manda(indirizzo) {
     if (risposta.revisione) { revisione = risposta.revisione; salvate = numero; }
     if (risposta.vai) salvate = modifiche;
     if (risposta.conflitto) bloccata = true;
-    if (risposta.guasto || risposta.conflitto) { avvisa(risposta.errore, true); stato("Non salvata"); }
-    else if (salvate === modifiche) stato("Bozza salvata, da pubblicare");
+    if (risposta.guasto || risposta.conflitto) { avvisa(risposta.errore, true); stato(t("Non salvata")); }
+    else if (salvate === modifiche) stato(t("Bozza salvata, da pubblicare"));
     return risposta;
   });
   return coda;
@@ -87,7 +88,7 @@ function vaiA(nome) {
 const disegno = new Disegno({ tela: $("tela"), pannello: $("proprieta-disegno"), codice: iniziale.codice, ruoli,
   campi: () => moduli.campi(), cambiato, apriModulo: (id) => { moduli.apri(id); vaiA("moduli"); } });
 const moduli = new Moduli({ elenco: $("elenco-attivita"), foglio: $("foglio"), pannello: $("proprieta-modulo"), valori: $("valori"),
-  moduli: iniziale.moduli, disegno, elenchi: JSON.parse($("elenchi").textContent), amministraElenchi: radice.dataset.amministraElenchi,
+  moduli: iniziale.moduli, disegno, elenchi: JSON.parse($("elenchi").textContent), unita: JSON.parse($("unita").textContent), amministraElenchi: radice.dataset.amministraElenchi,
   anteprima: async (scheda, altre) => invia(anteprima, { scheda, altre }), cambiato });
 const documenti = new Documenti({ elenco: $("elenco-documenti"), foglio: $("foglio-documento"), pannello: $("proprieta-documento"),
   moduli, disegno, invia, immagini, anteprimaPdf, avvisa, cambiato });
@@ -109,7 +110,7 @@ $("controlla").addEventListener("click", async () => {
   const risposta = await manda(controlla);
   if (risposta.guasto || risposta.conflitto) return;
   if (risposta.errore) mostraErrore(risposta);
-  else avvisa("Il processo è completo: puoi pubblicarlo.");
+  else avvisa(t("Il processo è completo: puoi pubblicarlo."));
 });
 $("pubblica").addEventListener("click", async () => {
   $("pubblica").disabled = true;
@@ -129,10 +130,10 @@ $("carica-bpmn").addEventListener("change", async (e) => {
   try {
     await disegno.apri(await file.text());
     cambiato();
-    avvisa("Disegno caricato. Premi Controlla per vedere se contiene elementi non ammessi.");
+    avvisa(t("Disegno caricato. Premi Controlla per vedere se contiene elementi non ammessi."));
   } catch {
     await disegno.apri(prima);
-    avvisa("Il file non è un BPMN leggibile. Il disegno non è cambiato.", true);
+    avvisa(t("Il file non è un BPMN leggibile. Il disegno non è cambiato."), true);
   }
 });
 $("carica-moduli").addEventListener("change", async (e) => {
@@ -141,10 +142,10 @@ $("carica-moduli").addEventListener("change", async (e) => {
   if (!file) return;
   let letti = null;
   try { letti = JSON.parse(await file.text()); } catch { /* lo dice il messaggio qui sotto */ }
-  if (!moduli.sostituisci(letti)) return avvisa("Il file non contiene moduli. Quelli attuali non sono cambiati.", true);
+  if (!moduli.sostituisci(letti)) return avvisa(t("Il file non contiene moduli. Quelli attuali non sono cambiati."), true);
   cambiato();
   vaiA("moduli");
-  avvisa("Moduli caricati. Premi Controlla per vedere se corrispondono al disegno.");
+  avvisa(t("Moduli caricati. Premi Controlla per vedere se corrispondono al disegno."));
 });
 $("esporta").addEventListener("click", async (e) => {
   if (salvate === modifiche) return; // la bozza salvata è già quella che si vede
@@ -161,7 +162,7 @@ addEventListener("beforeunload", (e) => { if (salvate !== modifiche) e.preventDe
 try {
   await disegno.apri(iniziale.bpmn);
 } catch {
-  avvisa("Il disegno salvato non si apre. Carica un BPMN o riprendi una versione da «File e versioni».", true);
+  avvisa(t("Il disegno salvato non si apre. Carica un BPMN o riprendi una versione da «File e versioni»."), true);
   bloccata = true;
 }
 radice.dataset.pronto = "si";

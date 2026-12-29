@@ -9,9 +9,9 @@
 <fieldset class="campo"><legend>Se il processo c'è già</legend><label class="scelta"><input type="radio" name="come" value="aggiorna" checked> Prepara una nuova versione</label><label class="scelta"><input type="radio" name="come" value="copia"> Importalo come processo nuovo</label></fieldset>
 <button>Importa in una bozza</button></form></details>
 {% if nuove %}<h2>Mai pubblicati</h2><ul class="elenco">{% for b in nuove %}
-<li><div><a class="voce" href="{% url 'editor' b.pk %}">{{ b.nome }}</a><p class="tenue">Bozza del {{ b.aggiornata|date:"j F, H:i"|lower }}</p></div><div class="azioni"><a class="bottone pericolo" href="{% url 'elimina_bozza' b.pk %}">Elimina bozza</a><a class="bottone secondario" href="{% url 'editor' b.pk %}">Continua</a></div></li>{% endfor %}</ul>{% endif %}
+<li><div><a class="voce" href="{% url 'editor' b.pk %}">{{ b.nome }}</a><p class="tenue">Bozza del {{ b.aggiornata|giorno_ora }}</p></div><div class="azioni"><a class="bottone pericolo" href="{% url 'elimina_bozza' b.pk %}">Elimina bozza</a><a class="bottone secondario" href="{% url 'editor' b.pk %}">Continua</a></div></li>{% endfor %}</ul>{% endif %}
 {% if processi %}<h2>Pubblicati</h2><ul class="elenco">{% for p in processi %}
 <li><div><strong>{{ p.nome }}</strong>{% if not p.attivo %} <span class="stato">Non attivo</span>{% endif %}
-<p class="tenue">{% with v=p.versioni.all.0 %}Versione {{ v.numero }} del {{ v.pubblicata_il|date:"j F Y"|lower }}{% endwith %}{% if p.bozza %}, con una bozza non pubblicata{% endif %}</p></div>
+<p class="tenue">{% with v=p.versioni.all.0 %}Versione {{ v.numero }} del {{ v.pubblicata_il|giorno }}{% endwith %}{% if p.bozza %}, con una bozza non pubblicata{% endif %}</p></div>
 <div class="azioni">{% if p.bozza %}<a class="bottone pericolo" href="{% url 'elimina_bozza' p.bozza.pk %}">Elimina bozza</a>{% endif %}<a class="bottone secondario" href="{% url 'esporta_processo' p.pk %}">Esporta</a><form method="post" action="{% url 'modifica_processo' p.pk %}">{% csrf_token %}<button class="secondario">{% if p.bozza %}Continua la bozza{% else %}Modifica{% endif %}</button></form></div></li>{% endfor %}</ul>{% endif %}
 {% endblock %}
