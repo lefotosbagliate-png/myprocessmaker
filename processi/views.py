@@ -5,14 +5,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
 from django.db import DatabaseError
-from django.db.models import Count, Q
+from django.db.models import Q
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
-from . import in_funzione, motore
+from . import cruscotto, in_funzione, motore
 from .definizione import ALLEGATI, voci_dati
 from .forms import ModuloAllegati, ModuloAttivita, ModuloRiassegna
 from .formati import giorno_ora
@@ -23,7 +23,7 @@ from .templatetags.processi_tag import persona
 from .versione import VERSIONE
 from .word import TIPO_DOCX
 
-PASSI_NEL_GRAFICO = 7
+PRIME_ATTIVITA = 8  # le altre si aprono con un clic, così i grafici restano vicini
 
 
 @require_GET
@@ -33,18 +33,19 @@ def home(request):
     fasce = [(t("Arrivate oggi"), 0, 0, "recente"), (t("Da 1 a 3 giorni"), 1, 3, "recente"),
              (t("Da 4 a 7 giorni"), 4, 7, "attenzione"), (t("Oltre 7 giorni"), 8, float("inf"), "ritardo")]
     attese = [{"nome": nome, "livello": livello, "n": sum(da <= a.giorni <= a_ for a in tutte)} for nome, da, a_, livello in fasce]
-    visibili = Richiesta.objects.visibili_a(request.user).filter(stato=Richiesta.Stato.IN_CORSO)
-    ferme = list(Attivita.objects.aperte().filter(richiesta__in=visibili.values("pk")).values("nome").annotate(
-        n=Count("pk")).order_by("-n", "nome"))
-    if len(ferme) > PASSI_NEL_GRAFICO:
-        altre = ferme[PASSI_NEL_GRAFICO - 1:]
-        ferme = ferme[:PASSI_NEL_GRAFICO - 1] + [{"altre": len(altre), "n": sum(f["n"] for f in altre)}]
+    gruppi = []
+    for codice, nome, elenco in (("mie", t("In carico a te"), mie), ("libere", t("Da prendere in carico"), libere)):
+        quante = PRIME_ATTIVITA if len(elenco) > PRIME_ATTIVITA + 1 else len(elenco)
+        gruppi.append({"id": codice, "nome": nome, "prime": elenco[:quante], "altre": elenco[quante:]})
+    grafici = cruscotto.grafici(request.user)
+    avviabili = list(cruscotto.avviabili(request.user))
     avviate = [r for r in Richiesta.objects.filter(richiedente=request.user, stato=Richiesta.Stato.IN_CORSO).select_related(
         "processo").prefetch_related("attivita__assegnata_a", "attivita__ruolo") if r.attive]
     avviate.sort(key=lambda r: r.attive[0].creata)
     return render(request, "processi/home.html", {
-        "mie": mie, "libere": libere, "escluse": motore.escluse(request.user), "attese": attese, "in_ritardo": attese[-1]["n"],
-        "attese_max": max(a["n"] for a in attese), "ferme": ferme, "ferme_max": max((f["n"] for f in ferme), default=0),
+        "mie": mie, "libere": libere, "gruppi": gruppi, "escluse": motore.escluse(request.user), "attese": attese, "in_ritardo": attese[-1]["n"],
+        "attese_max": max(a["n"] for a in attese), **grafici, "ferme_max": max((f["n"] for f in grafici["ferme"]), default=0),
+        "collegamenti": cruscotto.collegamenti(request.user), "avviabili": avviabili[:cruscotto.AVVII], "altri_avvii": len(avviabili) > cruscotto.AVVII,
         "vede_tutto": request.user.has_perm("processi.view_richiesta"), "avviate": avviate[:5], "quante_avviate": len(avviate)})
 
 
@@ -60,17 +61,21 @@ def richieste(request):
         if cerca.isascii() and cerca.isdigit() and len(cerca) < 18:
             filtro |= Q(pk=int(cerca))
         elenco = elenco.filter(filtro)
-    attesa = request.GET.get("attesa", "")
-    if attesa:
-        elenco = elenco.filter(pk__in=Attivita.objects.aperte().filter(nome=attesa).values("richiesta"))
+    elenco, attivi = cruscotto.filtra(elenco, request.GET, request.user)
+    filtri = []
+    for parametro, valore, etichetta, testo in attivi:
+        senza = request.GET.copy()
+        for tolto in (parametro, "pagina"):
+            senza.pop(tolto, None)
+        filtri.append({"parametro": parametro, "valore": valore, "etichetta": etichetta, "testo": testo, "senza": f"?{senza.urlencode()}"})
     pagina = Paginator(elenco.prefetch_related("attivita__assegnata_a", "attivita__ruolo"), 25).get_page(
         request.GET.get("pagina"))
-    return render(request, "processi/richieste.html", {"pagina": pagina, "solo_mie": solo_mie, "cerca": cerca, "attesa": attesa})
+    return render(request, "processi/richieste.html", {"pagina": pagina, "solo_mie": solo_mie, "cerca": cerca, "filtri": filtri})
 
 
 @require_GET
 def nuova(request):
-    processi = Processo.objects.filter(attivo=True, ruolo_avvio__in=request.user.groups.all())
+    processi = cruscotto.avviabili(request.user)
     return render(request, "processi/nuova.html", {
         "processi": processi, "nessuna_procedura": not Processo.objects.filter(attivo=True).exists()})
 

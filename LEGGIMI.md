@@ -39,9 +39,10 @@ Ci sono quattro processi pronti, che puoi modificare o disattivare. Ecco chi li 
 - **Rimborso spese:** richiedente, ragioneria, responsabile, ragioneria.
 - **Validazione di un documento:** redattore, revisore, validatore, protocollo.
 
-## Leggere «Da fare»
+## Leggere la Dashboard
 
-In alto ci sono i numeri, da quanto aspettano le attività e dove si trovano le richieste in corso: un clic su un'attività le elenca.
+In alto ci sono i numeri, poi le attività da svolgere con i collegamenti rapidi, e sotto i grafici: richieste per stato, per procedura e per mese,
+da quanto aspettano le attività e dove si trovano le richieste in corso. Un clic su una fetta, una colonna o un nome apre l'elenco.
 Il giallo indica un'attesa di 4 giorni o più, il rosso di oltre 7. Ognuno vede solo le proprie attività e le richieste che può consultare.
 
 ## Usarlo

@@ -3,6 +3,12 @@
 from datetime import date
 
 NOVITA = [
+    ("1.13.0", "29 dicembre 2026", [
+        "«Da fare» adesso si chiama Dashboard ed è più ricca: grafici a torta delle richieste per stato e per procedura, e le richieste avviate negli ultimi 6 mesi. Scegliendo una fetta o una colonna si apre l'elenco corrispondente.",
+        "I «Collegamenti rapidi» portano alle azioni più usate, secondo il tuo ruolo. Chi vede tutte le richieste trova anche quelle ferme da oltre 7 giorni.",
+        "L'Amministrazione ha lo stesso aspetto e lo stesso menu del resto del programma. Le funzioni non cambiano.",
+        "Il tema è sempre chiaro, anche se il computer è impostato su quello scuro.",
+    ]),
     ("1.12.1", "29 dicembre 2026", [
         "Corretto: scegliendo l'inglese come lingua predefinita prima del primo avvio, l'ambiente di prova restava senza le richieste di esempio. Se mancano, si aggiungono al prossimo avvio.",
     ]),

@@ -15,10 +15,10 @@ from .motore import avvisa_incaricato
 
 def momento(campo, nome):
     """Una colonna con data e ora scritte nella lingua di chi legge, come nel resto del programma."""
-    @admin.display(description=tl(nome), ordering=campo, empty_value="-")
+    @admin.display(description=tl(nome), ordering=campo)
     def colonna(oggetto):
         quando = getattr(oggetto, campo)
-        return breve_ora(timezone.localtime(quando)) if quando else None
+        return breve_ora(timezone.localtime(quando)) if quando else "-"
     colonna.__name__ = f"{campo}_scritta"  # Django non accetta due colonne con lo stesso nome
     return colonna
 

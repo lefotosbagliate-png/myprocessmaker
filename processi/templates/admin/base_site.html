@@ -1,4 +1,4 @@
-{% extends "admin/base_site.html" %}
-{% block userlinks %}<a href="{% url 'aiuto' %}#persone" target="_blank">Aiuto</a> / {{ block.super }}{% endblock %}
-{% block usertools %}{{ block.super }}{% include "processi/_lingua.html" %}{% endblock %}
-{% block extrastyle %}{{ block.super }}<style>#header .lingue { font-size: .8125rem; } #header .lingue summary { cursor: pointer; } #header .lingue form { display: flex; gap: .8rem; margin: .3rem 0 0; } #header .lingue button { border: 0; padding: 0; background: none; color: var(--header-link-color); text-decoration: underline; cursor: pointer; } #header .lingue [aria-current] { font-weight: 700; text-decoration: none; }</style>{% endblock %}
+{% extends "admin/base_site.html" %}{% load static %}
+{% block dark-mode-vars %}{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static 'processi/testata.css' %}"><link rel="stylesheet" href="{% static 'processi/admin.css' %}">{% endblock %}
+{% block header %}{% with in_amministrazione=True %}{% include "processi/_testata.html" %}{% endwith %}{% endblock %}

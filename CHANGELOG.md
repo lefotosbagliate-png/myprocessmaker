@@ -2,6 +2,13 @@
 
 Italiano: [CHANGELOG.it.md](CHANGELOG.it.md)
 
+## 1.13.0 (29 December 2026)
+
+- «To do» is now called Dashboard and is richer: pie charts of requests by status and by procedure, and the requests started in the last 6 months. Choosing a slice or a column opens the matching list.
+- «Quick links» lead to the most used actions, depending on your role. Whoever sees all the requests also finds those waiting for more than 7 days.
+- Administration has the same look and the same menu as the rest of the program. What it does has not changed.
+- The theme is always light, even if the computer is set to the dark one.
+
 ## 1.12.1 (29 December 2026)
 
 - Fixed: if English was chosen as the default language before the first start, the test environment was left without the sample requests. If they are missing, they are added on the next start.

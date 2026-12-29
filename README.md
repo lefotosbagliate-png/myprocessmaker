@@ -6,12 +6,13 @@ Office process management in Python: you draw a procedure, prepare the forms peo
 
 It runs on **Windows and Linux** in a `venv`, without Docker, with SQLite or PostgreSQL.
 
-![The «To do» page, with the tasks waiting](docs/immagini/cruscotto.png)
+![The Dashboard, with the tasks waiting and the charts](docs/immagini/cruscotto.png)
 
 The screenshots show the English interface. The sample procedures and data that come with the test environment are in Italian.
 
 ## What it does
 
+- **Dashboard:** your tasks first, then quick links that depend on your role and clickable charts, including requests by status and by procedure.
 - **Process editor:** BPMN diagrams with lanes, tasks and gateways. Changes stay in a draft until you publish them.
 - **Form editor:** text, dates, amounts, choices, tables with rows, calculated fields, lists and multiple attachments.
 - **Where it stands:** every request shows the process diagram, with the steps done and the point where it is now.
@@ -64,7 +65,7 @@ The full guide is in [GUIDE.md](GUIDE.md): network use, backups, email, updates 
 
 ## Project status
 
-The current version is 1.12.1. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet.
+The current version is 1.13.0. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet.
 
 ## Development
 

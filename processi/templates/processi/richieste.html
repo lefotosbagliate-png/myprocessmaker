@@ -5,10 +5,10 @@
 <div class="filtri">
   <div class="schede"><a href="?" {% if solo_mie %}aria-current="page"{% endif %}>Le mie</a>
   <a href="?vista=tutte" {% if not solo_mie %}aria-current="page"{% endif %}>Tutte quelle che posso vedere</a></div>
-  <form method="get" role="search">{% if not solo_mie %}<input type="hidden" name="vista" value="tutte">{% endif %}{% if attesa %}<input type="hidden" name="attesa" value="{{ attesa }}">{% endif %}
+  <form method="get" role="search">{% if not solo_mie %}<input type="hidden" name="vista" value="tutte">{% endif %}{% for f in filtri %}<input type="hidden" name="{{ f.parametro }}" value="{{ f.valore }}">{% endfor %}
     <input type="search" name="cerca" value="{{ cerca }}" aria-label="Cerca per oggetto o numero" placeholder="Oggetto o numero"><button class="secondario">Cerca</button></form>
 </div>
-{% if attesa %}<p class="filtro">In attesa di: <strong>{{ attesa }}</strong> <a href="{% querystring attesa=None pagina=None %}">Mostra tutte</a></p>{% endif %}
+{% for f in filtri %}<p class="filtro">{{ f.etichetta }}: <strong>{{ f.testo }}</strong> <a href="{{ f.senza }}">Togli il filtro</a></p>{% endfor %}
 {% if pagina.object_list %}
 <div class="scorri"><table>
 <thead><tr><th>N.</th><th>Oggetto</th><th>Richiedente</th><th>Stato</th><th>In attesa di</th><th>Aggiornata</th></tr></thead>

@@ -18,7 +18,7 @@ from .versione import VERSIONE
 PROGETTA, AMMINISTRA = tl("Progettare le procedure"), tl("Amministrare")
 SEZIONI = [  # (codice, titolo, gruppo)
     ("primi_passi", tl("Come funziona"), tl("Usare il programma")),
-    ("da_fare", tl("Da fare"), tl("Usare il programma")),
+    ("da_fare", tl("Dashboard"), tl("Usare il programma")),
     ("compilare", tl("Avviare e compilare"), tl("Usare il programma")),
     ("richieste", tl("Seguire una richiesta"), tl("Usare il programma")),
     ("tabelle", tl("Tabelle ed Excel"), tl("Usare il programma")),

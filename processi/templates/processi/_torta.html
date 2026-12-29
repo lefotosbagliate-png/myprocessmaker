@@ -1,0 +1,4 @@
+<section class="grafico"><h3>{{ torta.titolo }}</h3>
+  <div class="torta"><svg viewBox="-51 -51 102 102" aria-hidden="true">{% for f in torta.fette %}<a{% if f.url %} href="{{ f.url }}"{% endif %} tabindex="-1"><title>{{ f.nome }}: {{ f.n }} ({{ f.percento }}%)</title>{% if f.tracciato %}<path class="{{ f.colore }}" d="{{ f.tracciato }}"/>{% else %}<circle class="{{ f.colore }}" r="50"/>{% endif %}</a>{% endfor %}</svg>
+  <ul>{% for f in torta.fette %}<li><i class="{{ f.colore }}"></i>{% if f.url %}<a href="{{ f.url }}">{{ f.nome }}</a>{% else %}<span>{{ f.nome }}</span>{% endif %}<b>{{ f.n }}</b><span class="tenue">{{ f.percento }}%</span></li>{% endfor %}</ul></div>
+</section>

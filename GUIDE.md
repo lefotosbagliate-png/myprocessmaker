@@ -40,9 +40,9 @@ Four processes are ready to use, and you can change or deactivate them. This is 
 - **Rimborso spese** (expense claim): richiedente, ragioneria, responsabile, ragioneria.
 - **Validazione di un documento** (document validation): redattore, revisore, validatore, protocollo.
 
-## Reading «To do»
+## Reading the Dashboard
 
-At the top you see the numbers, how long the tasks have been waiting and where the requests in progress stand: click a task to list them.
+At the top you see the numbers, then your tasks with the quick links, and below them the charts: requests by status, by procedure and by month, how long the tasks have been waiting and where the requests in progress stand. Click a slice, a column or a name to open the list.
 Yellow means a wait of 4 days or more, red over 7. Everyone sees only their own tasks and the requests they can read.
 
 ## Using it

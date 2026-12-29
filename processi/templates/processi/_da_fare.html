@@ -1,0 +1,3 @@
+{% load processi_tag %}<li><div><a class="voce" href="{% if g.id == 'mie' %}{% url 'attivita' a.pk %}{% else %}{{ a.richiesta.get_absolute_url }}{% endif %}">{{ a.nome }}</a>
+    <p>{{ a.richiesta }}</p><p class="tenue">{% if g.id == 'mie' %}Da {{ a.richiesta.richiedente|persona }}{% else %}Da {{ a.richiesta.richiedente|persona }}, per {{ a.ruolo }}{% endif %}</p></div>
+    {% include "processi/_attesa.html" %}{% if g.id == 'mie' %}<a class="bottone secondario" href="{% url 'attivita' a.pk %}">Apri</a>{% else %}<form method="post" action="{% url 'prendi' a.pk %}">{% csrf_token %}<button class="secondario">Prendi in carico</button></form>{% endif %}</li>

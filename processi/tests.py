@@ -33,7 +33,7 @@ from lxml import etree
 from docx import Document
 from PIL import Image
 
-from . import aggiornamento, aiuto, backup, esempi, formule, https, in_funzione, motore, posta, prospetti, scambio
+from . import aggiornamento, aiuto, backup, cruscotto, esempi, formule, https, in_funzione, motore, posta, prospetti, scambio
 from .definizione import TIPI_CAMPO, DefinizioneNonValida, esamina
 from .formati import ValoreTabella, leggi_importo, leggi_tabella, scrivi_importo
 from .management.commands import dati_prova, prepara
@@ -248,6 +248,63 @@ class ProcessoTest(ProcessoTestBase):
         self.assertContains(risposta, "in attesa di Ragioneria", count=3)
         self.entra("zoe")  # nessun ruolo: non vede il lavoro degli altri
         self.assertEqual(self.client.get("/").context["ferme"], [])
+
+    def test_grafici_e_collegamenti(self):
+        prima, seconda, terza = (self.nuova(oggetto=nome) for nome in ("Sedie", "Carta", "Toner"))
+        Richiesta.objects.filter(pk=prima.pk).update(stato="conclusa")
+        Richiesta.objects.filter(pk=seconda.pk).update(creata=timezone.now() - timedelta(days=400))
+        Attivita.objects.filter(pk=self.aperta(terza).pk).update(creata=timezone.now() - timedelta(days=8))
+        self.entra("admin")
+        risposta = self.client.get("/")
+        self.assertEqual([(f["n"], f["percento"]) for f in risposta.context["stati"]["fette"]], [(2, 67), (1, 33)])
+        self.assertEqual([(f["n"], f["tracciato"]) for f in risposta.context["processi"]["fette"]], [(3, "")])  # una sola: un cerchio
+        self.assertEqual([m["n"] for m in risposta.context["mesi"]], [0, 0, 0, 0, 0, 2])
+        self.assertContains(risposta, '<span class="stato ritardo">1</span>')
+        aperte = {}
+        for grafico in ("stati", "processi"):
+            aperte |= {f["url"]: f["n"] for f in risposta.context[grafico]["fette"]}
+        aperte |= {m["url"]: m["n"] for m in risposta.context["mesi"]} | {risposta.context["collegamenti"]["gestione"][0][1]: 1}
+        for indirizzo, quante in aperte.items():  # ogni elenco contiene proprio le richieste contate
+            self.assertEqual(self.client.get(indirizzo).context["pagina"].paginator.count, quante, indirizzo)
+        due = self.client.get("/richieste/?vista=tutte&stato=in_corso&ferme=1&pagina=1")
+        self.assertEqual([f["senza"] for f in due.context["filtri"]], ["?vista=tutte&ferme=1", "?vista=tutte&stato=in_corso"])
+        for strano in ("stato=x", "processo=x", "processo=²", "mese=2026-13", "mese=x"):
+            self.assertEqual(self.client.get("/richieste/?vista=tutte&" + strano).context["pagina"].paginator.count, 3, strano)
+        for nome, collegamenti, avvii in (("anna", 0, 1), ("bruno", 0, 0), ("zoe", 0, 0)):
+            self.entra(nome)
+            risposta = self.client.get("/")
+            self.assertEqual((len(risposta.context["collegamenti"]["gestione"]), len(risposta.context["avviabili"])), (collegamenti, avvii), nome)
+            self.assertEqual("In cifre" in risposta.content.decode(), nome != "zoe")  # chi non vede richieste non ne vede il numero
+        self.assertNotContains(self.client.get(f"/richieste/?vista=tutte&processo={terza.processo_id}"), terza.processo.nome)
+
+    def test_aspetto_unico_e_sempre_chiaro(self):
+        self.entra("admin")
+        for indirizzo, attuale in (("/", "Dashboard"), ("/amministrazione/", "Amministrazione"), ("/amministrazione/auth/user/", "Amministrazione"),
+                                   ("/amministrazione/lingue/", "Amministrazione")):
+            pagina = self.client.get(indirizzo).content.decode()
+            self.assertRegex(pagina, rf'aria-current="page"\s*>{attuale}', indirizzo)
+            for voce in ("Dashboard", "Richieste", "Tabelle", "Progettazione", "Amministrazione", "Esci"):
+                self.assertIn(f">{voce}<", pagina, indirizzo)
+            self.assertNotRegex(pagina, "theme.js|dark_mode|theme-toggle", indirizzo)
+        radice = Path(__file__).resolve().parent
+        for file in [radice.parent / "pannello.html", *(radice / "static" / "processi").glob("*.css"), *(radice / "static/processi/editor").glob("*.css")]:
+            self.assertNotRegex(file.read_text(encoding="utf-8"), "prefers-color-scheme|color-scheme: light dark", file.name)
+
+    def test_molte_attivita_e_molte_procedure(self):
+        for i in range(10):
+            self.nuova(oggetto=f"Oggetto {i}")
+        self.entra("bruno")
+        self.assertContains(self.client.get("/"), "Mostra le altre 2")
+        torta = cruscotto.torta("Prova", [{"nome": "a", "n": 1, "colore": "c1"}, {"nome": "b", "n": 3, "colore": "c2"}])
+        self.assertEqual([f["tracciato"] for f in torta["fette"]], [
+            "M0 0L0.000 -50.000A50 50 0 0 1 50.000 -0.000Z", "M0 0L50.000 -0.000A50 50 0 1 1 -0.000 -50.000Z"])
+        origine = Processo.objects.first()
+        for i in range(5):
+            [altro] = Processo.objects.bulk_create([Processo(codice=f"altro{i}", nome=f"Altro {i}", ruolo_avvio=origine.ruolo_avvio)])
+            Richiesta.objects.filter(titolo=f"Oggetto {i}").update(processo=altro)
+        torta = cruscotto.per_processo(Richiesta.objects.all())
+        self.assertEqual([(f["n"], f["colore"]) for f in torta["fette"]], [(5, "c1"), (1, "c2"), (1, "c3"), (1, "c4"), (2, "altre")])
+        self.assertEqual(torta["fette"][-1]["nome"], "Altre 2 procedure")
 
     def test_visibilita_e_allegati(self):
         file = SimpleUploadedFile("preventivo è.pdf", b"contenuto")

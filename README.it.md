@@ -8,10 +8,11 @@ Funziona su **Windows e Linux** in un `venv`, senza Docker, con SQLite o Postgre
 
 Le immagini mostrano l'interfaccia in inglese.
 
-![La pagina «Da fare», con le attività in attesa](docs/immagini/cruscotto.png)
+![La Dashboard, con le attività in attesa e i grafici](docs/immagini/cruscotto.png)
 
 ## Che cosa fa
 
+- **Dashboard:** prima le attività da svolgere, poi i collegamenti rapidi secondo il ruolo e i grafici cliccabili, fra cui le richieste per stato e per procedura.
 - **Editor dei processi:** disegno BPMN con corsie, attività e bivi. Le modifiche restano in bozza finché non si pubblicano.
 - **Editor dei moduli:** testi, date, importi, scelte, tabelle con righe, campi calcolati, liste e allegati multipli.
 - **A che punto è:** ogni richiesta mostra il disegno del processo, con i passaggi fatti e il punto in cui si trova adesso.
@@ -59,7 +60,7 @@ La guida completa è in [LEGGIMI.md](LEGGIMI.md): uso in rete, copie, posta, agg
 
 ## Stato del progetto
 
-La versione attuale è la 1.12.1. Le novità di ogni versione sono in [CHANGELOG.it.md](CHANGELOG.it.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
+La versione attuale è la 1.13.0. Le novità di ogni versione sono in [CHANGELOG.it.md](CHANGELOG.it.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
 
 ## Sviluppo
 
