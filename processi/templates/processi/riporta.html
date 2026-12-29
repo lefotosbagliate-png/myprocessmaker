@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load processi_tag %}
+{% block titolo %}Riporta a «{{ attivita.nome }}»{% endblock %}
+{% block contenuto %}
+<p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
+<h1>Riporta a «{{ attivita.nome }}»</h1>
+<form method="post" class="modulo">{% csrf_token %}
+<p>L'attività torna da svolgere{% if attivita.ruolo %} per il ruolo {{ attivita.ruolo }}{% else %} per {{ richiesta.richiedente|persona }}{% endif %}, con i dati di prima già scritti nel modulo. Da lì il processo riparte.</p>
+{% if richiesta.stato != "in_corso" %}<p><strong>La richiesta è {{ richiesta.get_stato_display|lower }}: tornerà in corso.</strong></p>{% endif %}
+{% if da_rifare %}<p>Andranno rifatti anche questi passaggi, già completati:</p><ul>{% for a in da_rifare %}<li>{{ a.nome }}{% if a.esito %}: {{ a.esito }}{% endif %} ({{ a.completata_da|persona }})</li>{% endfor %}</ul>{% endif %}
+{% if da_togliere %}<p>Non saranno più da svolgere, finché il processo non ci arriva di nuovo:</p><ul>{% for a in da_togliere %}<li>{{ a.nome }}, in attesa di {{ a.in_attesa_di }}</li>{% endfor %}</ul>{% endif %}
+<p>Lo storico, gli allegati e i documenti già generati restano. Le email già partite non si possono richiamare.</p>
+<div class="campo"><label for="motivo">Motivo <span class="tenue">(facoltativo)</span></label><textarea id="motivo" name="motivo" rows="3" maxlength="2000"></textarea><p class="tenue">Si legge nello storico della richiesta.</p></div>
+<div class="azioni"><button>Riporta a questo passo</button><a class="bottone secondario" href="{{ richiesta.get_absolute_url }}">Lascia com'è</a></div>
+</form>
+{% endblock %}

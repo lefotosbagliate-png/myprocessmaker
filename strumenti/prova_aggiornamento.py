@@ -20,11 +20,14 @@ c = Client(headers={"host": "localhost"}); c.force_login(get_user_model().object
 pagine = ["/", "/richieste/?vista=tutte", "/tabelle/", "/progettazione/", "/amministrazione/"] + [f"/richieste/{r.pk}/" for r in Richiesta.objects.all()]
 for p in pagine:
     r = c.get(p); assert r.status_code == 200, (p, r.status_code)
+disegni = 0
+for x in Richiesta.objects.all():
+    r = c.get(f"/richieste/{x.pk}/disegno/"); assert r.status_code == 200 and "bpmn" in r.json(), (x.pk, r.content[:200]); disegni += 1
 aperte = 0
 for a in Attivita.objects.aperte():
     if a.assegnata_a_id:
         c.force_login(a.assegnata_a); r = c.get(f"/attivita/{a.pk}/"); assert r.status_code in (200, 302), a.pk; aperte += 1
-print("PAGINE", len(pagine), "ATTIVITA", aperte)
+print("PAGINE", len(pagine), "ATTIVITA", aperte, "DISEGNI", disegni)
 '''
 
 

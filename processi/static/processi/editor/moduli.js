@@ -163,6 +163,7 @@ export class Moduli {
     avviso.textContent = risposta.errore ?? "";
     if (risposta.errore) return;
     modulo.innerHTML = risposta.html;
+    modulo.classList.toggle("piena", this.scheda.larghezza === "piena");
     modulo.onclick = (e) => { if (!e.target.closest("[data-nome]")) this.scegli(null); };
     for (const c of modulo.querySelectorAll("input, textarea, select, button, a")) c.tabIndex = -1;
     const blocchi = [...modulo.querySelectorAll("[data-nome]")];
@@ -465,6 +466,9 @@ export class Moduli {
   schedaAttivita() {
     const s = this.scheda, { ruolo } = this.attivitaCorrente, altre = this.disegno.attivita().filter((a) => a.id !== this.attiva);
     const pezzi = [el("h2", {}, "Schermata"),
+      riga("Larghezza del modulo", menu([["normale", "Normale"], ["piena", "Tutto lo schermo"]], s.larghezza ?? "normale", (v) => this.modifica(() => {
+        if (v === "piena") s.larghezza = v; else delete s.larghezza;
+      })), "A tutto schermo i dati già inseriti e lo storico vanno sotto il modulo. Utile con tabelle di molte colonne."),
       this.testo(s, "istruzioni", "Istruzioni per chi la svolge", { lungo: true }),
       this.testo(s, "pulsante", "Testo del pulsante", { placeholder: "Completa", maxLength: 60 }),
       riga("Dati già inseriti da mostrare", menu([["tutti", "Tutti"], ["alcuni", "Solo quelli scelti"]], s.dati_visibili ? "alcuni" : "tutti", (v) => this.modifica(() => {

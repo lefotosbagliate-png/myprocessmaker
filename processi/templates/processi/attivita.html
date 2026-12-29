@@ -1,14 +1,18 @@
 {% extends "base.html" %}{% load static processi_tag %}
 {% block titolo %}{{ attivita.nome }}{% endblock %}
-{% block testa %}<script type="module" src="{% static 'processi/tabelle.js' %}"></script>{% endblock %}
+{% block testa %}<script type="module" src="{% static 'processi/tabelle.js' %}"></script><script type="module" src="{% static 'processi/documenti.js' %}"></script><link rel="stylesheet" href="{% static 'processi/vendor/bpmn-js/diagram-js.css' %}"><link rel="stylesheet" href="{% static 'processi/vendor/bpmn-js/bpmn-js.css' %}"><script type="module" src="{% static 'processi/percorso.js' %}"></script>{% endblock %}
+{% block classe %}{% if attivita.a_tutto_schermo %}largo{% endif %}{% endblock %}
 {% block contenuto %}
 <p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
 <h1>{{ attivita.nome }}</h1>
-<div class="colonne">
-<form method="post" enctype="multipart/form-data" class="modulo" novalidate data-massimo-file="{{ limiti.file }}" data-massimo-tutti="{{ limiti.tutti }}" data-massimo-quanti="{{ limiti.quanti }}">{% csrf_token %}
-{% include "processi/_campi.html" with scheda=attivita.scheda %}</form>
-{% if storico %}<aside>
+{% if ritorno %}<p class="messaggio warning">{{ ritorno.autore|persona }} ha riportato la richiesta a questo passaggio, {{ ritorno.quando|date:"j F Y, H:i"|lower }}. I dati di prima sono già nel modulo.{% if ritorno.motivo %} Motivo: {{ ritorno.motivo }}{% endif %}</p>{% endif %}
+<details class="dove"><summary>A che punto è la richiesta: mostra il disegno del processo</summary>
+{% include "processi/_disegno.html" %}</details>
 {% include "processi/_documenti.html" %}
+<div class="colonne{% if attivita.a_tutto_schermo %} una{% endif %}">
+<form method="post" enctype="multipart/form-data" class="modulo" novalidate data-massimo-file="{{ limiti.file }}" data-massimo-tutti="{{ limiti.tutti }}" data-massimo-quanti="{{ limiti.quanti }}">{% csrf_token %}
+{% include "processi/_campi.html" %}</form>
+{% if storico %}<aside>
 {% if not attivita.scheda.ripropone %}{% righe_dati richiesta.moduli richiesta.dati None attivita.scheda.dati_visibili as righe %}{% if righe %}<h2>Dati della richiesta</h2>
 <dl>{% for etichetta, valore in righe %}<dt>{{ etichetta }}</dt><dd>{{ valore|mostra }}</dd>{% endfor %}</dl>{% endif %}{% endif %}
 {% include "processi/_storico.html" %}</aside>{% endif %}

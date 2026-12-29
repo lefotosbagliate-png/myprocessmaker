@@ -1,0 +1,30 @@
+<p>È un programma a parte: si avvia con <code>pannello.bat</code>, o <code>./pannello.sh</code> su Linux, e funziona anche se MyProcessMaker è fermo o non parte. Si apre nel browser del server; dagli altri computer si usa solo dopo aver scelto una password, come spiegato sotto.</p>
+<dl>
+<dt>Controllare</dt><dd>Per l'ambiente effettivo e per quello di prova dice se archivio, processi, allegati, email, certificato e copie sono a posto. Il segno rosso indica che cosa non va, quello giallo che cosa conviene guardare. «Ricontrolla» ripete le verifiche.</dd>
+<dt>Avviare e fermare</dt><dd>«Avvia», «Riavvia» e «Ferma» valgono solo per l'ambiente del riquadro, anche se era stato avviato con <code>avvia.bat</code> o <code>prova.bat</code>. Con le impostazioni iniziali i due ambienti usano la stessa porta: per avviarne uno il pannello propone di fermare l'altro. Con porte diverse possono stare avviati insieme.</dd>
+<dt>Primo avvio</dt><dd>«Installa le librerie» prepara ciò che manca; poi il pannello chiede nome e password dell'amministratore.</dd>
+<dt>Copie e ripristini</dt><dd>«Fai una copia adesso» si può usare anche con il programma avviato. «Ripristina» chiede conferma, ferma il programma, mette da parte i dati attuali, rimette quelli della copia e riavvia. Le copie di prova non si ripristinano sull'ambiente effettivo.</dd>
+<dt>Se un'operazione non riesce</dt><dd>Il motivo compare in alto. I messaggi restano in <code>pannello.log</code> e <code>avvio.log</code>, nella cartella dei dati.</dd>
+</dl>
+<h3>Usarlo da un altro computer</h3>
+<ol>
+<li>Sul server avvia il pannello e, in «Uso dagli altri computer», scegli una password e premi «Attiva». È diversa da quelle di MyProcessMaker, perché il pannello deve funzionare anche quando il programma è fermo.</li>
+<li>Se il firewall di Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio, non da quella pubblica. Se non lo chiede e il pannello non si apre, usa il comando scritto in fondo al riquadro.</li>
+<li>Sull'altro computer apri l'indirizzo scritto nel riquadro, per esempio <code>https://server-ufficio:8008/</code>, e scrivi la password. La prima volta il browser può avvisare che non riconosce il certificato.</li>
+</ol>
+<p>Dagli altri computer si fa tutto, tranne cambiare la password e disattivare l'accesso. L'accesso resta attivo ogni volta che riapri il pannello sul server, e scade dopo due ore senza comandi. Dopo cinque password sbagliate quel computer deve aspettare, sempre di più a ogni errore; dal server si entra comunque. Accessi ed errori sono annotati in <code>dati/pannello/accessi.log</code>.</p>
+<p>L'ambiente di prova si avvia anche da lontano, ma si apre solo dal server.</p>
+<h3>Certificato di cifratura</h3>
+<p>Il riquadro «Certificato di cifratura» dice quale certificato si usa, fino a quando vale e per quali nomi del server.</p>
+<dl>
+<dt>Scarica per i PC</dt><dd>Dà il file da installare sui computer dei colleghi perché il browser non mostri più l'avviso. I passaggi sono in «Come si installa sui PC».</dd>
+<dt>Crea un certificato nuovo</dt><dd>Serve se cambiano i nomi del server o se quello attuale sta per scadere. Scrivi i nomi con cui i PC aprono il server: finiscono anche in <code>impostazioni.ini</code>.</dd>
+<dt>Carica il certificato dell'ente</dt><dd>Accetta un file .pfx con la sua password, oppure un file .crt, .cer o .pem con la chiave. Prima di usarlo controlla scadenza, chiave e tipo; se qualcosa non va resta quello attuale. Conserva anche il file originale: le copie di sicurezza non lo contengono.</dd>
+<dt>Torna a quello del programma</dt><dd>Smette di usare quello dell'ente, senza cancellarne i file.</dd>
+</dl>
+<p>Il pannello usa subito il certificato nuovo; il programma dopo un riavvio dell'ambiente effettivo. I certificati di prima non vengono cancellati.</p>
+<h3>Porte di lavoro</h3>
+<p>All'inizio il programma e l'ambiente di prova usano la porta 8000, il pannello la 8008. Per cambiarle avvia <code>porte.bat</code>, o <code>./porte.sh</code> su Linux, e scrivi i nuovi numeri; in un comando solo: <code>porte.bat 8000 8008</code>. Lo script rifiuta una porta già occupata e due porte uguali per programma e pannello. Il cambio vale dopo aver riavviato il programma e riaperto il pannello. Ricordati di avvisare i colleghi e di aggiornare il firewall.</p>
+<h3>La finestra del pannello</h3>
+<p>Tieni aperta sul server la finestra nera finché usi il pannello, anche da un altro computer. Chiuderla non ferma MyProcessMaker, che però va riavviato dopo aver spento il computer o chiuso la sessione di Windows.</p>
+<p>Prima di aggiornare il programma fermalo dal pannello; dopo l'aggiornamento chiudi e riapri il pannello.</p>

@@ -54,13 +54,15 @@ def _momento(valore):
 
 
 def _stato_attivita(a):
+    if a.superata_da_id:
+        return "Annullata"
     if a.completata_il:
         return "Completata"
     return "Da fare" if a.richiesta.stato == Richiesta.Stato.IN_CORSO else "Non svolta"
 
 
 def _giorni(a):
-    fine = a.completata_il or (timezone.now() if a.richiesta.stato == Richiesta.Stato.IN_CORSO else a.richiesta.aggiornata)
+    fine = a.completata_il or (a.superata_da.quando if a.superata_da_id else None) or (timezone.now() if a.richiesta.stato == Richiesta.Stato.IN_CORSO else a.richiesta.aggiornata)
     return max((timezone.localdate(fine) - timezone.localdate(a.creata)).days, 0)
 
 
@@ -275,19 +277,19 @@ class Prospetto:
                 elenco = elenco.filter(stato=self.stato)
             if any(c.chiave == "r:attesa" for c in self.scelte):
                 elenco = elenco.prefetch_related(Prefetch(
-                    "attivita", Attivita.objects.filter(completata_il=None).select_related("assegnata_a", "ruolo").defer("dati"),
+                    "attivita", Attivita.objects.filter(completata_il=None, superata_da=None).select_related("assegnata_a", "ruolo").defer("dati"),
                     to_attr="aperte"))
         else:
             elenco = Attivita.objects.filter(
                 richiesta__in=self.richieste.filter(processo=self.processo).order_by().values("pk")).select_related(
-                "richiesta__richiedente", "ruolo", "assegnata_a", "completata_da").defer(
+                "richiesta__richiedente", "ruolo", "assegnata_a", "completata_da", "superata_da").defer(
                 "richiesta__moduli", "richiesta__flusso").order_by("-creata", "-pk")
             if self.vista != TUTTE:
                 elenco = elenco.filter(codice=self.vista)
             if self.stato == "da_fare":
-                elenco = elenco.filter(completata_il=None, richiesta__stato=Richiesta.Stato.IN_CORSO)
+                elenco = elenco.filter(completata_il=None, superata_da=None, richiesta__stato=Richiesta.Stato.IN_CORSO)
             elif self.stato:
-                elenco = elenco.exclude(completata_il=None)
+                elenco = elenco.exclude(completata_il=None).filter(superata_da=None)
         if self.dal:
             elenco = elenco.filter(creata__date__gte=self.dal)
         if self.al:
@@ -306,7 +308,7 @@ class Prospetto:
         self.allegati.clear()
         if campi:
             for attivita, richiesta, campo, nome in Allegato.objects.filter(
-                    campo__in=campi, attivita__richiesta__in=self.richieste.filter(processo=self.processo).order_by().values("pk")
+                    tolto_da=None, campo__in=campi, attivita__richiesta__in=self.richieste.filter(processo=self.processo).order_by().values("pk")
             ).order_by("pk").values_list("attivita", "attivita__richiesta", "campo", "nome"):
                 self.allegati.setdefault(("a", attivita, campo), []).append(nome)
                 self.allegati.setdefault(("r", richiesta, campo), []).append(nome)

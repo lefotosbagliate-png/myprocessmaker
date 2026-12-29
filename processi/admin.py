@@ -5,8 +5,9 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 
 from . import posta
+from .forms import ModuloAssegnazione
 from .models import AccountPosta, Attivita, Elenco, Email, Parametro, Processo, Richiesta
-from .motore import avvisa_incaricato, incompatibilita
+from .motore import avvisa_incaricato
 
 
 class ModuloProcesso(forms.ModelForm):
@@ -166,37 +167,6 @@ class RichiestaAdmin(SolaLettura):
         return False
 
 
-class ModuloAssegnazione(forms.ModelForm):
-    forza = forms.BooleanField(
-        label="Forza l'assegnazione", required=False,
-        help_text="Assegna l'attività anche se le regole del processo lo vietano. Resta scritto nello storico della richiesta.")
-
-    class Meta:
-        model = Attivita
-        fields = ["assegnata_a"]
-        help_texts = {"assegnata_a": "Può svolgerla anche se non ha il ruolo richiesto. Vale solo per questa attività."}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["forza"].initial = bool(self.instance.regola_ignorata)
-
-    def clean(self):
-        puliti = super().clean()
-        persona = puliti.get("assegnata_a")
-        motivo = persona and incompatibilita(self.instance, persona)
-        if motivo and not puliti.get("forza"):
-            self.add_error("assegnata_a", f"Le regole del processo lo vietano. Per chi la riceve vale: «{motivo}» "
-                                          "Se vuoi assegnarla lo stesso, spunta «Forza l'assegnazione».")
-        self.instance.regola_ignorata = (motivo or "")[:300]
-        return puliti
-
-    def clean_assegnata_a(self):
-        persona = self.cleaned_data["assegnata_a"]
-        if persona is None and self.instance.ruolo_id is None:
-            raise ValidationError("Questa attività non ha un ruolo: scegli una persona.")
-        return persona
-
-
 @admin.register(Attivita)
 class AttivitaAdmin(SolaLettura):
     """Serve a passare un'attività aperta a un'altra persona, per esempio in caso di assenza."""
@@ -208,7 +178,8 @@ class AttivitaAdmin(SolaLettura):
     readonly_fields = ["richiesta", "nome", "ruolo", "completata_da", "completata_il"]
 
     def has_change_permission(self, request, obj=None):
-        return super().has_change_permission(request, obj) and (obj is None or obj.completata_il is None)
+        return super().has_change_permission(request, obj) and (
+            obj is None or obj.completata_il is None and obj.superata_da_id is None)
 
     def save_model(self, request, obj, form, change):
         obj.assegnata_da = request.user if obj.assegnata_a_id else None

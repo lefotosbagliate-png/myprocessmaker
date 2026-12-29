@@ -43,7 +43,7 @@ TIPI_CAMPO = TIPI_DATO | {"titolo", "testo_fisso"}
 TIPI_PARAMETRO = {"testo", "numero", "importo"}
 CHIAVI_ATTIVITA = {
     "campi", "al_richiedente", "non_richiedente", "diverso_da", "annullabile", "ripropone", "campo_esito",
-    "istruzioni", "pulsante", "dati_visibili", "modificabili",
+    "istruzioni", "pulsante", "dati_visibili", "modificabili", "larghezza",
 }
 CORREGGIBILI = set(TIPI_DATO) - ALLEGATI  # un allegato si aggiunge, non si corregge
 DATI_FISSI = {
@@ -450,6 +450,8 @@ def controlla_scheda(scheda, codice=None):
     for chiave in ("istruzioni", "pulsante"):
         if not isinstance(scheda.get(chiave, ""), str) or len(scheda.get(chiave, "")) > 2000:
             _errore("Istruzioni e pulsante devono essere testi.", codice)
+    if scheda.get("larghezza", "piena") != "piena":
+        _errore("La larghezza del modulo non è valida.", codice)
     for chiave in ("diverso_da", "dati_visibili", "modificabili"):
         if not isinstance(scheda.get(chiave, []), list) or not all(isinstance(v, str) for v in scheda.get(chiave, [])):
             _errore(f"«{chiave}» deve essere un elenco di nomi.", codice)

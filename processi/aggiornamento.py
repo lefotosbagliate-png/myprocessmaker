@@ -8,7 +8,6 @@ vecchi. Se qualcosa non riesce, l'archivio resta com'era.
 import hashlib
 import json
 import os
-import socket
 import sqlite3
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from django.db import DatabaseError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
 
-from . import backup
+from . import backup, in_funzione
 from .versione import VERSIONE, numeri
 
 # Dati che una versione cambia apposta: ("processi.Modello", "colonna"), oppure (…, None) per una tabella tolta.
@@ -31,13 +30,15 @@ class ErroreAggiornamento(Exception):
 
 
 def in_uso():
-    """Vero se il programma è avviato."""
-    indirizzo = "127.0.0.1" if settings.INDIRIZZO in ("0.0.0.0", "::") else settings.INDIRIZZO
-    try:
-        socket.create_connection((indirizzo, settings.PORTA), 2).close()
-    except OSError:
+    """Vero se il programma è avviato, anche su una porta diversa da quella scritta adesso nelle impostazioni."""
+    mio = in_funzione.leggi(settings.DATI_DIR)
+    if mio and in_funzione.interroga(mio):
+        return True
+    if not in_funzione.porta_occupata(settings.INDIRIZZO, settings.PORTA):
         return False
-    return True
+    # Sulla stessa porta può esserci l'altro ambiente, che non usa questi dati.
+    altro = in_funzione.leggi(settings.BASE_DIR / ("dati" if settings.PROVA else "dati-prova"))
+    return not (altro and altro["porta"] == settings.PORTA and in_funzione.interroga(altro))
 
 
 def versione_dei_dati():

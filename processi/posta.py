@@ -373,7 +373,7 @@ def _destinatari(email, richiesta, dati, attivita, incaricati):
         elif tipo == "incaricato":
             persone += incaricati
         elif tipo == "svolta":
-            fatte = [x for x in richiesta.attivita.all() if x.codice == resto and x.completata_il]
+            fatte = [x for x in richiesta.attivita.all() if x.codice == resto and x.completata_il and not x.superata_da_id]
             if fatte:
                 persone.append(max(fatte, key=lambda x: x.completata_il).completata_da)
         elif tipo == "ruolo":
@@ -415,7 +415,7 @@ def prepara_email(richiesta, momento, utente, dati, attivita=None, incaricati=()
     account = {a.pk: a for a in AccountPosta.objects.filter(attivo=True)}
     predefinito = next((a for a in account.values() if a.predefinito), None)
     ultimi = {}
-    for fatta in richiesta.attivita.prefetch_related("documenti"):
+    for fatta in richiesta.attivita.filter(superata_da=None).prefetch_related("documenti"):
         for documento in fatta.documenti.all():
             ultimi[documento.codice] = max(documento, ultimi.get(documento.codice, documento), key=lambda d: d.pk)
     for email in previste:

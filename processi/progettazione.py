@@ -31,6 +31,7 @@ from .models import (
 )
 from .posta import oggetto, testo_html
 from .stampa import crea_pdf, ogni_valore
+from .word import TIPO_DOCX, crea_docx
 
 BPMN_VUOTO = """<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="definizioni" targetNamespace="http://bpmn.io/schema/bpmn">
@@ -336,7 +337,7 @@ def anteprima(request):
 @require_POST
 @progettista
 def anteprima_documento(request):
-    """Crea il PDF della bozza, con le etichette al posto dei dati."""
+    """Crea il PDF o il Word della bozza, con le etichette al posto dei dati."""
     corpo = _corpo(request)
     documento = corpo.get("documento")
     try:
@@ -344,6 +345,8 @@ def anteprima_documento(request):
         controlla_immagini({"documenti": [documento]})
     except DefinizioneNonValida as errore:
         return _errore_definizione(errore)
+    if corpo.get("formato") == "word":
+        return HttpResponse(crea_docx(documento, _etichette(corpo)), content_type=TIPO_DOCX)
     return HttpResponse(crea_pdf(documento, _etichette(corpo)), content_type="application/pdf")
 
 

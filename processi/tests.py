@@ -1,4 +1,6 @@
+import base64
 import copy
+import http.client
 import json
 import os
 import re
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import zipfile
 from datetime import timedelta
 from io import BytesIO, StringIO
@@ -27,17 +30,19 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from lxml import etree
+from docx import Document
 from PIL import Image
 
-from . import aggiornamento, aiuto, backup, esempi, formule, https, motore, posta, prospetti, scambio
+from . import aggiornamento, aiuto, backup, esempi, formule, https, in_funzione, motore, posta, prospetti, scambio
 from .definizione import TIPI_CAMPO, DefinizioneNonValida, esamina
-from .formati import leggi_importo, leggi_tabella, scrivi_importo
+from .formati import ValoreTabella, leggi_importo, leggi_tabella, scrivi_importo
 from .management.commands import dati_prova, prepara
-from .models import AccountPosta, Allegato, Attivita, Bozza, Documento, Elenco, Email, ImmagineDocumento, Parametro, Processo, Richiesta, Versione
+from .models import AccountPosta, Allegato, Attivita, Bozza, Documento, Elenco, Email, ImmagineDocumento, Intervento, Parametro, Processo, Richiesta, Versione
 from .novita import NOVITA
 from .stampa import crea_pdf, valori_richiesta
 from .urls import urlpatterns
 from .versione import VERSIONE, numeri
+from .word import crea_docx
 
 DEFINIZIONI = Path(__file__).parent / "definizioni"
 BPMN = (DEFINIZIONI / "richiesta_acquisto.bpmn").read_text(encoding="utf-8")
@@ -549,6 +554,63 @@ class ProcessoTest(ProcessoTestBase):
         self.assertContains(self.client.get(richiesta.get_absolute_url()), "forzando la regola", count=2)
         self.assertEqual(self.aperta(richiesta).codice, "conferma_importo")
 
+    def test_riassegna_dalla_pagina_della_richiesta(self):
+        richiesta = self.nuova(importo_cent="6.000,00")
+        attivita = self.aperta(richiesta)
+        indirizzo, id_ = f"/attivita/{attivita.pk}/riassegna/", {u.username: u.pk for u in User.objects.all()}
+        for nome in ("anna", "bruno"):
+            self.entra(nome)
+            self.assertNotContains(self.client.get(richiesta.get_absolute_url()), "Riassegna")
+            self.assertEqual(self.client.get(indirizzo).status_code, 403)
+            self.assertEqual(self.client.post(indirizzo, {"assegnata_a": id_[nome]}).status_code, 403)
+        self.entra("admin")
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), indirizzo)
+        self.assertContains(self.client.get(indirizzo), '<optgroup label="Con il ruolo Ragioneria">')
+        self.assertRedirects(self.client.post(indirizzo, {"assegnata_a": id_["dario"]}), richiesta.get_absolute_url())
+        attivita = self.aperta(richiesta)
+        self.assertEqual((attivita.assegnata_a.username, attivita.assegnata_da.username), ("dario", "admin"))
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "Assegnata da admin")
+        self.assertContains(self.client.post(indirizzo, {"assegnata_a": id_["dario"]}, follow=True), "non è cambiata")
+        self.client.post(indirizzo, {"assegnata_a": ""})  # di nuovo a chi ha il ruolo
+        attivita = self.aperta(richiesta)
+        self.assertEqual((attivita.assegnata_a, attivita.assegnata_da), (None, None))
+        # Passa da una persona all'altra anche quando qualcuno l'ha già presa in carico.
+        motore.prendi_in_carico(attivita, User.objects.get(username="bruno"))
+        self.client.post(indirizzo, {"assegnata_a": id_["dario"]})
+        self.entra("bruno")
+        self.assertRedirects(self.client.get(indirizzo.replace("riassegna/", "")), richiesta.get_absolute_url())
+        self.passo(richiesta, "dario", "verifica_copertura", copertura="presente")
+        self.entra("admin")
+        self.assertContains(self.client.get(indirizzo, follow=True), "ancora da svolgere")
+        # Una regola che lo vieta ferma l'assegnazione, finché non si forza.
+        attivita = self.aperta(richiesta)
+        indirizzo = f"/attivita/{attivita.pk}/riassegna/"
+        risposta = self.client.post(indirizzo, {"assegnata_a": id_["anna"]})
+        self.assertContains(risposta, "approvare una tua richiesta")
+        self.assertContains(risposta, "in attesa di Responsabile")
+        self.assertIsNone(self.aperta(richiesta).assegnata_a)
+        with self.assertRaises(motore.OperazioneNonValida):
+            motore.riassegna(attivita, User.objects.get(username="admin"), User.objects.get(username="anna"))
+        self.client.post(indirizzo, {"assegnata_a": id_["anna"], "forza": "on"})
+        self.assertIn("approvare", self.aperta(richiesta).regola_ignorata)
+        self.passo(richiesta, "anna", "decisione", esito="approva")
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "forzando la regola")
+
+    def test_riassegna_un_attivita_senza_ruolo_e_chi_non_e_attivo(self):
+        self.entra("anna")
+        self.client.post(f"/richieste/nuova/{self.processo.pk}/")
+        richiesta = Richiesta.objects.latest("pk")
+        attivita = self.aperta(richiesta)
+        self.assertIsNone(attivita.ruolo)
+        User.objects.filter(username="zoe").update(is_active=False)
+        self.entra("admin")
+        indirizzo = f"/attivita/{attivita.pk}/riassegna/"
+        for scelta in ("", User.objects.get(username="zoe").pk):
+            self.assertEqual(self.client.post(indirizzo, {"assegnata_a": scelta}).status_code, 200)
+        self.assertEqual(self.aperta(richiesta).assegnata_a.username, "anna")
+        self.client.post(indirizzo, {"assegnata_a": User.objects.get(username="bruno").pk})
+        self.assertEqual(self.aperta(richiesta).assegnata_a.username, "bruno")
+
     def test_forzatura_vale_solo_per_quella_persona(self):
         richiesta = self.nuova(importo_cent="6.000,00")
         self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
@@ -899,9 +961,89 @@ class DocumentiTest(ProcessoTestBase):
         risposta = self.client.get(f"{indirizzo}pdf/?scarica")
         self.assertIn(f'attachment; filename="Ordine_di_acquisto_{richiesta.pk}.pdf"', risposta["Content-Disposition"])
         self.assertTrue(b"".join(risposta.streaming_content))
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), f"{indirizzo}word/")
+        self.assertContains(self.client.get(indirizzo), f"{indirizzo}word/")
+        risposta = self.client.get(f"{indirizzo}word/")
+        self.assertIn(f'attachment; filename="Ordine_di_acquisto_{richiesta.pk}.docx"', risposta["Content-Disposition"])
+        word = Document(BytesIO(b"".join(risposta.streaming_content)))
+        testo = "\n".join([p.text for p in word.paragraphs] + [c.text for t in word.tables for r in t.rows for c in r.cells])
+        self.assertIn("1.180,50 €", testo)
         self.entra("dario")  # non ha a che fare con questa richiesta
-        for fine in ("", "pdf/"):
+        for fine in ("", "pdf/", "word/"):
             self.assertEqual(self.client.get(indirizzo + fine).status_code, 404)
+
+    def test_chi_svolge_i_passi_seguenti_vede_tutti_i_documenti(self):
+        self.pubblica(self.documento(), self.documento(nome="esito", titolo="Esito della verifica", dopo="verifica_copertura"))
+        richiesta = self.nuova()
+        self.entra("bruno")
+        verifica = self.aperta(richiesta)
+        self.client.post(f"/attivita/{verifica.pk}/prendi/")
+        risposta = self.client.get(f"/attivita/{verifica.pk}/")
+        self.assertContains(risposta, "Visualizza</a>", 1)
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        # Vale anche per chi non c'entrava e riceve l'attività dall'amministratore.
+        decisione, dario = self.aperta(richiesta), User.objects.get(username="dario")
+        primo = Documento.objects.earliest("pk")
+        self.entra("dario")
+        self.assertEqual(self.client.get(f"/documenti/{primo.pk}/pdf/").status_code, 404)
+        Attivita.objects.filter(pk=decisione.pk).update(assegnata_a=dario, ruolo=None)
+        pagina = self.client.get(f"/attivita/{decisione.pk}/").content.decode()
+        self.assertEqual(Documento.objects.count(), 2)
+        for documento in Documento.objects.all():
+            self.assertLess(pagina.index(f'data-pdf="/documenti/{documento.pk}/pdf/"'), pagina.index("<form method=\"post\" enctype"))
+            for fine in ("", "pdf/", "word/"):
+                risposta = self.client.get(f"/documenti/{documento.pk}/{fine}")
+                self.assertEqual(risposta.status_code, 200)
+                self.assertTrue(b"".join(risposta))  # letto fino in fondo, il file si chiude
+
+    def test_i_documenti_creati_prima_restano_solo_pdf(self):
+        self.pubblica(self.documento())
+        richiesta = self.nuova()
+        Documento.objects.update(word="")
+        indirizzo = f"/documenti/{Documento.objects.get().pk}/"
+        for pagina in (richiesta.get_absolute_url(), indirizzo):
+            risposta = self.client.get(pagina)
+            self.assertContains(risposta, "Scarica PDF")
+            self.assertNotContains(risposta, "Scarica Word")
+        self.assertEqual(self.client.get(f"{indirizzo}word/").status_code, 404)
+
+    def test_word(self):
+        def testo(valore, *stili):
+            return {"type": "text", "text": valore, "marks": [{"type": s} for s in stili]}
+
+        def paragrafo(*contenuto):
+            return {"type": "paragraph", "attrs": {"textAlign": "center"}, "content": list(contenuto)}
+
+        def cella(*contenuto, tipo="tableCell", **attributi):
+            return {"type": tipo, "attrs": attributi, "content": list(contenuto)}
+        righe = {"type": "campo", "attrs": {"chiave": "campo:righe"}}
+        voce = {"type": "listItem", "content": [paragrafo(testo("Voce"))]}
+        documento = self.documento(
+            {"type": "heading", "attrs": {"level": 2}, "content": [testo("Titolo")]},
+            paragrafo(testo("Neretto \x00\ud800", "bold", "underline"), {"type": "hardBreak"}, testo("a & <b>\tb")), paragrafo(),
+            {"type": "orderedList", "attrs": {"start": 4}, "content": [voce, voce]}, {"type": "orderedList", "content": [voce]},
+            {"type": "horizontalRule"}, {"type": "interruzione"}, paragrafo(testo("Prima"), righe, testo("dopo")),
+            {"type": "table", "content": [
+                {"type": "tableRow", "content": [cella(paragrafo(testo("A")), tipo="tableHeader", colspan=2)]},
+                {"type": "tableRow", "content": [cella(paragrafo(righe)), cella(paragrafo(testo("C")), paragrafo(testo("D")))]}]},
+            intestazione="Comune \x01di Prova", pie="Ufficio", orientamento="orizzontale", carattere="serif", corpo=12, margine=15)
+        valore = ValoreTabella([("Descrizione", False), ("Importo", True)], [["Penne", "12,00 €"]], ["", "12,00 €"])
+        word = Document(BytesIO(crea_docx(documento, {"campo:righe": valore})))
+        testi = [p.text for p in word.paragraphs]
+        self.assertEqual([t for t in testi if t.strip()], ["Titolo", "Neretto \na & <b>    b", "Voce", "Voce", "Voce", "Prima", "dopo"])
+        self.assertEqual(word.paragraphs[0].style.name, "Heading 2")
+        self.assertTrue(word.paragraphs[1].runs[0].bold and word.paragraphs[1].runs[0].underline)
+        numeri = [p._p.pPr.numPr.numId.val for p in word.paragraphs if p._p.pPr is not None and p._p.pPr.numPr is not None]
+        self.assertEqual((len(numeri), len(set(numeri))), (3, 2))  # il secondo elenco riparte da capo
+        compilata, disegnata = word.tables
+        self.assertEqual([[c.text for c in r.cells] for r in compilata.rows],
+                         [["Descrizione", "Importo"], ["Penne", "12,00 €"], ["", "12,00 €"]])
+        self.assertEqual([disegnata.cell(0, 1).text, disegnata.cell(1, 1).text], ["A", "C\nD"])
+        self.assertEqual(disegnata.cell(1, 0).tables[0].cell(1, 0).text, "Penne")
+        pagina = word.sections[0]
+        self.assertGreater(pagina.page_width, pagina.page_height)
+        self.assertEqual((pagina.header.paragraphs[0].text, pagina.footer.paragraphs[0].text), ("Comune di Prova", "Ufficio\tPagina 1 di 1"))
+        self.assertEqual((word.styles["Normal"].font.name, word.styles["Normal"].font.size.pt), ("Times New Roman", 12))
 
     def test_valori_dei_dati(self):
         richiesta = self.nuova(oggetto="Sedie & <b>tavoli</b>")
@@ -932,8 +1074,11 @@ class DocumentiTest(ProcessoTestBase):
         with mock.patch("processi.motore.crea_pdf", side_effect=RuntimeError), self.assertLogs("processi", "ERROR"):
             risposta = self.client.post(f"/attivita/{attivita.pk}/", ACQUISTO)
         self.assertContains(risposta, "Niente è stato salvato")
+        with mock.patch("processi.motore.crea_docx", side_effect=RuntimeError), self.assertLogs("processi", "ERROR"):
+            self.assertContains(self.client.post(f"/attivita/{attivita.pk}/", ACQUISTO), "Niente è stato salvato")
         attivita.refresh_from_db()
         self.assertIsNone(attivita.completata_il)
+        self.assertFalse(Documento.objects.exists())
 
     def test_testi_lunghi_e_tabelle(self):
         def cella(testo, **attributi):
@@ -951,6 +1096,8 @@ class DocumentiTest(ProcessoTestBase):
                 documento = self.documento(tabella, elenco, orientamento=orientamento, margine=margine, corpo=16)
                 esamina(BPMN, self.moduli(documento))
                 self.assertTrue(crea_pdf(documento, {}).startswith(b"%PDF"))
+                self.assertEqual(Document(BytesIO(crea_docx(documento, {}))).tables[0].cell(1, 2).text, "x" * 5000)
+        Document(BytesIO(crea_docx(self.documento(), {})))
         self.assertTrue(crea_pdf(self.documento(), {}).startswith(b"%PDF"))
 
     def test_documenti_non_validi(self):
@@ -981,15 +1128,450 @@ class DocumentiTest(ProcessoTestBase):
         pk = carica("PNG").json()["id"]
         self.assertEqual(self.client.get(f"/progettazione/immagini/{pk}/")["Content-Type"], "image/png")
 
-        def anteprima(documento):
-            return self.client.post("/progettazione/documento/", {"documento": documento, "etichette": {}},
+        def anteprima(documento, **altro):
+            return self.client.post("/progettazione/documento/", {"documento": documento, "etichette": {}, **altro},
                                     content_type="application/json")
         figura = {"type": "immagine", "attrs": {"id": pk, "larghezza": 100, "textAlign": "center"}}
         self.assertEqual(anteprima(self.documento(figura))["Content-Type"], "application/pdf")
+        word = anteprima(self.documento(figura), formato="word")
+        self.assertEqual(len(Document(BytesIO(word.content)).inline_shapes), 1)
         figura["attrs"]["id"] = pk + 1
         self.assertContains(anteprima(self.documento(figura)), "caricala di nuovo", status_code=422)
         self.assertEqual(ImmagineDocumento.objects.count(), 1)
         self.assertEqual(anteprima(None).status_code, 422)
+
+
+PARALLELO = """<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="d" targetNamespace="http://bpmn.io/schema/bpmn">
+<bpmn:process id="parallelo" isExecutable="true"><bpmn:laneSet id="ls">
+<bpmn:lane id="l1" name="Richiedente">%s</bpmn:lane></bpmn:laneSet>
+<bpmn:startEvent id="inizio" /><bpmn:userTask id="apri" name="Apri" /><bpmn:parallelGateway id="divide" />
+<bpmn:userTask id="a1" name="A1" /><bpmn:userTask id="b1" name="B1" /><bpmn:userTask id="b2" name="B2" />
+<bpmn:parallelGateway id="unisce" /><bpmn:userTask id="dopo" name="Dopo" /><bpmn:endEvent id="fine" name="Finita" />
+%s</bpmn:process></bpmn:definitions>""" % (
+    "".join(f"<bpmn:flowNodeRef>{n}</bpmn:flowNodeRef>" for n in "inizio apri divide a1 b1 b2 unisce dopo fine".split()),
+    "".join(f'<bpmn:sequenceFlow id="f{i}" sourceRef="{da}" targetRef="{a}" />' for i, (da, a) in enumerate([
+        ("inizio", "apri"), ("apri", "divide"), ("divide", "a1"), ("divide", "b1"), ("b1", "b2"), ("a1", "unisce"), ("b2", "unisce"),
+        ("unisce", "dopo"), ("dopo", "fine")])))
+
+
+class InterventiTest(ProcessoTestBase):
+    """L'amministratore riporta indietro una richiesta o ne corregge i dati."""
+
+    def fatta(self, richiesta, codice):
+        return richiesta.attivita.filter(codice=codice, superata_da=None).exclude(completata_il=None).latest("pk")
+
+    def intervieni(self, richiesta, codice, cosa, atteso=302, **dati):
+        self.entra("admin")
+        risposta = self.client.post(f"/attivita/{self.fatta(richiesta, codice).pk}/{cosa}/", dati)
+        self.assertEqual(risposta.status_code, atteso)
+        richiesta.refresh_from_db()
+        return risposta
+
+    def approvata(self, **dati):
+        richiesta = self.nuova(**dati)
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        return richiesta
+
+    def test_solo_l_amministratore(self):
+        richiesta = self.approvata()
+        prima = self.fatta(richiesta, "compila")
+        for nome in ("anna", "bruno", "carla"):
+            self.entra(nome)
+            self.assertNotContains(self.client.get(richiesta.get_absolute_url()), "Riporta qui")
+            for cosa in ("riporta", "correggi"):
+                self.assertEqual(self.client.get(f"/attivita/{prima.pk}/{cosa}/").status_code, 403)
+                self.assertEqual(self.client.post(f"/attivita/{prima.pk}/{cosa}/", ACQUISTO).status_code, 403)
+        self.entra("admin")
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "Riporta qui</a>", 3)
+        self.assertFalse(Intervento.objects.exists())
+
+    def test_ritorno_e_nuovo_percorso(self):
+        richiesta = self.approvata()
+        aperta = self.aperta(richiesta)
+        self.entra("admin")
+        pagina = self.client.get(f"/attivita/{self.fatta(richiesta, 'verifica_copertura').pk}/riporta/")
+        self.assertContains(pagina, "Decide")
+        self.assertContains(pagina, aperta.nome)
+        self.assertFalse(Intervento.objects.exists())
+        self.intervieni(richiesta, "verifica_copertura", "riporta", motivo="Capitolo sbagliato")
+        nuova = self.aperta(richiesta)
+        self.assertEqual((nuova.codice, nuova.assegnata_a, nuova.ruolo.name), ("verifica_copertura", None, "Ragioneria"))
+        self.assertEqual(richiesta.attivita.count(), 5)  # niente è stato cancellato
+        self.assertNotIn("esito", richiesta.dati)
+        self.assertNotIn("copertura", richiesta.dati)
+        self.assertEqual(richiesta.dati["oggetto"], "Sedie")
+        self.entra("elena")
+        self.assertRedirects(self.client.get(f"/attivita/{aperta.pk}/"), richiesta.get_absolute_url(), fetch_redirect_response=False)
+        self.entra("bruno")
+        self.client.post(f"/attivita/{nuova.pk}/prendi/")
+        pagina = self.client.get(f"/attivita/{nuova.pk}/")
+        self.assertContains(pagina, "Capitolo sbagliato")
+        self.assertRegex(pagina.content.decode(), r'value="presente"[^>]*checked')
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        # Chi aveva deciso può decidere di nuovo, e il giro si chiude.
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        self.chiudi(richiesta)
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "Non vale più", 2)
+
+    def test_ritorno_al_primo_passo_da_conclusa_o_annullata(self):
+        richiesta = self.approvata()
+        self.chiudi(richiesta)
+        quanti = Documento.objects.count()
+        self.intervieni(richiesta, "compila", "riporta")
+        self.assertEqual((richiesta.stato, richiesta.esito, self.aperta(richiesta).assegnata_a.username), ("in_corso", "", "anna"))
+        self.assertEqual(Documento.objects.count(), quanti)
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "che ora va rifatto")
+        self.passo(richiesta, "anna", "compila", **{**ACQUISTO, "oggetto": "Tavoli"})
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        self.chiudi(richiesta)
+        self.assertEqual(Documento.objects.count(), quanti + 1)
+        Richiesta.objects.filter(pk=richiesta.pk).update(stato="annullata")
+        self.intervieni(richiesta, "decisione", "riporta")
+        self.assertEqual(self.aperta(richiesta).codice, "decisione")
+
+    def test_ritorno_ripetuto_e_giri(self):
+        richiesta = self.nuova()
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="assente", nota_copertura="Manca")
+        self.passo(richiesta, "anna", "compila", **ACQUISTO)
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        prima = richiesta.attivita.filter(codice="compila").earliest("pk")
+        for _ in range(2):
+            self.entra("admin")
+            self.client.post(f"/attivita/{prima.pk}/riporta/")
+            self.assertEqual(self.aperta(richiesta).codice, "compila")
+            self.passo(richiesta, "anna", "compila", **ACQUISTO)
+            prima = self.fatta(richiesta, "compila")
+        superata = richiesta.attivita.exclude(superata_da=None).first()
+        risposta = self.client.post(f"/attivita/{superata.pk}/riporta/")
+        self.assertEqual(risposta.status_code, 403)  # è entrata anna
+        self.entra("admin")
+        self.assertContains(self.client.post(f"/attivita/{superata.pk}/riporta/", follow=True), "Si può tornare solo")
+        self.assertEqual(richiesta.attivita.count(), 9)
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+
+    def test_rami_paralleli(self):
+        processo = Processo(nome="Parallelo", bpmn=PARALLELO, moduli={"attivita": {
+            c: {"campi": [{"nome": f"c_{c}", "etichetta": c, "tipo": "testo"}]} for c in ("apri", "a1", "b1", "b2", "dopo")}})
+        processo.save()
+        admin_, anna = (User.objects.get(username=n) for n in ("admin", "anna"))
+
+        def svolgi(codice, valore="x"):
+            attivita = Attivita.objects.aperte().get(richiesta=richiesta, codice=codice)
+            motore.prendi_in_carico(attivita, anna)
+            motore.completa(attivita, anna, {f"c_{codice}": valore})
+
+        def aperte():
+            return sorted(Attivita.objects.aperte().filter(richiesta=richiesta).values_list("codice", flat=True))
+        for ordine in (["a1", "b1", "b2"], ["b1", "b2", "a1"], ["b1", "a1", "b2"]):
+            for indietro, restano, da_fare in (("a1", ["a1"], ["a1"]), ("b1", ["b1"], ["b1", "b2"]), ("b2", ["b2"], ["b2"])):
+                for conclusa in (False, True):
+                    with self.subTest(ordine=ordine, indietro=indietro, conclusa=conclusa):
+                        richiesta = motore.avvia(processo, anna)
+                        for codice in ["apri", *ordine] + ["dopo"] * conclusa:
+                            svolgi(codice)
+                        motore.riporta(self.fatta(richiesta, indietro), admin_)
+                        self.assertEqual(aperte(), restano)
+                        for codice in da_fare:
+                            svolgi(codice, "nuovo")
+                        self.assertEqual(aperte(), ["dopo"])
+                        svolgi("dopo")
+                        richiesta.refresh_from_db()
+                        self.assertEqual((richiesta.stato, richiesta.esito), ("conclusa", "Finita"))
+                        attesi = {"c_apri": "x", "c_a1": "x", "c_b1": "x", "c_b2": "x", "c_dopo": "x", **{f"c_{c}": "nuovo" for c in da_fare}}
+                        self.assertEqual(richiesta.dati, attesi)
+                        flusso = motore.serializzatore.deserialize_json(richiesta.flusso)
+                        self.assertEqual({k: v for k, v in flusso.data.items() if k in attesi}, attesi)
+        # Con un ramo ancora aperto l'altro non si tocca, e si torna anche prima della divisione.
+        richiesta = motore.avvia(processo, anna)
+        svolgi("apri")
+        svolgi("a1")
+        motore.riporta(self.fatta(richiesta, "a1"), admin_)
+        self.assertEqual(aperte(), ["a1", "b1"])
+        svolgi("b1")
+        motore.riporta(self.fatta(richiesta, "apri"), admin_)
+        self.assertEqual(aperte(), ["apri"])
+        svolgi("apri")
+        self.assertEqual(aperte(), ["a1", "b1"])
+
+    def test_correzione(self):
+        richiesta = self.approvata()
+        aperta = self.aperta(richiesta)
+        self.entra("admin")
+        pagina = self.client.get(f"/attivita/{self.fatta(richiesta, 'compila').pk}/correggi/")
+        self.assertContains(pagina, 'value="1.200,00"')
+        self.intervieni(richiesta, "compila", "correggi", **{**ACQUISTO, "oggetto": "Sedie blu", "importo_cent": "1.300,00"}, motivo="Refuso")
+        intervento = Intervento.objects.get()
+        self.assertEqual(sorted((m["campo"], m["prima"], m["dopo"]) for m in intervento.modifiche),
+                         [("importo_cent", 120000, 130000), ("oggetto", "Sedie", "Sedie blu")])
+        self.assertEqual((richiesta.titolo, richiesta.dati["importo_cent"], intervento.avviso), ("Sedie blu", 130000, ""))
+        self.assertEqual(self.aperta(richiesta), aperta)
+        self.entra("anna")
+        pagina = self.client.get(richiesta.get_absolute_url())
+        for testo in ("Refuso", "1.200,00 €", "1.300,00 €", "Prima: Sedie"):
+            self.assertContains(pagina, testo)
+        self.intervieni(richiesta, "compila", "correggi", **{**ACQUISTO, "oggetto": "Sedie blu", "importo_cent": "1.300,00"})
+        self.assertEqual(Intervento.objects.count(), 1)  # niente di cambiato
+        self.intervieni(richiesta, "compila", "correggi", atteso=200, **{**ACQUISTO, "oggetto": ""})
+        self.assertEqual(richiesta.dati["oggetto"], "Sedie blu")
+        self.chiudi(richiesta)
+
+    def test_una_correzione_vale_ai_bivi_seguenti_e_avvisa_su_quelli_passati(self):
+        richiesta = self.nuova()
+        self.intervieni(richiesta, "compila", "correggi", **{**ACQUISTO, "importo_cent": "9.000,00"})
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        self.passo(richiesta, "dario", "seconda_firma", esito_seconda="approva")
+        risposta = self.intervieni(richiesta, "compila", "correggi", **ACQUISTO)
+        self.assertIn("un'altra strada", Intervento.objects.latest("pk").avviso)
+        self.assertContains(self.client.get(risposta["Location"]), "un&#x27;altra strada")
+        self.intervieni(richiesta, "decisione", "correggi", esito="approva", nota_decisione="Va bene")
+        self.assertEqual(Intervento.objects.latest("pk").avviso, "")
+        self.assertEqual(self.aperta(richiesta).codice, "conferma_importo")
+
+    def test_correzione_da_conclusa_e_documenti(self):
+        richiesta = self.approvata()
+        self.chiudi(richiesta)
+        primo = Documento.objects.get()
+        self.intervieni(richiesta, "compila", "correggi", **{**ACQUISTO, "motivazione": "Vecchie"})
+        self.assertEqual(Documento.objects.count(), 1)
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "prima dell&#x27;ultima correzione")
+        self.intervieni(richiesta, "registra_ordine", "correggi", **{**ORDINE, "numero_ordine": "8/2027"}, documenti="on")
+        self.assertEqual((richiesta.stato, Documento.objects.count()), ("conclusa", 2))
+        ultimo = Documento.objects.latest("pk")
+        self.assertEqual(ultimo.attivita, primo.attivita)
+        with ultimo.word.open("rb") as file:
+            word = Document(BytesIO(file.read()))
+        testo = "\n".join([p.text for p in word.paragraphs] + [c.text for t in word.tables for r in t.rows for c in r.cells])
+        self.assertIn("8/2027", testo)
+        self.assertIn("Vecchie", testo)
+        self.assertEqual([d.nota if not u else getattr(d, "nota", "") for d, u in Richiesta.objects.get(pk=richiesta.pk).documenti],
+                         ["", "Sostituito da una versione più recente"])
+
+    def test_un_dato_scritto_due_volte_si_corregge_nell_ultimo_passo(self):
+        moduli = copy.deepcopy(MODULI)
+        moduli["attivita"]["conferma_importo"]["modificabili"] = ["quantita"]
+        self.processo.moduli = moduli
+        self.processo.save()
+        richiesta = self.approvata()
+        self.passo(richiesta, "elena", "conferma_importo", **OFFERTA, quantita="6")
+        self.intervieni(richiesta, "compila", "correggi", **{**ACQUISTO, "quantita": "99"})
+        self.assertEqual((richiesta.dati["quantita"], Intervento.objects.count()), (6, 0))
+        self.assertContains(self.client.get(f"/attivita/{self.fatta(richiesta, 'compila').pk}/correggi/"), "in un passaggio successivo")
+        self.intervieni(richiesta, "conferma_importo", "correggi", **OFFERTA, quantita="7")
+        self.assertEqual(richiesta.dati["quantita"], 7)
+
+    def test_calcolati_e_allegati(self):
+        moduli = copy.deepcopy(MODULI)
+        moduli["attivita"]["compila"]["campi"].append({"nome": "prova", "etichetta": "Prova", "tipo": "allegato", "obbligatorio": True})
+        moduli["attivita"]["verifica_copertura"]["campi"].append(
+            {"nome": "doppio", "etichetta": "Doppio", "tipo": "numero", "formula": "quantita * 2"})
+        self.processo.moduli = moduli
+        self.processo.save()
+        richiesta = self.nuova(prova=SimpleUploadedFile("uno.pdf", b"%PDF"))
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        richiesta.refresh_from_db()
+        self.assertEqual(richiesta.dati["doppio"], 8)
+        self.intervieni(richiesta, "compila", "correggi", **{**ACQUISTO, "quantita": "5"}, prova=SimpleUploadedFile("due.pdf", b"%PDF"))
+        self.assertEqual((richiesta.dati["doppio"], self.fatta(richiesta, "verifica_copertura").dati["doppio"]), (10, 10))
+        self.assertEqual(sorted(Allegato.objects.values_list("nome", flat=True)), ["due.pdf", "uno.pdf"])
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "Aggiunto il file due.pdf")
+        self.intervieni(richiesta, "compila", "riporta")
+        self.passo(richiesta, "anna", "compila", **ACQUISTO)  # il file già allegato non va scelto di nuovo
+
+    def test_allegati_a_piacimento(self):
+        richiesta = self.nuova(allegato=SimpleUploadedFile("uno.pdf", b"%PDF"))
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        uno, compila = Allegato.objects.get(), self.fatta(richiesta, "compila")
+        self.entra("anna")
+        self.assertEqual(self.client.post(f"/attivita/{compila.pk}/allegati/", {"togli": uno.pk}).status_code, 403)
+        self.assertNotContains(self.client.get(richiesta.get_absolute_url()), f"/attivita/{compila.pk}/allegati/")
+        self.entra("admin")
+        pagina = self.client.get(f"/attivita/{compila.pk}/allegati/")
+        self.assertContains(pagina, "uno.pdf")
+        self.assertContains(pagina, '<option value="allegato" selected>')
+        self.intervieni(richiesta, "compila", "allegati", togli=uno.pk, campo="allegato", motivo="Sbagliato", file=[
+            SimpleUploadedFile("due.pdf", b"%PDF"), SimpleUploadedFile("tre.pdf", b"%PDF")])
+        self.assertEqual([(m["azione"], m["file"]) for m in Intervento.objects.get().modifiche],
+                         [("Tolto", "uno.pdf"), ("Aggiunto", "due.pdf"), ("Aggiunto", "tre.pdf")])
+        due = Allegato.objects.get(nome="due.pdf")
+        for nome, esito in (("anna", 404), ("admin", 200)):
+            self.entra(nome)
+            pagina = self.client.get(richiesta.get_absolute_url())
+            self.assertContains(pagina, "Tolto il file uno.pdf")
+            self.assertNotContains(pagina, f'href="/allegati/{uno.pk}/"')
+            self.assertContains(pagina, f'href="/allegati/{due.pk}/"')
+            risposta = self.client.get(f"/allegati/{uno.pk}/")
+            self.assertEqual(risposta.status_code, esito)
+            if esito == 200:
+                self.assertEqual(b"".join(risposta), b"%PDF")  # il file c'è ancora
+        # Dove il modulo non prevede allegati, su un file di un altro passo, e su una richiesta conclusa.
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        self.chiudi(richiesta)
+        self.intervieni(richiesta, "decisione", "allegati", togli=due.pk, file=SimpleUploadedFile("parere.pdf", b"%PDF"))
+        due.refresh_from_db()
+        self.assertIsNone(due.tolto_da)
+        self.assertEqual((Allegato.objects.get(nome="parere.pdf").campo, richiesta.stato), ("", "conclusa"))
+        self.intervieni(richiesta, "compila", "allegati", rimetti=uno.pk)
+        uno.refresh_from_db()
+        self.assertIsNone(uno.tolto_da)
+        quanti = Intervento.objects.count()
+        self.intervieni(richiesta, "compila", "allegati", rimetti=uno.pk, togli="x")
+        self.intervieni(richiesta, "compila", "allegati", atteso=200, file=SimpleUploadedFile("virus.exe", b"MZ"))
+        self.assertEqual((Intervento.objects.count(), Allegato.objects.count()), (quanti, 4))
+
+    def test_modulo_a_tutto_schermo(self):
+        richiesta = self.nuova()
+        self.entra("bruno")
+        attivita = self.aperta(richiesta)
+        self.client.post(f"/attivita/{attivita.pk}/prendi/")
+        indirizzo = f"/attivita/{attivita.pk}/"
+        self.assertNotContains(self.client.get(indirizzo), 'class="largo"')
+        moduli = copy.deepcopy(MODULI)
+        moduli["attivita"]["verifica_copertura"]["larghezza"] = "piena"
+        self.processo.moduli = moduli
+        self.processo.save()
+        pagina = self.client.get(indirizzo)  # la richiesta era già avviata
+        for testo in ('class="largo"', "colonne una", "Dati della richiesta", "Storico"):
+            self.assertContains(pagina, testo)
+        moduli["attivita"]["verifica_copertura"]["larghezza"] = "enorme"
+        with self.assertRaisesRegex(DefinizioneNonValida, "larghezza"):
+            esamina(BPMN, moduli)
+
+    def test_nelle_tabelle(self):
+        richiesta = self.approvata()
+        self.intervieni(richiesta, "decisione", "riporta")
+        indirizzo = f"/tabelle/?processo={self.processo.pk}&vista=attivita&stato="
+        for stato, annullate in (("", 2), ("da_fare", 0)):
+            righe = self.client.get(indirizzo + stato).context["righe"]
+            self.assertEqual(sum(valore == "Annullata" for _, celle in righe for valore, _ in celle), annullate, stato)
+
+
+class PercorsoTest(ProcessoTestBase):
+    """Il disegno del processo con il punto in cui si trova la richiesta."""
+
+    def disegno(self, richiesta, chi="admin", stato=200):
+        self.entra(chi)
+        risposta = self.client.get(f"/richieste/{richiesta.pk}/disegno/")
+        self.assertEqual(risposta.status_code, stato)
+        return risposta.json() if stato == 200 else None
+
+    def con_stato(self, dati, *stati):
+        return {c for c, p in dati["passi"].items() if p["stato"] in stati}
+
+    def test_punto_attuale_passi_fatti_e_frecce(self):
+        richiesta = self.nuova()
+        dati = self.disegno(richiesta, "anna")
+        self.assertEqual(self.con_stato(dati, "attuale"), {"verifica_copertura"})
+        self.assertIn("compila", self.con_stato(dati, "fatto"))
+        self.assertNotIn("decisione", dati["passi"])
+        self.assertIn("anna", dati["passi"]["compila"]["testo"][0])
+        self.assertIn("in attesa di Ragioneria", dati["passi"]["verifica_copertura"]["testo"][0])
+        self.assertIn("Adesso è a: ", dati["descrizione"])
+        self.assertEqual(dati["bpmn"], richiesta.processo.bpmn)
+        prima = set(dati["frecce"])
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        dopo = set(self.disegno(richiesta)["frecce"])
+        self.assertTrue(prima < dopo)
+        flussi = {f.get("id") for f in etree.fromstring(dati["bpmn"].encode()).iter("{*}sequenceFlow")}
+        self.assertTrue(dopo < flussi)
+
+    def test_giro_ripetuto(self):
+        richiesta = self.nuova()
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="assente", nota_copertura="Manca")
+        dati = self.disegno(richiesta)
+        self.assertEqual(self.con_stato(dati, "attuale"), {"compila"})
+        self.assertEqual(dati["passi"]["compila"]["volte"], 1)
+        self.passo(richiesta, "anna", "compila", **ACQUISTO)
+        dati = self.disegno(richiesta)
+        self.assertEqual((dati["passi"]["compila"]["stato"], dati["passi"]["compila"]["volte"]), ("fatto", 2))
+
+    def test_conclusa_annullata_e_riportata_indietro(self):
+        richiesta = self.nuova()
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        self.chiudi(richiesta)
+        dati = self.disegno(richiesta)
+        self.assertFalse(self.con_stato(dati, "attuale", "fermo"))
+        self.assertEqual(len(self.con_stato(dati, "arrivo")), 1)
+        self.assertIn("conclusa", dati["descrizione"])
+        self.entra("admin")
+        fatta = richiesta.attivita.get(codice="verifica_copertura")
+        self.client.post(f"/attivita/{fatta.pk}/riporta/")
+        dati = self.disegno(richiesta)
+        self.assertEqual(self.con_stato(dati, "attuale"), {"verifica_copertura"})
+        self.assertNotIn("decisione", dati["passi"])  # va rifatta
+        self.assertFalse(self.con_stato(dati, "arrivo"))
+        Richiesta.objects.filter(pk=richiesta.pk).update(stato="annullata")
+        dati = self.disegno(richiesta)
+        self.assertEqual(self.con_stato(dati, "fermo"), {"verifica_copertura"})
+        self.assertFalse(self.con_stato(dati, "attuale"))
+        self.assertIn("Annullata mentre era a", dati["descrizione"])
+
+    def test_rami_paralleli(self):
+        processo = Processo(nome="Parallelo", bpmn=PARALLELO, moduli={"attivita": {
+            c: {"campi": [{"nome": f"c_{c}", "etichetta": c, "tipo": "testo"}]} for c in ("apri", "a1", "b1", "b2", "dopo")}})
+        processo.save()
+        anna = User.objects.get(username="anna")
+        for ordine in (["a1", "b1", "b2"], ["b1", "b2", "a1"]):
+            richiesta = motore.avvia(processo, anna)
+            for numero, codice in enumerate(["apri", *ordine, "dopo"]):
+                attivita = Attivita.objects.aperte().get(richiesta=richiesta, codice=codice)
+                motore.prendi_in_carico(attivita, anna)
+                motore.completa(attivita, anna, {f"c_{codice}": "x"})
+                dati = self.disegno(richiesta)
+                if numero == 0:
+                    self.assertEqual(self.con_stato(dati, "attuale"), {"a1", "b1"})
+                    self.assertEqual(set(dati["frecce"]), {"f0", "f1", "f2", "f3"})
+                if ordine[0] == "a1" and numero == 1:
+                    self.assertEqual(self.con_stato(dati, "attuale"), {"b1"})
+                    self.assertNotIn("unisce", self.con_stato(dati, "fatto"))
+            self.assertEqual(set(dati["frecce"]), {f"f{i}" for i in range(9)})
+            self.assertEqual(self.con_stato(dati, "arrivo"), {"fine"})
+
+    def test_vale_il_disegno_dell_avvio(self):
+        richiesta = self.nuova()
+        processo = Processo.objects.get(pk=richiesta.processo_id)
+        vecchio = processo.bpmn
+        processo.bpmn = vecchio.replace('id="verifica_copertura" name="', 'id="verifica_copertura" name="Nuova ', 1)
+        self.assertNotEqual(processo.bpmn, vecchio)
+        processo.save()
+        self.assertEqual(self.disegno(richiesta)["bpmn"], vecchio)
+        nuova = self.nuova()
+        self.assertEqual(self.disegno(nuova)["bpmn"], processo.bpmn)
+        # Le richieste nate prima della 1.9.0 non ricordano la versione: si riconosce dai passi e dai moduli.
+        Richiesta.objects.update(versione=None)
+        self.assertEqual(self.disegno(richiesta)["bpmn"], vecchio)
+        self.assertEqual(self.disegno(nuova)["bpmn"], processo.bpmn)
+        # Se cambia solo la posizione delle figure vale la versione che c'era all'avvio.
+        spostato = processo.bpmn.replace('<dc:Bounds x="', '<dc:Bounds x="1', 1)
+        self.assertNotEqual(spostato, processo.bpmn)
+        atteso, processo.bpmn = processo.bpmn, spostato
+        processo.save()
+        self.assertEqual(self.disegno(nuova)["bpmn"], atteso)
+        # Senza una versione uguale non si mostra un disegno sbagliato.
+        Richiesta.objects.filter(pk=nuova.pk).update(moduli={})
+        self.assertIn("non è fra quelli conservati", self.disegno(nuova)["errore"])
+
+    def test_chi_lo_vede(self):
+        richiesta = self.nuova()
+        self.disegno(richiesta, "elena", 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(f"/richieste/{richiesta.pk}/disegno/").status_code, 302)
+        self.entra("bruno")
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), f'data-percorso="/richieste/{richiesta.pk}/disegno/"')
+        aperta = self.aperta(richiesta)
+        self.client.post(f"/attivita/{aperta.pk}/prendi/")
+        self.assertContains(self.client.get(f"/attivita/{aperta.pk}/"), f'data-percorso="/richieste/{richiesta.pk}/disegno/"')
+
+    def test_ogni_procedura_fornita_ha_il_disegno_completo(self):
+        for file in DEFINIZIONI.glob("*.bpmn"):
+            radice = etree.parse(file)
+            disegnati = {e.get("bpmnElement") for e in radice.iter("{*}BPMNShape", "{*}BPMNEdge")}
+            passi = {e.get("id") for e in radice.iter("{*}userTask", "{*}startEvent", "{*}endEvent", "{*}sequenceFlow", "{*}exclusiveGateway")}
+            self.assertLessEqual(passi, disegnati, file.name)
 
 
 class EmailTest(ProcessoTestBase):
@@ -1015,6 +1597,17 @@ class EmailTest(ProcessoTestBase):
             persona.save()
         self.account = AccountPosta.objects.create(
             nome="Ufficio", indirizzo="ufficio@ente.it", nome_mittente="Ufficio acquisti", smtp_server="posta.interna", predefinito=True)
+
+    def test_chi_riceve_un_attivita_riassegnata_viene_avvisato(self):
+        self.con_email(self.avviso())
+        attivita = self.aperta(self.nuova())
+        prima = Email.objects.count()
+        self.entra("admin")
+        dario = User.objects.get(username="dario")
+        for _ in range(2):  # la seconda volta non cambia niente e non parte niente
+            self.client.post(f"/attivita/{attivita.pk}/riassegna/", {"assegnata_a": dario.pk})
+            self.assertEqual(Email.objects.count(), prima + 1)
+        self.assertEqual(Email.objects.latest("pk").destinatario, "dario@ente.it")
 
     def spedite(self):
         """Fa partire le email pronte e le restituisce secondo il destinatario."""
@@ -1382,10 +1975,18 @@ class HttpsTest(SimpleTestCase):
             b"x", privata, x509.load_pem_x509_certificate(file.read_bytes()), None, s.BestAvailableEncryption(b"segreta")))
         with override_settings(CERTIFICATO=str(pfx), PASSWORD_CERTIFICATO="segreta"):
             https.contesto()
+            self.carica(https.pem_del_programma())
         with override_settings(CERTIFICATO=str(pfx), PASSWORD_CERTIFICATO="no"), self.assertRaises(https.ErroreHttps):
             https.contesto()
-        with override_settings(CERTIFICATO=str(file), CHIAVE=str(chiave)):
+        with override_settings(CERTIFICATO=str(file), CHIAVE=str(chiave), PASSWORD_CERTIFICATO="inutile"):
             https.contesto()
+            self.carica(https.pem_del_programma())
+
+    def carica(self, pem):
+        """Il pannello usa il certificato della suite da un testo solo."""
+        file = self.cartella / "uno.pem"
+        file.write_bytes(pem)
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(file)
 
     def test_server_cifrato(self):
         def applicazione(ambiente, inizia):
@@ -1600,7 +2201,7 @@ class AggiornaProgrammaTest(SimpleTestCase):
 
     def copia_programma(self, dove):
         dove.mkdir()
-        for nome in ("processi", "config", "manage.py", "aggiorna.py", "requirements.txt"):
+        for nome in ("processi", "config", "manage.py", "aggiorna.py", "porte.py", "requirements.txt"):
             origine = settings.BASE_DIR / nome
             if origine.is_dir():
                 shutil.copytree(origine, dove / nome, ignore=shutil.ignore_patterns("__pycache__", "vendor", "caratteri"))
@@ -1645,6 +2246,200 @@ class AggiornaProgrammaTest(SimpleTestCase):
 
     def versione(self):
         return re.search(r'^VERSIONE = "(.*)"', (self.qui / "processi" / "versione.py").read_text(encoding="utf-8"), re.MULTILINE)[1]
+
+    def altra_porta(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            return s.getsockname()[1]
+
+    def certificato_ente(self):
+        """Un .pfx per il server e uno per una persona, in base64, e il certificato del primo."""
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization as s
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.x509.oid import ExtendedKeyUsageOID as usi
+        esito, adesso, nome = [], timezone.now(), x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "server.ente.it")])
+        for uso in (usi.SERVER_AUTH, usi.CLIENT_AUTH):
+            chiave = ec.generate_private_key(ec.SECP256R1())
+            certificato = (x509.CertificateBuilder().subject_name(nome).issuer_name(nome).public_key(chiave.public_key()).serial_number(1)
+                           .not_valid_before(adesso - timedelta(days=1)).not_valid_after(adesso + timedelta(days=90))
+                           .add_extension(x509.ExtendedKeyUsage([uso]), False).sign(chiave, hashes.SHA256()))
+            esito.append(base64.b64encode(s.pkcs12.serialize_key_and_certificates(
+                b"x", chiave, certificato, None, s.BestAvailableEncryption(b"segreta"))).decode())
+            esito.append(certificato.public_bytes(s.Encoding.PEM).decode())
+        return esito[0], esito[2], esito[1]
+
+    def test_porte(self):
+        ini, porte = self.qui / "impostazioni.ini", [self.altra_porta() for _ in range(3)]
+        self.assertIn("devono essere diverse", self.esegui("porte.py", porte[0], porte[0], esito=1))
+        self.assertIn("browser", self.esegui("porte.py", porte[0], 6000, esito=1))
+        with socket.create_server(("127.0.0.1", porte[1])):
+            self.assertIn("già usata", self.esegui("porte.py", porte[0], porte[1], esito=1))
+        self.assertIn("Non ho cambiato", self.esegui("porte.py", esito=1))  # nessuno risponde alle domande
+        originale = "\ufeff; nota\r\n[Altro]\r\nporta = 1\r\n[server]\r\n; porta = 5\r\nPorta : boh\r\nnomi = a,\r\n  b\r\npassword_certificato = 10%;x\r\n[database]\r\ntipo = sqlite"
+        ini.write_bytes(originale.encode())
+        self.assertIn("«boh» non è valida", self.esegui("porte.py", *porte))
+        self.assertEqual(ini.read_text(encoding="utf-8"), (
+            f"\ufeff; nota\n[Altro]\nporta = 1\n[server]\n; porta = 5\nporta = {porte[0]}\nnomi = a,\n  b\npassword_certificato = 10%;x\n[database]\n"
+            f"tipo = sqlite\n\n[pannello]\nporta = {porte[1]}\n\n[prova]\nporta = {porte[2]}\n"))
+        self.assertEqual(max((self.qui / "dati").glob("impostazioni-fino-al-*")).read_text(encoding="utf-8"), originale[1:].replace("\r\n", "\n"))
+        self.assertIn("restano quelle", self.esegui("porte.py", *porte))
+        leggi = "import os, sys; os.environ['MPM_PROVA'] = sys.argv[1]; from config import settings; print(settings.PORTA, settings.INDIRIZZO)"
+        self.assertEqual([self.esegui("-c", leggi, p).split()[0] for p in "01"], [str(porte[0]), str(porte[2])])
+
+    def test_pannello(self):
+        import aggiorna
+        import pannello
+        shutil.copy2(settings.BASE_DIR / "pannello.html", self.qui)
+        for modulo, valori in ((aggiorna, {"CARTELLA": self.qui}), (pannello, {
+                "CARTELLA": self.qui, "PYTHON": Path(sys.executable), "MIO": self.qui / "dati" / "pannello.json",
+                "RETE": self.qui / "dati" / "pannello"})):
+            sostituti = mock.patch.multiple(modulo, **valori)
+            sostituti.start()
+            self.addCleanup(sostituti.stop)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            sua = s.getsockname()[1]
+        self.esegui("porte.py", self.porta, sua, self.porta)
+        server = pannello.Rete(pannello.Lavori())
+        server.apri()
+        self.addCleanup(server.chiudi)
+        self.assertEqual((server.server.server_address, server.problema), (("127.0.0.1", sua), ""))
+        self.assertEqual(in_funzione.pannello_aperto(self.qui)["porta"], sua)
+
+        def chiama(percorso, dati=None, rete=None, **intestazioni):
+            if rete:
+                tls = ssl._create_unverified_context()
+                collegamento = http.client.HTTPSConnection("127.0.0.1", rete, timeout=60, context=tls)
+            else:
+                collegamento = http.client.HTTPConnection("127.0.0.1", sua, timeout=60)
+            try:
+                collegamento.request("GET" if dati is None else "POST", percorso, None if dati is None else json.dumps(dati),
+                                     {"X-Firma": server.firma, **intestazioni})
+                risposta = collegamento.getresponse()
+                return risposta.status, risposta.read().decode()
+            finally:
+                collegamento.close()
+
+        def lavora(azione, esito="riuscito", /, **dati):
+            self.assertEqual(chiama(f"/{azione}", dati), (200, "{}"))
+            if azione not in ("rete", "disattiva"):  # questi due riaprono subito la porta
+                self.assertEqual(chiama("/controlla", {})[0], 409)  # un lavoro alla volta
+            stato = {"lavoro": {"esito": None}}
+            while stato["lavoro"]["esito"] is None:
+                time.sleep(0.1)
+                try:
+                    stato = json.loads(chiama("/stato")[1])
+                except OSError:  # per un attimo, mentre la porta si riapre: anche la pagina riprova
+                    continue
+            self.assertEqual(stato["lavoro"]["esito"], esito, stato["lavoro"])
+            return "\n".join(stato["lavoro"]["righe"]), stato["ambienti"]["effettivo"]["stato"], stato["controlli"]["effettivo"]
+
+        # Solo da questo computer e solo con la firma.
+        self.assertIn("Pannello di controllo", chiama("/", **{"X-Firma": ""})[1])
+        self.assertEqual(chiama("/stato", **{"X-Firma": ""})[0], 403)
+        self.assertEqual(chiama("/ferma", {"ambiente": "effettivo"}, **{"X-Firma": "altra"})[0], 403)
+        self.assertEqual(chiama("/", Host="sito-esterno.it")[0], 403)
+        self.assertEqual(chiama("/avvia", {"ambiente": "altro"})[0], 400)
+        self.assertEqual(chiama("/ripristina", {"ambiente": "effettivo", "file": "manca.zip"})[0], 409)
+
+        self.assertTrue(lavora("controlla")[2]["manca_amministratore"])
+        self.assertFalse((self.qui / "dati" / "archivio.sqlite3").exists())  # controllare non crea niente
+        self.assertIn("Manca l'amministratore", lavora("avvia", "fallito", ambiente="effettivo")[0])
+        persona = {"nome": "capo", "email": "", "password": "Lunga-frase-77"}
+        self.assertIn("troppo corta", lavora("amministratore", "fallito", **{**persona, "password": "ab1"})[0])
+        self.assertFalse(lavora("amministratore", **persona)[2]["manca_amministratore"])
+        self.assertNotIn(persona["password"], (self.qui / "dati" / "pannello.log").read_text(encoding="utf-8"))
+
+        self.addCleanup(lambda: pannello.risponde("effettivo") and server.lavori.ferma("effettivo"))
+        self.assertEqual(lavora("avvia", ambiente="effettivo")[1], "avviato")
+        prima = in_funzione.leggi(self.qui / "dati")
+        in_funzione.chiedi_arresto(self.qui / "dati", "firma-di-un-altro")
+        self.assertEqual(lavora("riavvia", ambiente="effettivo")[1], "avviato")
+        self.assertNotEqual(in_funzione.leggi(self.qui / "dati")["firma"], prima["firma"])
+        copie = lavora("copia", ambiente="effettivo")[2]["copie"]
+        self.assertEqual([c["utenti"] for c in copie], [1])
+        self.sql("INSERT INTO processi_elenco (nome, codice, voci) VALUES ('Sedi', 'sedi', '[]')")
+        messaggi, stato, _ = lavora("ripristina", "fallito", ambiente="effettivo", file=str(self.qui / "manage.py"))
+        self.assertIn("non è una copia", messaggi)
+        self.assertEqual((stato, len(self.sql("SELECT * FROM processi_elenco"))), ("avviato", 1))
+        self.assertEqual(lavora("ripristina", ambiente="effettivo", file=copie[0]["file"])[1], "avviato")
+        self.assertEqual(self.sql("SELECT * FROM processi_elenco"), [])
+        self.assertEqual(len(list((self.qui / "dati").glob("prima-del-ripristino-*/archivio.sqlite3"))), 1)
+
+        # Dagli altri computer: solo dopo aver scelto una password, e solo con quella.
+        rete = sua
+        for password in ("", "corta", "aaaaaaaaaaaa", dati_prova.PASSWORD):
+            self.assertEqual(chiama("/rete", {"password": password})[0], 409)
+        self.assertRaises(OSError, chiama, "/", rete=rete)
+        lavora("rete", password="Quercia-lago-42")
+        self.assertEqual(server.server.server_address, ("0.0.0.0", sua))
+        self.assertNotIn("Quercia", (self.qui / "dati" / "pannello" / "rete.json").read_text())
+        self.assertIn('data-dove="rete"', chiama("/", rete=rete)[1])
+        self.assertNotIn(server.firma, chiama("/", rete=rete)[1])
+        for firma in ("", server.firma):  # quella locale non vale dalla rete
+            self.assertEqual(chiama("/stato", rete=rete, **{"X-Firma": firma})[0], 401)
+            self.assertEqual(chiama("/ferma", {"ambiente": "effettivo"}, rete=rete, **{"X-Firma": firma})[0], 401)
+        entra = json.loads(chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[1])["firma"]
+        self.assertIsNone(json.loads(chiama("/stato", rete=rete, **{"X-Firma": entra})[1])["rete"])
+        self.assertEqual(chiama("/disattiva", {}, rete=rete, **{"X-Firma": entra})[0], 409)
+        self.assertEqual(chiama("/stato", **{"X-Firma": entra})[0], 403)
+        self.assertEqual(chiama("/copia", {"ambiente": "effettivo"}, rete=rete, **{"X-Firma": entra}), (200, "{}"))
+        while json.loads(chiama("/stato", rete=rete, **{"X-Firma": entra})[1])["lavoro"]["esito"] is None:
+            time.sleep(0.1)
+        self.assertEqual(server.lavori.ultimo["esito"], "riuscito")
+        self.assertIn(", da 127.0.0.1", (self.qui / "dati" / "pannello.log").read_text(encoding="utf-8"))
+        with socket.create_connection(("127.0.0.1", rete)) as muto:
+            self.assertEqual(chiama("/", rete=rete)[0], 200)  # chi si collega e tace non ferma gli altri
+            muto.close()
+        self.assertEqual(chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[0], 200)
+        for tentativo in range(6):
+            risposta = chiama("/accedi", {"password": f"sbagliata-{tentativo}"}, rete=rete)[1]
+        self.assertIn("Troppi tentativi", risposta)
+        self.assertIn("Troppi tentativi", chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[1])  # nemmeno quella giusta
+        self.assertEqual(chiama("/esci", {}, rete=rete, **{"X-Firma": entra})[0], 200)
+        self.assertEqual(chiama("/stato", rete=rete, **{"X-Firma": entra})[0], 401)
+        with mock.patch.object(pannello, "PYTHON", self.qui / "manca"):  # senza librerie resta il certificato già pronto
+            server.riapri()
+        self.assertEqual(chiama("/", rete=rete)[0], 200)
+
+        # Certificati: quello dell'ente, uno sbagliato, il ritorno al nostro e uno nuovo.
+        def certificato(**dati):
+            return lavora("certificato", **dati)[0]
+        pfx, sbagliato, atteso = self.certificato_ente()
+        certificato(azione="carica", certificato=pfx, chiave="", password="segreta")
+        self.assertEqual(ssl.get_server_certificate(("127.0.0.1", sua)).strip(), atteso.strip())
+        ini = (self.qui / "impostazioni.ini").read_text(encoding="utf-8")
+        for file, password, testo in ((pfx, "no", "password"), (sbagliato, "segreta", "non è per un server"), ("eA==", "", "Non riesco ad aprire")):
+            self.assertIn(testo, lavora("certificato", "fallito", azione="carica", certificato=file, chiave="", password=password)[0])
+        self.assertEqual((self.qui / "impostazioni.ini").read_text(encoding="utf-8"), ini)
+        self.assertTrue(server.lavori.controlli["certificato"]["dell_ente"])
+        certificato(azione="programma")
+        self.assertFalse(server.lavori.controlli["certificato"]["dell_ente"])
+        self.assertEqual(len(list((self.qui / "dati" / "certificati").iterdir())), 2)  # i file dell'ente restano
+        self.assertEqual(chiama("/certificato", {"azione": "crea", "nomi": "https://server"})[0], 409)
+        certificato(azione="crea", nomi="server-ufficio, 10.1.2.3")
+        descritto = server.lavori.controlli["certificato"]
+        self.assertEqual((descritto["mancano"], descritto["scelti"]), ([], ["server-ufficio", "10.1.2.3"]))
+        self.assertIn(descritto["da_installare"].strip(), ssl.get_server_certificate(("127.0.0.1", sua)))
+
+        lavora("disattiva")
+        self.assertRaises(OSError, chiama, "/", rete=rete)
+        self.assertFalse(pannello.Rete(server.lavori).scelte["attiva"])
+
+        # Porta cambiata con il programma avviato: si riconosce ancora, e lo si dice.
+        self.assertIn("da riavviare: programma", self.esegui("porte.py", libera := self.altra_porta(), sua))
+        self.assertIn(str(libera), json.loads(chiama("/stato")[1])["ambienti"]["effettivo"]["riavviare"])
+        self.assertIn("è avviato", self.esegui("aggiorna.py", self.pacchetto("9.0.0"), esito=1))
+        self.assertIn("è avviato", self.esegui("manage.py", "ripristina", "--si", copie[0]["file"], esito=1))
+        self.assertEqual(lavora("riavvia", ambiente="effettivo")[1], "avviato")
+        self.assertEqual(in_funzione.leggi(self.qui / "dati")["porta"], libera)
+        self.esegui("porte.py", self.porta, sua)
+
+        self.assertEqual(lavora("ferma", ambiente="effettivo")[1], "fermo")
+        self.assertIsNone(in_funzione.leggi(self.qui / "dati"))
+        with socket.create_server(("127.0.0.1", self.porta)):  # un altro programma sulla stessa porta
+            self.assertIn("è occupata", lavora("avvia", "fallito", ambiente="effettivo")[0])
 
     def test_aggiornamenti(self):
         self.esegui("manage.py", "prepara")

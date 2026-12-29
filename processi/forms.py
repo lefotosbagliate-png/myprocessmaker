@@ -2,14 +2,17 @@ import json
 
 from django import forms
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.validators import FileExtensionValidator
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils.html import format_html
 
 from . import formule
 from .definizione import ALLEGATI, TIPI_DATO, totali
 from .formati import leggi_importo, leggibile, scrivi_importo, somma
-from .models import Elenco
+from .models import Attivita, Elenco
+from .motore import incompatibilita
 
 MAX_RIGHE = 200
 
@@ -245,6 +248,68 @@ def _crea_campo(voce, voci=None, noti=None):
         case "allegati":
             return CampoAllegati(
                 validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande], **comuni)
+
+
+class ModuloAssegnazione(forms.ModelForm):
+    forza = forms.BooleanField(
+        label="Forza l'assegnazione", required=False,
+        help_text="Assegna l'attività anche se le regole del processo lo vietano. Resta scritto nello storico della richiesta.")
+
+    class Meta:
+        model = Attivita
+        fields = ["assegnata_a"]
+        help_texts = {"assegnata_a": "Può svolgerla anche se non ha il ruolo richiesto. Vale solo per questa attività."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["forza"].initial = bool(self.instance.regola_ignorata)
+
+    def clean(self):
+        puliti = super().clean()
+        persona = puliti.get("assegnata_a")
+        motivo = persona and incompatibilita(self.instance, persona)
+        if motivo and not puliti.get("forza"):
+            self.add_error("assegnata_a", f"Le regole del processo lo vietano. Per chi la riceve vale: «{motivo}» "
+                                          "Se vuoi assegnarla lo stesso, spunta «Forza l'assegnazione».")
+        self.instance.regola_ignorata = (motivo or "")[:300]
+        return puliti
+
+    def clean_assegnata_a(self):
+        persona = self.cleaned_data["assegnata_a"]
+        if persona is None and self.instance.ruolo_id is None:
+            raise forms.ValidationError("Questa attività non ha un ruolo: scegli una persona.")
+        return persona
+
+
+class ModuloRiassegna(ModuloAssegnazione):
+    """Le stesse regole, nella pagina della richiesta: le persone sono divise fra chi ha il ruolo e chi no."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        campo, ruolo = self.fields["assegnata_a"], self.instance.ruolo
+        campo.queryset = get_user_model().objects.filter(
+            Q(is_active=True) | Q(pk=self.instance.assegnata_a_id)).prefetch_related("groups").order_by("first_name", "last_name", "username")
+        con, senza = [], []
+        for persona in campo.queryset:
+            (con if ruolo in persona.groups.all() else senza).append((persona.pk, persona.get_full_name() or persona.username))
+        nessuno = [("", f"Nessuno: può prenderla chi ha il ruolo {ruolo}")] if ruolo else []
+        campo.choices = nessuno + ([(f"Con il ruolo {ruolo}", con)] if con else []) + (
+            [("Altre persone" if ruolo else "Persone", senza)] if senza else [])
+
+
+class ModuloAllegati(forms.Form):
+    """L'amministratore aggiunge file a un'attività completata: a un suo campo, oppure senza campo."""
+
+    campo = forms.ChoiceField(label="Dove", required=False)
+    file = CampoAllegati(
+        label="Aggiungi file", required=False,
+        validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande])
+    motivo = forms.CharField(label="Motivo", required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2}))
+
+    def __init__(self, *args, campi, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["campo"].choices = [*campi, ("", "Altri allegati")]
+        self.fields["campo"].initial = campi[0][0] if campi else ""
 
 
 class ModuloAttivita(forms.Form):

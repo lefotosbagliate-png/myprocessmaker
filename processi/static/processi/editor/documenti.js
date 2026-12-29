@@ -22,7 +22,7 @@ const ALLINEAMENTI = [
 export class Documenti {
   // Testi e differenze che l'editor delle email ridefinisce.
   nomi = { titolo: "Documenti", nuovo: "Nuovo documento", testo: "Testo del documento",
-    vuoto: "Un documento unisce un testo fisso ai dati della richiesta e diventa un PDF quando l'attività scelta viene completata." };
+    vuoto: "Un documento unisce un testo fisso ai dati della richiesta e diventa un PDF e un file Word quando l'attività scelta viene completata." };
   conPagine = true; // immagini, interruzioni di pagina e aspetto del foglio
 
   constructor({ elenco, foglio, pannello, moduli, disegno, invia, immagini, anteprimaPdf, avvisa, cambiato }) {
@@ -336,8 +336,8 @@ export class Documenti {
     } }), aiuto);
     const attivita = this.disegno.attivita();
     const cambia = (fai) => { fai(); this.cambiato(); this.disegnaPannello(); this.disegnaElenco(); };
-    const pezzi = [el("button", { type: "button", id: "anteprima-pdf", onclick: (e) => this.anteprima(e.target) }, "Anteprima PDF"),
-      el("h2", {}, "Impostazioni"), testo("titolo", "Titolo", "Dà il nome al PDF e compare nella richiesta."),
+    const pezzi = [el("button", { type: "button", id: "anteprima-pdf", onclick: (e) => this.anteprima(e.target) }, "Anteprima"),
+      el("h2", {}, "Impostazioni"), testo("titolo", "Titolo", "Dà il nome ai file e compare nella richiesta."),
       riga("Crealo quando si completa", menu([...(attivita.some((a) => a.id === d.dopo) ? [] : [[d.dopo ?? "", "Scegli un'attività"]]), ...attivita.map((a) => [a.id, a.nome])], d.dopo ?? "",
         (v) => cambia(() => { d.dopo = v; delete d.solo_se; })), "I dati inseriti dopo quel momento non ci saranno.")];
     pezzi.push(...this.casi(d, d.dopo, cambia));
@@ -351,7 +351,7 @@ export class Documenti {
       testo("intestazione", "Intestazione di ogni pagina"), testo("pie", "Piè di pagina"),
       spunta("Numeri di pagina", d.numeri !== false, (v) => this.imposta("numeri", v, true)),
       el("details", { className: "annulla" }, el("summary", {}, "Elimina il documento"),
-        el("p", {}, "I PDF già creati restano nelle richieste."), el("button", { type: "button", className: "pericolo piccolo", onclick: () => {
+        el("p", {}, "I documenti già creati restano nelle richieste."), el("button", { type: "button", className: "pericolo piccolo", onclick: () => {
           this.lista.splice(this.lista.indexOf(d), 1);
           this.cambiato();
           this.mostra();
@@ -364,15 +364,27 @@ export class Documenti {
   }
 
   async anteprima(pulsante) {
+    const dati = { documento: structuredClone(this.documento), etichette: this.etichette, tabelle: this.colonneTabelle() };
     pulsante.disabled = true;
-    const risposta = await this.invia(this.anteprimaPdf, { documento: this.documento, etichette: this.etichette, tabelle: this.colonneTabelle() });
+    const risposta = await this.invia(this.anteprimaPdf, dati);
     pulsante.disabled = false;
     if (risposta.errore) return this.avvisa(risposta.errore, true);
     this.avvisa("");
-    const indirizzo = URL.createObjectURL(risposta.pdf);
+    const indirizzo = URL.createObjectURL(risposta.file);
+    const messaggio = el("p", {}, "Tra parentesi quadre ci sono i dati che verranno presi dalla richiesta.");
+    const scaricaWord = async ({ target }) => {
+      target.disabled = true;
+      const word = await this.invia(this.anteprimaPdf, { ...dati, formato: "word" });
+      target.disabled = false;
+      if (word.errore) return void (messaggio.textContent = word.errore);
+      const file = URL.createObjectURL(word.file);
+      el("a", { href: file, download: "anteprima.docx" }).click();
+      setTimeout(() => URL.revokeObjectURL(file), 60000);
+    };
     const finestra = el("dialog", { className: "finestra-pdf", ariaLabel: "Anteprima PDF", onclose: () => { finestra.remove(); URL.revokeObjectURL(indirizzo); } },
-      el("div", { className: "testata" }, el("p", {}, "Tra parentesi quadre ci sono i dati che verranno presi dalla richiesta."),
-        el("div", { className: "azioni" }, el("a", { className: "bottone secondario", href: indirizzo, download: "anteprima.pdf" }, "Scarica"),
+      el("div", { className: "testata" }, messaggio,
+        el("div", { className: "azioni" }, el("a", { className: "bottone secondario", href: indirizzo, download: "anteprima.pdf" }, "Scarica PDF"),
+          el("button", { type: "button", className: "secondario", onclick: scaricaWord }, "Scarica Word"),
           el("button", { type: "button", onclick: () => finestra.close() }, "Chiudi"))),
       el("iframe", { src: indirizzo, title: "Anteprima PDF" }));
     document.body.append(finestra);

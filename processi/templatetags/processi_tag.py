@@ -3,6 +3,7 @@ from django.template.defaultfilters import linebreaksbr
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString
 
+from processi.definizione import voci_dati
 from processi.formati import leggi_tabella, leggibile
 
 register = template.Library()
@@ -40,4 +41,19 @@ def righe_dati(moduli, dati, scheda=None, visibili=None):
             continue
         visti.add(voce["nome"])
         righe.append((voce["etichetta"], _tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore)))
+    return righe
+
+
+@register.filter
+def cambi(intervento, richiesta):
+    """Terne (etichetta, prima, dopo) dei dati corretti; `prima` è None per un file aggiunto."""
+    voci, righe = voci_dati(richiesta.moduli), []
+    for modifica in intervento.modifiche:
+        voce = voci.get(modifica["campo"], {"etichetta": modifica["campo"] or "Altri allegati", "tipo": "testo"})
+        if "file" in modifica:
+            righe.append((voce["etichetta"], None, f"{modifica.get('azione', 'Aggiunto')} il file {modifica['file']}"))
+        else:
+            righe.append((voce["etichetta"], *(
+                "(vuoto)" if valore in (None, "", []) else _tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore)
+                for valore in (modifica["prima"], modifica["dopo"]))))
     return righe

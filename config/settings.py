@@ -13,13 +13,13 @@ from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# In modalità di prova l'archivio è separato e impostazioni.ini viene ignorato.
+# In modalità di prova l'archivio è separato e di impostazioni.ini si legge solo la porta.
 PROVA = os.environ.get("MPM_PROVA") == "1"
 
 FILE_IMPOSTAZIONI = BASE_DIR / "impostazioni.ini"
-_ini = configparser.ConfigParser(interpolation=None)
-if not PROVA:
-    _ini.read(FILE_IMPOSTAZIONI, encoding="utf-8-sig")
+_scritte = configparser.ConfigParser(interpolation=None)
+_scritte.read(FILE_IMPOSTAZIONI, encoding="utf-8-sig")
+_ini = configparser.ConfigParser(interpolation=None) if PROVA else _scritte
 
 DATI_DIR = BASE_DIR / ("dati-prova" if PROVA else "dati")
 DATI_DIR.mkdir(exist_ok=True)
@@ -43,7 +43,7 @@ SECRET_KEY = _chiave_segreta()
 DEBUG = os.environ.get("MPM_DEBUG") == "1"
 
 INDIRIZZO = _ini.get("server", "indirizzo", fallback="127.0.0.1")
-PORTA = _ini.getint("server", "porta", fallback=8000)
+PORTA = _scritte.getint("prova" if PROVA else "server", "porta", fallback=8000)
 _nomi = _ini.get("server", "nomi", fallback="")
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", *(n.strip() for n in _nomi.split(",") if n.strip())]
 

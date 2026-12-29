@@ -22,11 +22,13 @@ SEZIONI = [  # (codice, titolo, gruppo)
     ("problemi", "Se qualcosa non va", "Usare il programma"),
     ("progettazione", "Disegnare un processo", PROGETTA),
     ("moduli", "Moduli e campi", PROGETTA),
-    ("documenti", "Documenti PDF", PROGETTA),
+    ("documenti", "Documenti PDF e Word", PROGETTA),
     ("email", "Email automatiche", PROGETTA),
     ("persone", "Persone, ruoli e attività", AMMINISTRA),
+    ("interventi", "Correggere una richiesta", AMMINISTRA),
     ("elenchi", "Elenchi", AMMINISTRA),
     ("posta", "Account di posta", AMMINISTRA),
+    ("pannello", "Pannello di controllo", AMMINISTRA),
     ("copie", "Copie di sicurezza", AMMINISTRA),
     ("aggiornare", "Aggiornare il programma", AMMINISTRA),
     ("rete", "Uso in rete", AMMINISTRA),
@@ -34,7 +36,7 @@ SEZIONI = [  # (codice, titolo, gruppo)
 # La parte da aprire da ogni pagina.
 PAGINE = {
     "home": "da_fare", "nuova": "compilare", "attivita": "compilare", "richieste": "richieste", "richiesta": "richieste",
-    "documento": "richieste", "tabelle": "tabelle", "progettazione": "progettazione", "editor": "progettazione",
+    "documento": "richieste", "riporta": "interventi", "riassegna": "interventi", "correggi": "interventi", "allegati": "interventi", "tabelle": "tabelle", "progettazione": "progettazione", "editor": "progettazione",
     "elimina_bozza": "progettazione", "password_change": "primi_passi", "password_change_done": "primi_passi",
 }
 

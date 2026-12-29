@@ -16,7 +16,7 @@ async function invia(indirizzo, dati) {
       method: "POST", headers: { "X-CSRFToken": token, ...(dati instanceof FormData ? {} : { "Content-Type": "application/json" }) },
       body: dati instanceof FormData ? dati : JSON.stringify(dati) });
     const tipo = risposta.headers.get("Content-Type") ?? "";
-    if (tipo.includes("pdf")) return { pdf: await risposta.blob() };
+    if (tipo.includes("pdf") || tipo.includes("wordprocessingml")) return { file: await risposta.blob() };
     if (!tipo.includes("json")) return { errore: risposta.redirected || risposta.status === 403 ? "La sessione è scaduta: accedi di nuovo in un'altra scheda." : "Il programma non risponde correttamente.", guasto: true };
     return { ...(await risposta.json()), conflitto: risposta.status === 409 };
   } catch {

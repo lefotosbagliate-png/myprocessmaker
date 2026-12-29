@@ -18,6 +18,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 
+from processi import in_funzione
+
 CARTELLA = Path(__file__).resolve().parent
 RADICE = "myprocessmaker"
 MAI_TOCCATI = {"dati", "dati-prova", "backup", "impostazioni.ini", ".venv", "versioni-precedenti"}
@@ -70,11 +72,15 @@ def impostazioni():
 
 
 def in_uso():
+    for cartella in ("dati", "dati-prova"):  # anche se dopo l'avvio qualcuno ha cambiato la porta nelle impostazioni
+        info = in_funzione.leggi(CARTELLA / cartella)
+        if info and in_funzione.interroga(info):
+            return True
     ini = impostazioni()
     indirizzo = ini.get("server", "indirizzo", fallback="127.0.0.1")
     porte = {("127.0.0.1" if indirizzo in ("0.0.0.0", "::") else indirizzo, ini.getint("server", "porta", fallback=8000))}
     if (CARTELLA / "dati-prova" / "archivio.sqlite3").exists():
-        porte.add(("127.0.0.1", 8000))  # l'ambiente di prova usa sempre questa
+        porte.add(("127.0.0.1", ini.getint("prova", "porta", fallback=8000)))
     for dove in porte:
         try:
             socket.create_connection(dove, 2).close()

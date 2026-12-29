@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load static processi_tag %}
+{% block titolo %}Correggi i dati di «{{ attivita.nome }}»{% endblock %}
+{% block testa %}<script type="module" src="{% static 'processi/tabelle.js' %}"></script>{% endblock %}
+{% block classe %}{% if attivita.a_tutto_schermo %}largo{% endif %}{% endblock %}
+{% block contenuto %}
+<p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
+<h1>Correggi i dati di «{{ attivita.nome }}»</h1>
+<p>Inseriti da {{ attivita.completata_da|persona }}, {{ attivita.completata_il|date:"j F Y, H:i"|lower }}. La richiesta resta al passo in cui si trova; nello storico rimangono i valori di prima e il tuo nome.</p>
+{% if altrove %}<p class="tenue">Questi dati sono stati scritti di nuovo in un passaggio successivo, e si correggono lì: {% for v in altrove %}{{ v.etichetta }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+{% if modulo.fields %}<form method="post" enctype="multipart/form-data" class="modulo" novalidate data-massimo-file="{{ limiti.file }}" data-massimo-tutti="{{ limiti.tutti }}" data-massimo-quanti="{{ limiti.quanti }}">{% csrf_token %}
+{% include "processi/_campi.html" with in_fondo="processi/_correzione.html" %}</form>{% else %}<p>In questo passaggio non ci sono dati da correggere.</p>{% endif %}
+{% endblock %}

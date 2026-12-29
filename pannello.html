@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="it" data-dove="%DOVE%">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Pannello di controllo · MyProcessMaker</title>
+<style nonce="%SIGLA%">
+:root { color-scheme: light dark; --fondo: #f6f7f8; --foglio: #fff; --testo: #1c2329; --tenue: #59646e; --linea: #d5dade;
+  --accento: #0b5c6b; --su-accento: #fff; --errore: #a3261b; --errore-fondo: #fbeae8; --bene: #1c6b3c; --bene-fondo: #e5f3ea; --attesa: #7a5200; --attesa-fondo: #fbf1da; }
+@media (prefers-color-scheme: dark) { :root { --fondo: #15191c; --foglio: #1e2428; --testo: #e6eaed; --tenue: #a3adb5; --linea: #39434a;
+  --accento: #6cc3d3; --su-accento: #0b2126; --errore: #ff9c92; --errore-fondo: #3b1f1c; --bene: #8ad3a5; --bene-fondo: #1b3324; --attesa: #ecc36c; --attesa-fondo: #372c14; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--fondo); color: var(--testo); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+header { background: var(--foglio); border-bottom: 1px solid var(--linea); }
+.barra, main { max-width: 76rem; margin: 0 auto; padding: 0 1rem; }
+.barra { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; min-height: 3.5rem; padding-block: .5rem; }
+main { padding-block: 1.5rem 4rem; display: grid; gap: 1.25rem; }
+h1 { font-size: 1.15rem; margin: 0; } h2 { font-size: 1.25rem; margin: 0; } h3 { font-size: 1rem; margin: 0; } p { margin: 0; }
+.tenue { color: var(--tenue); font-size: .9rem; }
+.foglio { background: var(--foglio); border: 1px solid var(--linea); border-radius: 8px; padding: 1.25rem; display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.ambienti { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1.25rem; align-items: start; }
+#effettivo { border-top: 4px solid var(--accento); } #prova { border-top: 4px dashed var(--attesa); }
+.stretti { max-width: 26rem; } .stretto { max-width: 26rem; width: 100%; margin: 2rem auto; } .indirizzi { margin: 0; padding-left: 1.2rem; }
+.riga { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.azioni { display: flex; flex-wrap: wrap; gap: .5rem; }
+button, .bottone { font: inherit; font-weight: 600; padding: .5rem 1rem; border: 1px solid var(--accento); border-radius: 6px; background: var(--accento); color: var(--su-accento); cursor: pointer; text-decoration: none; }
+.secondario { background: transparent; color: var(--accento); } .pericolo { background: var(--errore); border-color: var(--errore); color: var(--foglio); }
+button:disabled { opacity: .5; cursor: default; } .piccolo { padding: .25rem .65rem; font-size: .9rem; }
+:focus-visible { outline: 3px solid var(--accento); outline-offset: 2px; }
+.segno { border-radius: 4px; padding: .1rem .55rem; font-size: .9rem; font-weight: 600; background: var(--linea); white-space: nowrap; }
+.segno.avviato { background: var(--bene-fondo); color: var(--bene); } .segno.occupata, .segno.errore { background: var(--errore-fondo); color: var(--errore); }
+.voci { display: grid; grid-template-columns: auto minmax(6rem, auto) minmax(0, 1fr); gap: .4rem .75rem; margin: 0; padding: 0; list-style: none; }
+.voci li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; } .voci span:last-child { overflow-wrap: anywhere; }
+.icona { width: 1.35rem; height: 1.35rem; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; margin-top: .08rem; background: var(--linea); }
+.icona.bene { background: var(--bene-fondo); color: var(--bene); } .icona.attenzione { background: var(--attesa-fondo); color: var(--attesa); } .icona.errore { background: var(--errore-fondo); color: var(--errore); }
+.avviso { border-radius: 6px; padding: .75rem 1rem; background: var(--errore-fondo); color: var(--errore); overflow-wrap: anywhere; }
+p.nota { border-radius: 6px; padding: .75rem 1rem; background: var(--attesa-fondo); color: var(--attesa); overflow-wrap: anywhere; }
+.lavoro { border-left: 4px solid var(--accento); } .lavoro.riuscito { border-left-color: var(--bene); } .lavoro.fallito { border-left-color: var(--errore); }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.5 ui-monospace, Consolas, monospace; max-height: 14rem; overflow: auto; }
+.copie { list-style: none; margin: 0; padding: 0; max-height: 19rem; overflow: auto; } .copie li { padding: .6rem 0; border-top: 1px solid var(--linea); }
+.copie li > div { min-width: 0; flex: 1 1 12rem; } section.copie-parte { display: grid; gap: .6rem; border-top: 1px solid var(--linea); padding-top: 1rem; }
+form { display: grid; gap: .6rem; } label { display: grid; gap: .2rem; font-size: .9rem; font-weight: 600; }
+input { font: inherit; font-weight: 400; padding: .45rem .6rem; border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--testo); width: 100%; }
+summary { cursor: pointer; color: var(--accento); font-size: .9rem; } details form { margin-top: .6rem; }
+dialog { border: 1px solid var(--linea); border-radius: 10px; background: var(--foglio); color: var(--testo); max-width: 32rem; padding: 1.5rem; }
+dialog::backdrop { background: rgb(0 0 0 / .5); } dialog > div { display: grid; gap: 1rem; } dialog .azioni { justify-content: flex-end; }
+a { color: var(--accento); } a.bottone { color: var(--su-accento); }
+</style>
+</head>
+<body>
+<header><div class="barra"><h1>MyProcessMaker · Pannello di controllo</h1><div class="azioni"><button class="secondario piccolo" id="ricontrolla">Ricontrolla</button><button class="secondario piccolo" id="esci" hidden>Esci</button></div></div></header>
+<main id="accesso" hidden><form class="foglio stretto"><h2>Accesso al pannello</h2><p class="avviso" role="alert" hidden></p>
+<label>Password del pannello<input name="password" type="password" required autocomplete="current-password"></label>
+<p class="tenue">È quella scelta sul server, non quella con cui entri in MyProcessMaker.</p><div><button>Entra</button></div></form></main>
+<main id="tutto" hidden>
+<p class="avviso" id="avviso" role="alert" hidden></p>
+<section class="foglio lavoro" id="lavoro" aria-live="polite" hidden><div class="riga"><h2></h2><span class="tenue"></span></div><pre tabindex="0" aria-label="Messaggi dell'operazione"></pre></section>
+<section class="ambienti" id="ambienti"></section>
+<section class="foglio" id="programma"><div class="riga"><h2>Programma</h2><button class="secondario piccolo" id="installa">Installa le librerie</button></div><ul class="voci"></ul><p class="tenue" id="ora"></p></section>
+<section class="foglio" id="certificato"><div class="riga"><h2>Certificato di cifratura</h2><span class="segno"></span></div>
+<p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="voci"></ul>
+<div class="azioni"><button class="secondario piccolo" id="scarica">Scarica per i PC</button><button class="secondario piccolo" id="del-programma">Torna a quello del programma</button></div>
+<details><summary>Crea un certificato nuovo</summary><form class="stretti" id="crea"><p class="tenue">Serve se cambiano i nomi del server o se quello attuale sta per scadere. Poi va installato di nuovo sui PC.</p>
+<label>Nomi e indirizzi con cui i PC aprono il server, separati da virgole<input name="nomi" required autocomplete="off" placeholder="server-ufficio, 192.168.1.10"></label><div><button class="secondario piccolo">Crea</button></div></form></details>
+<details><summary>Carica il certificato dell'ente</summary><form class="stretti" id="carica"><p class="tenue">Un file .pfx con la sua password, oppure un file .crt, .cer o .pem con la sua chiave.</p>
+<label>Certificato<input name="certificato" type="file" required accept=".pfx,.p12,.crt,.cer,.pem"></label><label>Chiave, se è in un file a parte<input name="chiave" type="file" accept=".key,.pem"></label>
+<label>Password, se c'è<input name="password" type="password" autocomplete="new-password"></label><div><button class="secondario piccolo">Controlla e carica</button></div></form></details>
+<details><summary>Come si installa sui PC</summary><p class="tenue">Scarica il file e aprilo sul PC. Scegli «Installa certificato», «Computer locale» e l'archivio «Autorità di certificazione radice attendibili», poi riapri il browser. Chi gestisce il dominio può distribuirlo a tutti con i criteri di gruppo.</p></details></section>
+<section class="foglio" id="rete" hidden><div class="riga"><h2>Uso dagli altri computer</h2><span class="segno"></span></div>
+<p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="indirizzi" hidden></ul><p class="tenue sbagliati" hidden></p>
+<div class="azioni"><button class="secondario piccolo" data-rete="cambia">Cambia password</button><button class="secondario piccolo" data-rete="disattiva">Disattiva</button></div>
+<form class="stretti" hidden><label>Password del pannello, almeno 10 caratteri<input name="password" type="password" autocomplete="new-password"></label>
+<label>Ripeti la password<input name="ripeti" type="password" autocomplete="new-password"></label>
+<div><button>Attiva</button></div></form>
+<details><summary>Se dagli altri computer non si apre</summary><p class="tenue">Quasi sempre è il firewall. Su Windows apri il Prompt dei comandi come amministratore e scrivi:</p><pre id="firewall"></pre>
+<p class="tenue">Se in passato hai negato l'accesso a Python, in «App consentite tramite Windows Firewall» togli quel divieto. Il pannello resta raggiungibile finché sul server la sua finestra è aperta.</p></details></section>
+</main>
+<template id="ambiente"><article class="foglio">
+<div class="riga"><h2></h2><span class="segno"></span></div>
+<p class="tenue descrizione"></p>
+<p class="avviso problema" hidden></p>
+<p class="indirizzo" hidden></p>
+<p class="nota riavviare" hidden></p>
+<div class="azioni comandi">
+<button data-azione="avvia">Avvia</button><a class="bottone" target="_blank" rel="noreferrer" hidden>Apri</a>
+<button class="secondario" data-azione="riavvia">Riavvia</button><button class="secondario" data-azione="ferma">Ferma</button></div>
+<form class="amministratore" hidden><h3>Crea l'amministratore</h3><p class="tenue">Serve una volta sola, prima del primo avvio.</p>
+<label>Nome utente<input name="nome" required maxlength="150" autocomplete="off"></label><label>Email, se vuoi<input name="email" type="email" autocomplete="off"></label>
+<label>Password<input name="password" type="password" required autocomplete="new-password"></label><label>Ripeti la password<input name="ripeti" type="password" required autocomplete="new-password"></label>
+<div><button>Crea</button></div></form>
+<ul class="voci"></ul>
+<section class="copie-parte"><div class="riga"><h3>Copie di sicurezza</h3><button class="secondario piccolo" data-azione="copia">Fai una copia adesso</button></div>
+<ul class="copie" tabindex="0" aria-label="Elenco delle copie"></ul>
+<details><summary>Ripristina una copia da un'altra cartella</summary><form class="altrove"><label>Percorso completo del file zip<input name="file" required autocomplete="off"></label><div><button class="secondario piccolo">Ripristina…</button></div></form></details></section>
+</article></template>
+<dialog id="conferma"><div><h2></h2><p></p><div class="azioni"><button class="secondario" value="no">Annulla</button><button value="si"></button></div></div></dialog>
+<script nonce="%SIGLA%">
+"use strict";
+const $ = (s, da = document) => da.querySelector(s);
+let firma = location.hash.slice(1);
+const DA_RETE = document.documentElement.dataset.dove === "rete";
+try { if (firma) sessionStorage.setItem("firma", firma); else firma = sessionStorage.getItem("firma") || ""; } catch {}
+if (location.hash) history.replaceState(null, "", "/");
+const NOMI = { effettivo: ["Ambiente effettivo", "I dati veri dell'ufficio."], prova: ["Ambiente di prova", "Persone e richieste inventate, separate dai dati veri."] };
+const STATI = { avviato: "Avviato", fermo: "Fermo", occupata: "Porta occupata", errore: "Impostazioni errate" }, ICONE = { bene: "✓", nota: "i", attenzione: "!", errore: "✕" };
+const ESITI = { bene: "a posto", nota: "nota", attenzione: "attenzione", errore: "errore" };
+const riquadri = {}, data = new Intl.DateTimeFormat("it", { dateStyle: "medium", timeStyle: "short" });
+let cambiaCertificato = false;
+let stato = null, visti = "", attesa, inCorso = false;
+
+function crea(tipo, testo, classe) { const e = document.createElement(tipo); if (testo) e.textContent = testo; if (classe) e.className = classe; return e; }
+function avviso(testo) { $("#avviso").textContent = testo; $("#avviso").hidden = !testo; }
+
+async function chiama(percorso, dati) {
+  let risposta;
+  const invia = () => fetch(percorso, { method: dati ? "POST" : "GET", headers: { "X-Firma": firma }, body: dati && JSON.stringify(dati) });
+  try {
+    try { risposta = await invia(); }
+    catch (e) { if (dati) throw e; await new Promise(f => setTimeout(f, 2500)); risposta = await invia(); }  // la porta si riapre quando cambia l'accesso
+  } catch {
+    if (DA_RETE && cambiaCertificato) throw new Error("Il certificato è cambiato: ricarica questa pagina (F5) e, se il browser lo chiede, accetta quello nuovo.");
+    throw new Error(DA_RETE ? "Il pannello non risponde. Controlla che sul server la sua finestra sia aperta." : "Il pannello è chiuso. Per usarlo riapri pannello.bat o pannello.sh."); }
+  const corpo = await risposta.json();
+  if (risposta.status === 401) { entrato(""); throw new Error(corpo.errore); }
+  if (!risposta.ok) throw new Error(corpo.errore);
+  return corpo;
+}
+async function comanda(azione, dati = {}) {
+  avviso("");
+  try { await chiama("/" + azione, dati); await aggiorna(); return true; } catch (e) { avviso(e.message); scrollTo({ top: 0 }); return false; }
+}
+function entrato(nuova) {
+  firma = nuova;
+  try { if (firma) sessionStorage.setItem("firma", firma); else sessionStorage.removeItem("firma"); } catch {}
+  $("#accesso").hidden = !!firma; $("#tutto").hidden = $("#esci").hidden = $("#ricontrolla").hidden = !firma;
+  if (!firma) { clearTimeout(attesa); if ($("#conferma").open) $("#conferma").close("no"); $("#accesso input").focus(); }
+}
+function conferma(titolo, testo, bottone, grave) {
+  const d = $("#conferma"), si = $("[value=si]", d);
+  $("h2", d).textContent = titolo; $("p", d).textContent = testo; si.textContent = bottone; si.className = grave ? "pericolo" : "";
+  d.returnValue = "no"; d.showModal(); $("[value=no]", d).focus();
+  return new Promise(fatto => d.addEventListener("close", () => fatto(d.returnValue === "si"), { once: true }));
+}
+for (const b of document.querySelectorAll("#conferma button")) b.addEventListener("click", () => $("#conferma").close(b.value));
+
+function voci(elenco, righe) {
+  elenco.replaceChildren(...righe.map(([nome, esito, testo]) => {
+    const li = crea("li"), icona = crea("span", ICONE[esito], "icona " + esito);
+    icona.setAttribute("role", "img"); icona.setAttribute("aria-label", ESITI[esito]);
+    li.append(icona, crea("span", nome, "tenue"), crea("span", testo)); return li;
+  }));
+}
+async function ripristina(quale, file, descrizione) {
+  const avviato = stato.ambienti[quale].stato === "avviato";
+  if (await conferma(`Ripristinare i dati: ${NOMI[quale][0].toLowerCase()}?`,
+    `I dati attuali saranno sostituiti con quelli della copia ${descrizione}. Quello che è stato inserito dopo non sarà più nel programma: i dati attuali vengono messi da parte, non cancellati.`
+    + (avviato ? " Il programma si ferma e poi riparte: chi lo sta usando perde ciò che non ha salvato." : ""), "Ripristina", true))
+    comanda("ripristina", { ambiente: quale, file });
+}
+
+for (const quale of Object.keys(NOMI)) {
+  const r = riquadri[quale] = $("#ambiente").content.cloneNode(true).firstElementChild;
+  r.id = quale; $("h2", r).textContent = NOMI[quale][0]; $(".descrizione", r).textContent = NOMI[quale][1];
+  $("#ambienti").append(r);
+  r.addEventListener("click", async evento => {
+    const azione = evento.target.dataset.azione, ora = stato && stato.ambienti[quale];
+    if (!azione) return;
+    const dati = { ambiente: quale }, altro = quale === "prova" ? "effettivo" : "prova";
+    if (azione === "avvia" && ora.conflitto) {
+      if (!await conferma(`Fermare l'${NOMI[altro][0].toLowerCase()}?`, `I due ambienti usano la stessa porta e non possono stare avviati insieme. Fermo l'${NOMI[altro][0].toLowerCase()} e avvio l'${NOMI[quale][0].toLowerCase()}. Chi lo sta usando perde ciò che non ha salvato.`, "Ferma e avvia")) return;
+      dati.ferma_altro = true;
+    }
+    if ((azione === "ferma" || azione === "riavvia") && !await conferma(`${azione === "ferma" ? "Fermare" : "Riavviare"} l'${NOMI[quale][0].toLowerCase()}?`,
+      "Chi lo sta usando perde ciò che non ha salvato.", azione === "ferma" ? "Ferma" : "Riavvia")) return;
+    comanda(azione, dati);
+  });
+  $(".altrove", r).addEventListener("submit", evento => { evento.preventDefault(); const file = evento.target.file.value.trim(); ripristina(quale, file, file); });
+  $(".amministratore", r).addEventListener("submit", async evento => {
+    evento.preventDefault(); const f = evento.target;
+    if (f.password.value !== f.ripeti.value) { avviso("Le due password sono diverse."); scrollTo({ top: 0 }); return; }
+    if (await comanda("amministratore", { nome: f.nome.value, email: f.email.value, password: f.password.value })) f.password.value = f.ripeti.value = "";
+  });
+}
+$("#accesso form").addEventListener("submit", async evento => {
+  evento.preventDefault(); const f = evento.target, errore = $(".avviso", f), bottone = $("button", f);
+  bottone.disabled = true; errore.hidden = true;
+  try { entrato((await chiama("/accedi", { password: f.password.value })).firma); f.reset(); aggiorna(); }
+  catch (e) { errore.textContent = e.message; errore.hidden = false; f.password.select(); }
+  finally { bottone.disabled = false; }
+});
+$("#esci").addEventListener("click", async () => { try { await chiama("/esci", {}); } catch {} entrato(""); });
+$("#scarica").addEventListener("click", () => {
+  const c = stato.controlli.certificato, a = crea("a"); a.href = URL.createObjectURL(new Blob([c.da_installare], { type: "application/x-x509-ca-cert" }));
+  a.download = c.dell_ente ? "certificato-ente.crt" : "myprocessmaker.crt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+async function cambiaIlCertificato(dati, titolo, testo, bottone) {
+  if (!await conferma(titolo, testo + " Per usarlo il programma va poi riavviato, quando ti fa comodo.", bottone)) return false;
+  cambiaCertificato = await comanda("certificato", dati); return cambiaCertificato;
+}
+$("#del-programma").addEventListener("click", () => cambiaIlCertificato({ azione: "programma" }, "Tornare al certificato del programma?",
+  "I PC che non lo hanno installato mostreranno un avviso. I file del certificato dell'ente restano sul server.", "Torna a quello del programma"));
+$("#crea").addEventListener("submit", evento => { evento.preventDefault(); cambiaIlCertificato({ azione: "crea", nomi: evento.target.nomi.value }, "Creare un certificato nuovo?",
+  "Sostituisce quello in uso, che resta accanto e non viene cancellato. I PC mostreranno un avviso finché non installi il nuovo.", "Crea"); });
+const inBase64 = file => new Promise((si, no) => { const l = new FileReader(); l.onload = () => si(l.result.split(",")[1] || ""); l.onerror = () => no(new Error("Non riesco a leggere il file.")); l.readAsDataURL(file); });
+$("#carica").addEventListener("submit", async evento => {
+  evento.preventDefault(); const f = evento.target, primo = f.certificato.files[0], chiave = f.chiave.files[0];
+  if ([primo, chiave].some(x => x && x.size > 200000)) { avviso("Il file è troppo grande per essere un certificato."); scrollTo({ top: 0 }); return; }
+  try {
+    const dati = { azione: "carica", certificato: await inBase64(primo), chiave: chiave ? await inBase64(chiave) : "", password: f.password.value };
+    if (await cambiaIlCertificato(dati, "Usare il certificato dell'ente?", "Prima controllo che sia valido e che la chiave corrisponda. Se qualcosa non va, resta quello attuale.", "Controlla e usa")) f.reset();
+  } catch (e) { avviso(e.message); }
+});
+$("#rete").addEventListener("click", async evento => {
+  const azione = evento.target.dataset.rete, f = $("#rete form");
+  if (azione === "cambia") { f.hidden = !f.hidden; if (!f.hidden) f.password.focus(); }
+  if (azione === "disattiva" && await conferma("Disattivare l'uso dagli altri computer?", "Il pannello si aprirà solo da questo computer. Chi lo sta usando da un altro viene scollegato.", "Disattiva")) comanda("disattiva");
+});
+$("#rete form").addEventListener("submit", async evento => {
+  evento.preventDefault(); const f = evento.target;
+  if (f.password.value !== f.ripeti.value) { avviso("Le due password sono diverse."); scrollTo({ top: 0 }); return; }
+  if (await comanda("rete", { password: f.password.value })) { f.password.value = f.ripeti.value = ""; f.hidden = true; }
+});
+$("#ricontrolla").addEventListener("click", () => comanda("controlla"));
+$("#installa").addEventListener("click", () => comanda("installa"));
+
+function mostraRete(rete, occupato) {
+  const r = $("#rete"), f = $("form", r); r.hidden = !rete; if (!rete) return;
+  $(".segno", r).textContent = rete.attiva ? "Attivo" : "Non attivo"; $(".segno", r).className = "segno " + (rete.attiva ? "avviato" : "");
+  $(".descrizione", r).textContent = rete.attiva ? "Dagli altri PC della rete apri uno di questi indirizzi e scrivi la password del pannello. La prima volta il browser può avvisare che non riconosce il certificato."
+    : "Adesso il pannello si apre solo da questo computer. Per usarlo anche dagli altri PC della rete scegli una password: chi la conosce può fermare il programma e sostituire i dati.";
+  $(".problema", r).textContent = rete.problema; $(".problema", r).hidden = !rete.problema;
+  $(".nota", r).textContent = rete.nota; $(".nota", r).hidden = !rete.nota;
+  const elenco = $(".indirizzi", r), testo = rete.indirizzi.join("\n"); elenco.hidden = !rete.attiva;
+  if (elenco.dataset.testo !== testo) { elenco.dataset.testo = testo; elenco.replaceChildren(...rete.indirizzi.map(i => crea("li", i))); }
+  $(".sbagliati", r).hidden = !rete.sbagliati; $(".sbagliati", r).textContent = `Password sbagliate nell'ultima ora: ${rete.sbagliati}. Gli accessi sono annotati in dati/pannello/accessi.log.`;
+  $(".azioni", r).hidden = !rete.attiva;
+  if (r.dataset.attiva !== String(rete.attiva)) { r.dataset.attiva = rete.attiva; f.hidden = rete.attiva; $("button", f).textContent = rete.attiva ? "Salva" : "Attiva"; }
+  for (const b of r.querySelectorAll("button")) b.disabled = occupato;
+  $("#firewall").textContent = `netsh advfirewall firewall add rule name="Pannello MyProcessMaker" dir=in action=allow protocol=TCP localport=${rete.porta} profile=domain,private`;
+}
+function mostraCertificato(c, occupato) {
+  const r = $("#certificato"), giorno = t => new Date(t).toLocaleDateString("it", { dateStyle: "long" }), righe = [];
+  $(".problema", r).textContent = c.errore || ""; $(".problema", r).hidden = !c.errore;
+  $(".segno", r).textContent = c.errore ? "Da controllare" : !c.esiste ? "Non ancora creato" : c.dell_ente ? "Dell'ente" : "Del programma";
+  $(".segno", r).className = "segno " + (c.errore ? "errore" : c.esiste ? "avviato" : "");
+  $(".descrizione", r).textContent = c.errore ? "" : c.programma ? "Lo usano il programma e questo pannello quando si aprono dagli altri PC."
+    : "Lo usa solo questo pannello, quando si apre dagli altri PC. " + (c.in_rete ? "Il programma risponde alla rete senza cifratura, perché in impostazioni.ini c'è «https = no»." : "Il programma risponde solo dal server e non ne ha bisogno.");
+  if (c.esiste) {
+    righe.push(["Scadenza", c.giorni < 0 ? "errore" : c.giorni < 30 ? "attenzione" : "bene", (c.giorni < 0 ? "Scaduto il " : "Valido fino al ") + giorno(c.al) + (c.giorni >= 0 && c.giorni < 60 ? `, tra ${c.giorni} giorni.` : ".")]);
+    righe.push(["Nomi", c.mancano.length ? "attenzione" : "bene", c.nomi.join(", ") + (c.mancano.length ? `. Manca ${c.mancano.join(", ")}: chi apre il server con questo nome vede un avviso.` : "")]);
+    righe.push(["Emesso da", "nota", c.dell_ente ? `${c.emesso}, per ${c.intestato}` : "Creato dal programma: i PC lo riconoscono solo dopo averlo installato."]);
+    righe.push(["Impronta SHA-256", "nota", c.impronta.toUpperCase().match(/../g).join(" ")]);
+  } else if (!c.errore) righe.push(["Certificato", "nota", "Si crea quando attivi l'uso dagli altri computer o quando avvii il programma in rete."]);
+  voci($(".voci", r), righe);
+  $("#scarica").hidden = !c.da_installare; $("#del-programma").hidden = !c.dell_ente && !(c.errore && c.scelti);
+  const nomi = $("#crea").nomi; if (document.activeElement !== nomi && c.scelti) nomi.value = c.scelti.join(", ");
+}
+function mostra() {
+  const { lavoro, controlli, ambienti } = stato, occupato = !!lavoro && lavoro.esito === null, l = $("#lavoro");
+  l.hidden = !lavoro || lavoro.titolo === "Controllo" && lavoro.esito !== "fallito";
+  if (!l.hidden) {
+    l.className = "foglio lavoro " + (lavoro.esito || "");
+    $("h2", l).textContent = lavoro.titolo + (lavoro.da ? `, chiesto da ${lavoro.da}` : ""); $("span", l).textContent = lavoro.esito === null ? "In corso…" : lavoro.esito === "riuscito" ? "✓ Riuscito" : "✕ Non riuscito";
+    const pre = $("pre", l), testo = lavoro.righe.join("\n");
+    if (pre.textContent !== testo) { pre.textContent = testo; pre.scrollTop = pre.scrollHeight; }
+  }
+  mostraRete(stato.rete, occupato);
+  for (const b of document.querySelectorAll("#certificato button")) b.disabled = occupato || !controlli || !controlli.librerie;
+  $("#ricontrolla").disabled = $("#installa").disabled = occupato;
+  $("#ricontrolla").textContent = occupato && lavoro.titolo === "Controllo" ? "Controllo…" : "Ricontrolla";
+  for (const [quale, r] of Object.entries(riquadri)) {
+    const a = ambienti[quale], c = controlli && controlli[quale], avviato = a.stato === "avviato", segno = $(".segno", r);
+    segno.textContent = STATI[a.stato]; segno.className = "segno " + a.stato;
+    $(".problema", r).textContent = a.problema; $(".problema", r).hidden = !a.problema;
+    $(".indirizzo", r).hidden = !avviato;
+    if (avviato) $(".indirizzo", r).textContent = `Versione ${a.versione}, avviato il ${data.format(a.avviato * 1000)}, porta ${a.porta}.` + (a.collegamento ? ` I colleghi lo aprono da ${a.collegamento}/` : "");
+    $(".riavviare", r).textContent = a.riavviare || ""; $(".riavviare", r).hidden = !a.riavviare;
+    const apri = $("a.bottone", r), indirizzo = !avviato ? "" : !DA_RETE ? a.apri : /\/\/(127\.|localhost)/.test(a.collegamento) ? "" : a.collegamento;
+    apri.hidden = !indirizzo; if (/^https?:/.test(indirizzo)) apri.href = indirizzo;
+    if (avviato && DA_RETE && !indirizzo) $(".indirizzo", r).textContent += " Si apre solo dal server" + (quale === "prova" ? "." : ": per aprirlo dagli altri PC vedi «Uso in rete» nella guida.");
+    for (const b of r.querySelectorAll("button")) b.disabled = occupato;
+    const b = nome => $(`[data-azione=${nome}]`, r);
+    b("avvia").hidden = avviato; b("ferma").hidden = b("riavvia").hidden = !avviato;
+    b("avvia").disabled = occupato || a.stato !== "fermo" || !c || c.manca_amministratore;
+    b("copia").disabled = occupato || !c || c.vuoto;
+    $(".amministratore", r).hidden = !c || !c.manca_amministratore;
+  }
+  const firmaControlli = JSON.stringify(controlli && controlli.ora);
+  if (controlli && visti !== firmaControlli) {
+    visti = firmaControlli;
+    voci($("#programma .voci"), controlli.programma);
+    mostraCertificato(controlli.certificato);
+    $("#installa").hidden = controlli.librerie; $("#ora").textContent = `Ultimo controllo: ${data.format(controlli.ora * 1000)}.`;
+    for (const [quale, r] of Object.entries(riquadri)) {
+      voci($(".voci", r), controlli[quale].voci);
+      $(".copie", r).replaceChildren(...controlli[quale].copie.map(copia => {
+        const li = crea("li", "", "riga"), testo = crea("div"), quando = data.format(new Date(copia.creata));
+        testo.append(crea("p", quando), crea("p", copia.rovinata ? "Non leggibile" : `Richieste: ${copia.richieste}, utenti: ${copia.utenti}, versione ${copia.versione}, ${copia.mb < 0.1 ? "meno di 0,1" : String(copia.mb).replace(".", ",")} MB`, "tenue"));
+        testo.title = copia.file; li.append(testo);
+        if (!copia.rovinata) { const b = crea("button", "Ripristina…", "secondario piccolo"); b.disabled = occupato; b.setAttribute("aria-label", `Ripristina la copia del ${quando}`); b.addEventListener("click", () => ripristina(quale, copia.file, `del ${quando}`)); li.append(b); }
+        return li;
+      }));
+      $(".copie", r).hidden = !controlli[quale].copie.length;
+    }
+  }
+}
+async function aggiorna() {
+  clearTimeout(attesa);
+  if (inCorso) return;
+  inCorso = true;
+  try { const chiuso = !stato; stato = await chiama("/stato"); mostra(); if (chiuso || $("#avviso").dataset.chiuso) { avviso(""); delete $("#avviso").dataset.chiuso; } }
+  catch (e) { if (DA_RETE && !firma) return; avviso(e.message); $("#avviso").dataset.chiuso = "1"; for (const b of document.querySelectorAll("main button")) b.disabled = true; }
+  finally { inCorso = false; clearTimeout(attesa); if (firma || !DA_RETE) attesa = setTimeout(aggiorna, stato && stato.lavoro && stato.lavoro.esito === null ? 700 : 4000); }
+}
+if (DA_RETE) { entrato(firma); if (firma) aggiorna(); } else { $("#tutto").hidden = false; aggiorna(); }
+</script>
+</body>
+</html>

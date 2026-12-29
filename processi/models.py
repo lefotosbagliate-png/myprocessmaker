@@ -1,3 +1,4 @@
+import json
 import uuid
 from pathlib import Path
 
@@ -319,6 +320,8 @@ class Richiesta(models.Model):
     esito = models.CharField(max_length=200, blank=True)
     # La definizione resta quella in vigore all'avvio, anche se il processo cambia.
     moduli = models.JSONField(editable=False)
+    versione = models.ForeignKey(  # il disegno da mostrare; manca nelle richieste nate prima della 1.9.0
+        VersioneProcesso, on_delete=models.PROTECT, null=True, editable=False, related_name="+")
     flusso = models.TextField(editable=False)
     dati = models.JSONField(default=dict, editable=False)
     creata = models.DateTimeField(auto_now_add=True)
@@ -350,15 +353,20 @@ class Richiesta(models.Model):
                 nomi.add(voce["nome"])
                 ripresi.append(voce)
                 cambiati |= {voce["nome"], *(t["nome"] for t in totali(voce))}
-        # Se si corregge un dato si ricalcolano anche i campi che ne dipendono.
-        calcolati = {v["nome"]: v for v in tutti if "formula" in v and v["nome"] in self.dati and v["nome"] not in nomi}
-        toccati = set()
+        ripresi += self.da_ricalcolare(cambiati, nomi)
+        return {**scheda, "campi": ripresi + campi} if ripresi else scheda
+
+    def da_ricalcolare(self, cambiati, esclusi):
+        """I campi calcolati, già presenti nei dati, che dipendono da quelli `cambiati`: prima quelli che servono agli altri."""
+        tutti = [c for altra in self.moduli.get("attivita", {}).values() for c in altra.get("campi", [])]
+        calcolati = {v["nome"]: v for v in tutti if "formula" in v and v["nome"] in self.dati and v["nome"] not in esclusi}
+        toccati, ordinati = set(), []
         while nuovi := {n for n, v in calcolati.items() if nomi_formula(v["formula"]) & (cambiati | toccati)} - toccati:
             toccati |= nuovi
         while pronti := [n for n in calcolati if n in toccati and not nomi_formula(calcolati[n]["formula"]) & toccati]:
-            ripresi += [calcolati[n] for n in pronti]  # prima quelli da cui dipendono gli altri
+            ordinati += [calcolati[n] for n in pronti]
             toccati -= set(pronti)
-        return {**scheda, "campi": ripresi + campi} if ripresi else scheda
+        return ordinati
 
     @property
     def stato_leggibile(self):
@@ -366,14 +374,29 @@ class Richiesta(models.Model):
 
     @property
     def attive(self):
-        return [a for a in self.attivita.all() if a.completata_il is None]
+        return [a for a in self.attivita.all() if a.completata_il is None and a.superata_da_id is None]
+
+    @property
+    def storico(self):
+        """Attività completate e interventi dell'amministratore, in ordine di tempo."""
+        fatte = [(a.completata_il, 0, a.pk, a) for a in self.attivita.all() if a.completata_il]
+        return [voce for *_, voce in sorted(fatte + [(i.quando, 1, i.pk, i) for i in self.interventi.all()], key=lambda v: v[:3])]
 
     @property
     def documenti(self):
         """Coppie (documento, è l'ultimo creato con quel nome), dal più recente."""
         visti, elenco = set(), []
+        previsti = {d["nome"]: d for d in self.moduli.get("documenti", [])}
+        correzioni = [i for i in self.interventi.all() if i.tipo == Intervento.Tipo.CORREZIONE]
         for documento in sorted((d for a in self.attivita.all() for d in a.documenti.all()), key=lambda d: -d.pk):
-            elenco.append((documento, documento.codice not in visti))
+            ultimo = documento.codice not in visti
+            if not ultimo:
+                documento.nota = "Sostituito da una versione più recente"
+            elif documento.attivita.superata_da_id:
+                documento.nota = "Creato in un passaggio che ora va rifatto"
+            elif any(i.quando > documento.creato and usa_dati(previsti.get(documento.codice), i.chiavi) for i in correzioni):
+                documento.nota = "Contiene i dati di prima dell'ultima correzione"
+            elenco.append((documento, ultimo))
             visti.add(documento.codice)
         return elenco
 
@@ -384,9 +407,16 @@ class Richiesta(models.Model):
             self.scheda(a.codice).get("annullabile") for a in attive)
 
 
+def usa_dati(documento, chiavi):
+    """Dice se un documento della stampa unione richiama uno di questi dati."""
+    testo = json.dumps(documento, ensure_ascii=False)
+    regola = (documento or {}).get("solo_se") or {}
+    return f"campo:{regola.get('campo')}" in chiavi or any(f'"{c}"' in testo for c in chiavi)
+
+
 class AttivitaQuerySet(models.QuerySet):
     def aperte(self):
-        return self.filter(completata_il=None, richiesta__stato=Richiesta.Stato.IN_CORSO)
+        return self.filter(completata_il=None, superata_da=None, richiesta__stato=Richiesta.Stato.IN_CORSO)
 
 
 class Attivita(models.Model):
@@ -409,6 +439,9 @@ class Attivita(models.Model):
     completata_il = models.DateTimeField(null=True, editable=False)
     esito = models.CharField(max_length=200, blank=True, editable=False)
     dati = models.JSONField(default=dict, editable=False)
+    # Quando l'amministratore riporta indietro la richiesta: i passi da rifare restano nello storico, ma non contano più.
+    superata_da = models.ForeignKey("Intervento", on_delete=models.PROTECT, null=True, editable=False, related_name="superate")
+    riportata_da = models.ForeignKey("Intervento", on_delete=models.PROTECT, null=True, editable=False, related_name="riaperte")
 
     objects = AttivitaQuerySet.as_manager()
 
@@ -426,6 +459,11 @@ class Attivita(models.Model):
         return self.richiesta.scheda(self.codice)
 
     @property
+    def a_tutto_schermo(self):
+        """Riguarda solo l'aspetto: vale la scelta di adesso nel processo, anche per le richieste già avviate."""
+        return self.richiesta.processo.moduli.get("attivita", {}).get(self.codice, {}).get("larghezza") == "piena"
+
+    @property
     def giorni(self):
         """Da quanti giorni di calendario aspetta."""
         return max((timezone.localdate() - timezone.localdate(self.creata)).days, 0)
@@ -439,8 +477,45 @@ class Attivita(models.Model):
         """Quanto è urgente: dà il colore, sempre accompagnato dal testo di `attesa`."""
         return "ritardo" if self.giorni > 7 else "attenzione" if self.giorni > 3 else "recente"
 
+    @property
+    def allegati_validi(self):
+        return [f for f in self.allegati.all() if f.tolto_da_id is None]
+
     def in_attesa_di(self):
         return self.assegnata_a.get_full_name() or self.assegnata_a.username if self.assegnata_a else self.ruolo.name
+
+
+class Intervento(models.Model):
+    """Ciò che l'amministratore cambia in una richiesta fuori dal suo percorso normale. Non si modifica e non si cancella."""
+
+    class Tipo(models.TextChoices):
+        RITORNO = "ritorno", "Ritorno a un passo precedente"
+        CORREZIONE = "correzione", "Correzione dei dati"
+        ALLEGATI = "allegati", "Allegati aggiunti o tolti"
+
+    richiesta = models.ForeignKey(Richiesta, on_delete=models.PROTECT, related_name="interventi")
+    attivita = models.ForeignKey(Attivita, on_delete=models.PROTECT, related_name="interventi")
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    autore = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    quando = models.DateTimeField(auto_now_add=True)
+    motivo = models.TextField(blank=True)
+    modifiche = models.JSONField(default=list)  # {"campo", "prima", "dopo"} oppure {"campo", "file", "azione"}
+    avviso = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "intervento"
+        verbose_name_plural = "interventi"
+        ordering = ["pk"]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} ({self.richiesta})"
+
+    @property
+    def chiavi(self):
+        """I dati cambiati, con i nomi che usano i documenti."""
+        campi = {m["campo"] for m in self.modifiche if "file" not in m}
+        return {f"campo:{c}" for c in campi} | ({"richiesta:titolo"} if "oggetto" in campi else set()) | (
+            {f"attivita:{self.attivita.codice}:esito"} if self.attivita.scheda.get("campo_esito") in campi else set())
 
 
 def percorso_allegato(allegato, nome):
@@ -452,6 +527,8 @@ class Allegato(models.Model):
     campo = models.CharField(max_length=100)
     nome = models.CharField(max_length=255)
     file = models.FileField(upload_to=percorso_allegato)
+    # Un allegato tolto resta nell'archivio: lo vede solo l'amministratore, che può rimetterlo.
+    tolto_da = models.ForeignKey(Intervento, on_delete=models.PROTECT, null=True, editable=False, related_name="allegati_tolti")
 
     class Meta:
         verbose_name = "allegato"
@@ -462,16 +539,17 @@ class Allegato(models.Model):
 
 
 def percorso_documento(documento, nome):
-    return f"{documento.attivita.richiesta_id}/{uuid.uuid4().hex}.pdf"
+    return f"{documento.attivita.richiesta_id}/{uuid.uuid4().hex}{Path(nome).suffix}"
 
 
 class Documento(models.Model):
-    """PDF creato quando un'attività è stata completata. Resta com'era, anche se poi i dati cambiano."""
+    """PDF e Word creati quando un'attività è stata completata. Restano com'erano, anche se poi i dati cambiano."""
 
     attivita = models.ForeignKey(Attivita, on_delete=models.PROTECT, related_name="documenti")
     codice = models.CharField(max_length=100)
     titolo = models.CharField(max_length=200)
     file = models.FileField(upload_to=percorso_documento)
+    word = models.FileField(upload_to=percorso_documento, blank=True)  # manca nei documenti creati prima della 1.1.0
     creato = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -485,6 +563,10 @@ class Documento(models.Model):
     @property
     def nome_file(self):
         return f"{get_valid_filename(self.titolo)}_{self.attivita.richiesta_id}.pdf"
+
+    @property
+    def nome_word(self):
+        return self.nome_file.removesuffix("pdf") + "docx"
 
 
 class Email(models.Model):

@@ -8,4 +8,5 @@
 {% else %}<label for="{{ campo.id_for_label }}">{{ campo.label }}{% if not campo.field.required and not voce.obbligatorio_se and voce.formula is None %} <span class="tenue">(facoltativo)</span>{% endif %}</label>{{ campo }}{% endif %}
 {% if campo.help_text %}<p class="tenue" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
 {{ campo.errors }}</div>{% endfor %}</div>
+{% if in_fondo %}{% include in_fondo %}{% endif %}
 <div class="azioni"><button>{{ scheda.pulsante|default:"Completa" }}</button></div>

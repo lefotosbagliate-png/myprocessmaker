@@ -1,0 +1,2 @@
+<div class="campo"><label for="motivo">Motivo della correzione <span class="tenue">(facoltativo)</span></label><textarea id="motivo" name="motivo" rows="2" maxlength="2000">{{ motivo }}</textarea></div>
+{% if con_documenti %}<div class="campo"><label class="scelta"><input type="checkbox" name="documenti"{% if rifai %} checked{% endif %}> Crea di nuovo i documenti che contengono i dati corretti</label><p class="tenue">Quelli di prima restano, segnati come sostituiti.</p></div>{% endif %}

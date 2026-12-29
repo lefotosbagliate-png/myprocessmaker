@@ -1,16 +1,26 @@
+import secrets
+
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth.decorators import login_not_required, permission_required
 from django.core.paginator import Paginator
+from django.db import DatabaseError
 from django.db.models import Count, Q
-from django.http import FileResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
-from . import motore
-from .definizione import voci_dati
-from .forms import ModuloAttivita
+from . import in_funzione, motore
+from .definizione import ALLEGATI, voci_dati
+from .forms import ModuloAllegati, ModuloAttivita, ModuloRiassegna
 from .models import Allegato, Attivita, Documento, Processo, Richiesta
+from .percorso import percorso
+from .templatetags.processi_tag import persona
+from .versione import VERSIONE
+from .word import TIPO_DOCX
 
 PASSI_NEL_GRAFICO = 7
 
@@ -82,7 +92,8 @@ def _richiesta_visibile(utente, pk):
     return get_object_or_404(
         Richiesta.objects.visibili_a(utente).select_related("processo", "richiedente").prefetch_related(
             "attivita__assegnata_a", "attivita__assegnata_da", "attivita__ruolo", "attivita__completata_da",
-            "attivita__allegati", "attivita__documenti", "email"), pk=pk)
+            "attivita__allegati", "attivita__documenti", "attivita__superata_da__attivita", "attivita__riportata_da", "email",
+            "interventi__autore", "interventi__attivita"), pk=pk)
 
 
 @require_GET
@@ -92,9 +103,34 @@ def richiesta(request, pk):
         "richiesta": trovata,
         "attive": [(a, motore.motivo_blocco(a, request.user)) for a in trovata.attive]
         if trovata.stato == Richiesta.Stato.IN_CORSO else [],
-        "storico": [a for a in trovata.attivita.all() if a.completata_il],
+        "storico": trovata.storico,
         "si_puo_annullare": trovata.richiedente_id == request.user.pk and trovata.annullabile,
     })
+
+
+@require_GET
+def disegno(request, pk):
+    """Il disegno del processo e il punto in cui si trova la richiesta, per `percorso.js`."""
+    trovata = _richiesta_visibile(request.user, pk)
+    trovato = percorso(trovata)
+    if trovato is None:
+        return JsonResponse({"errore": "Il disegno con cui è partita questa richiesta non è fra quelli conservati. "
+                                       "I passaggi fatti si leggono nello storico."})
+    passi = {codice: {"stato": "fatto", "volte": len(fatte), "testo": [
+        f"Completata da {persona(a.completata_da)} il {date_format(timezone.localtime(a.completata_il), 'j F Y, H:i').lower()}"
+        + (f": {a.esito}" if a.esito else "") for a in fatte]} for codice, fatte in trovato["fatti"].items()}
+    ferma = trovata.stato == Richiesta.Stato.ANNULLATA
+    for codice, a in trovato["attuali"].items():
+        passo = passi.setdefault(codice, {"volte": 0, "testo": []})
+        passo["stato"] = "fermo" if ferma else "attuale"
+        passo["testo"].append("Qui la richiesta è stata annullata" if ferma else f"La richiesta è qui, in attesa di {a.in_attesa_di()}")
+    for codice in trovato["arrivi"]:
+        passi[codice] = {"stato": "arrivo", "volte": 0, "testo": ["La richiesta si è conclusa qui"]}
+    fatte = list(dict.fromkeys(a.nome for elenco in trovato["fatti"].values() for a in elenco))
+    adesso = [a.nome for a in trovato["attuali"].values()]
+    descrizione = f"Disegno del processo. Passaggi completati: {', '.join(fatte) or 'nessuno'}. " + (
+        f"{'Annullata mentre era a' if ferma else 'Adesso è a'}: {', '.join(adesso)}." if adesso else f"Richiesta conclusa: {trovata.stato_leggibile}.")
+    return JsonResponse({"bpmn": trovato["bpmn"], "passi": passi, "frecce": trovato["frecce"], "descrizione": descrizione})
 
 
 @require_POST
@@ -116,7 +152,7 @@ def _attivita_visibile(utente, pk):
 
 def attivita(request, pk):
     trovata = _attivita_visibile(request.user, pk)
-    aperta = trovata.completata_il is None and trovata.richiesta.stato == Richiesta.Stato.IN_CORSO
+    aperta = trovata.completata_il is None and trovata.superata_da_id is None and trovata.richiesta.stato == Richiesta.Stato.IN_CORSO
     if not aperta or trovata.assegnata_a_id != request.user.pk or motore.motivo_blocco(trovata, request.user):
         if request.method == "POST":
             messages.error(request, "Questa attività non è più in carico a te: i dati non sono stati salvati.")
@@ -125,8 +161,14 @@ def attivita(request, pk):
         return redirect(trovata.richiesta)
     dati, scheda = trovata.richiesta.dati, trovata.scheda
     iniziali = dati if scheda.get("ripropone") else {n: dati[n] for n in scheda.get("modificabili", []) if n in dati}
-    noti = {"altre": voci_dati(trovata.richiesta.moduli), "noti": motore.dati_noti(trovata.richiesta)} if any(
-        "formula" in c for c in scheda.get("campi", [])) else {}
+    ritorno = trovata.riportata_da
+    if ritorno:  # si riparte da ciò che era scritto, compresi i file già allegati
+        iniziali = {**iniziali, **ritorno.attivita.dati}
+        gia = {f.campo for f in ritorno.attivita.allegati_validi}
+        scheda = {**scheda, "campi": [
+            {**{k: v for k, v in c.items() if k != "obbligatorio_se"}, "obbligatorio": False, "aiuto": "Il file di prima resta nello storico: scegline uno solo se va sostituito."}
+            if c["tipo"] in ALLEGATI and c["nome"] in gia else c for c in scheda.get("campi", [])]}
+    noti = _per_calcolare(trovata.richiesta, scheda)
     if request.method == "POST":
         modulo = ModuloAttivita(request.POST, request.FILES, scheda=scheda, initial=iniziali, **noti)
         if modulo.is_valid():
@@ -139,10 +181,126 @@ def attivita(request, pk):
                 return redirect(aggiornata)
     else:
         modulo = ModuloAttivita(scheda=scheda, initial=iniziali, **noti)
-    storico = [a for a in trovata.richiesta.attivita.all() if a.completata_il]
     return render(request, "processi/attivita.html", {
-        "attivita": trovata, "richiesta": trovata.richiesta, "modulo": modulo, "storico": storico,
-        "limiti": {"file": settings.ALLEGATO_MAX_BYTE, "tutti": settings.ALLEGATI_MAX_BYTE, "quanti": settings.ALLEGATI_MAX_FILE}})
+        "attivita": trovata, "richiesta": trovata.richiesta, "modulo": modulo, "scheda": scheda,
+        "storico": trovata.richiesta.storico, "ritorno": ritorno, "limiti": _limiti()})
+
+
+def _limiti():
+    return {"file": settings.ALLEGATO_MAX_BYTE, "tutti": settings.ALLEGATI_MAX_BYTE, "quanti": settings.ALLEGATI_MAX_FILE}
+
+
+def _per_calcolare(richiesta, scheda):
+    """Ciò che serve al modulo se ha campi calcolati."""
+    if not any("formula" in c for c in scheda.get("campi", [])):
+        return {}
+    return {"altre": voci_dati(richiesta.moduli), "noti": motore.dati_noti(richiesta)}
+
+
+@permission_required("processi.change_richiesta", raise_exception=True)
+def riporta(request, pk):
+    """L'amministratore riporta la richiesta a un'attività già completata."""
+    trovata = _attivita_visibile(request.user, pk)
+    try:
+        if request.method == "POST":
+            aggiornata = motore.riporta(trovata, request.user, request.POST.get("motivo", "").strip()[:2000])
+            messages.success(request, f"Richiesta riportata a «{trovata.nome}».")
+            return redirect(aggiornata)
+        effetti = motore.effetti_del_ritorno(trovata)
+    except motore.OperazioneNonValida as errore:
+        messages.error(request, str(errore))
+        return redirect(trovata.richiesta)
+    return render(request, "processi/riporta.html", {
+        "attivita": trovata, "richiesta": trovata.richiesta, "da_rifare": [a for a in effetti if a.completata_il and a.pk != trovata.pk],
+        "da_togliere": [a for a in effetti if not a.completata_il] if trovata.richiesta.stato == Richiesta.Stato.IN_CORSO else []})
+
+
+@permission_required("processi.change_richiesta", raise_exception=True)
+def correggi(request, pk):
+    """L'amministratore corregge i dati di un'attività già completata, senza spostare la richiesta."""
+    trovata = _attivita_visibile(request.user, pk)
+    sua = trovata.richiesta
+    if trovata.completata_il is None or trovata.superata_da_id:
+        messages.error(request, "Si correggono solo i dati dei passi completati che valgono ancora.")
+        return redirect(sua)
+    scheda, altrove = motore.scheda_correzione(trovata)
+    opzioni = {"scheda": scheda, "initial": sua.dati | trovata.dati, **_per_calcolare(sua, scheda)}
+    if request.method == "POST":
+        modulo = ModuloAttivita(request.POST, request.FILES, **opzioni)
+        if modulo.is_valid():
+            try:
+                intervento = motore.correggi(
+                    trovata, request.user, modulo.dati(), modulo.allegati(), request.POST.get("motivo", "").strip()[:2000],
+                    "documenti" in request.POST)
+            except motore.OperazioneNonValida as errore:
+                messages.error(request, str(errore))
+            else:
+                if intervento is None:
+                    messages.info(request, "Nessun dato è cambiato.")
+                else:
+                    rifatti = intervento.documenti_rifatti
+                    messages.success(request, "Dati corretti." + (
+                        f" Documenti creati di nuovo: {rifatti}." if rifatti else ""))
+                    if intervento.avviso:
+                        messages.warning(request, intervento.avviso)
+                return redirect(sua)
+    else:
+        modulo = ModuloAttivita(**opzioni)
+    return render(request, "processi/correggi.html", {
+        "attivita": trovata, "richiesta": sua, "modulo": modulo, "scheda": {"pulsante": "Salva la correzione"}, "altrove": altrove,
+        "con_documenti": any(sua.documenti), "motivo": request.POST.get("motivo", ""),
+        "rifai": request.method != "POST" or "documenti" in request.POST, "limiti": _limiti()})
+
+
+@permission_required("processi.change_richiesta", raise_exception=True)
+def allegati(request, pk):
+    """L'amministratore aggiunge e toglie allegati in un'attività già completata."""
+    trovata = _attivita_visibile(request.user, pk)
+    if trovata.completata_il is None:
+        messages.error(request, "Gli allegati si cambiano nei passi completati.")
+        return redirect(trovata.richiesta)
+    campi = [(v["nome"], v["etichetta"]) for v in trovata.scheda.get("campi", []) if v["tipo"] in ALLEGATI]
+    modulo = ModuloAllegati(request.POST or None, request.FILES or None, campi=campi)
+    if request.method == "POST" and modulo.is_valid():
+        scelti = {n: [int(v) for v in request.POST.getlist(n) if v.isascii() and v.isdigit() and len(v) < 18] for n in ("togli", "rimetti")}
+        try:
+            intervento = motore.cambia_allegati(
+                trovata, request.user, [(modulo.cleaned_data["campo"], f) for f in modulo.cleaned_data["file"]],
+                **scelti, motivo=modulo.cleaned_data["motivo"].strip())
+        except motore.OperazioneNonValida as errore:
+            messages.error(request, str(errore))
+        else:
+            messages.success(request, "Allegati aggiornati." if intervento else "Nessun allegato è cambiato.")
+        return redirect(trovata.richiesta)
+    nomi = dict(campi)
+    tutti = [(f, nomi.get(f.campo, "Altri allegati")) for f in trovata.allegati.all()]
+    return render(request, "processi/allegati.html", {
+        "attivita": trovata, "richiesta": trovata.richiesta, "modulo": modulo, "campi": nomi, "limiti": _limiti(),
+        "presenti": [c for c in tutti if not c[0].tolto_da_id], "tolti": [c for c in tutti if c[0].tolto_da_id]})
+
+
+@permission_required("processi.change_richiesta", raise_exception=True)
+def riassegna(request, pk):
+    """L'amministratore affida un'attività in corso a un'altra persona."""
+    trovata = _attivita_visibile(request.user, pk)
+    sua = trovata.richiesta
+    if trovata.completata_il or trovata.superata_da_id or sua.stato != Richiesta.Stato.IN_CORSO:
+        messages.error(request, "Si riassegnano solo le attività ancora da svolgere.")
+        return redirect(sua)
+    prima = trovata.in_attesa_di()
+    modulo = ModuloRiassegna(request.POST or None, instance=trovata)
+    if request.method == "POST" and modulo.is_valid():
+        persona_scelta = modulo.cleaned_data["assegnata_a"]
+        try:
+            cambiata = motore.riassegna(trovata, request.user, persona_scelta, modulo.cleaned_data["forza"])
+        except motore.OperazioneNonValida as errore:
+            messages.error(request, str(errore))
+        else:
+            messages.success(request, "L'assegnazione non è cambiata." if not cambiata else
+                             f"«{trovata.nome}» assegnata a {persona(persona_scelta)}." if persona_scelta else
+                             f"«{trovata.nome}» è di nuovo disponibile per chi ha il ruolo {trovata.ruolo}.")
+        return redirect(sua)
+    return render(request, "processi/riassegna.html", {"attivita": trovata, "richiesta": sua, "modulo": modulo, "prima": prima})
 
 
 def _cambia_carico(request, pk, operazione, destinazione):
@@ -169,6 +327,8 @@ def rilascia(request, pk):
 def allegato(request, pk):
     trovato = get_object_or_404(Allegato.objects.select_related("attivita"), pk=pk)
     _richiesta_visibile(request.user, trovato.attivita.richiesta_id)
+    if trovato.tolto_da_id and not request.user.has_perm("processi.change_richiesta"):
+        raise Http404("Questo allegato è stato tolto.")
     return FileResponse(trovato.file.open("rb"), as_attachment=True, filename=trovato.nome)
 
 
@@ -189,3 +349,26 @@ def documento_pdf(request, pk):
     trovato, _ = _documento_visibile(request.user, pk)
     return FileResponse(trovato.file.open("rb"), as_attachment="scarica" in request.GET,
                         filename=trovato.nome_file, content_type="application/pdf")
+
+
+@require_GET
+def documento_word(request, pk):
+    trovato, _ = _documento_visibile(request.user, pk)
+    if not trovato.word:
+        raise Http404("Questo documento c'è solo in PDF.")
+    return FileResponse(trovato.word.open("rb"), as_attachment=True, filename=trovato.nome_word, content_type=TIPO_DOCX)
+
+
+@require_GET
+@login_not_required
+def in_funzione_adesso(request):
+    """Per il pannello di controllo: conferma chi risponde su questa porta, solo a chi conosce la firma."""
+    if not in_funzione.firma or not secrets.compare_digest(
+            request.headers.get(in_funzione.INTESTAZIONE, "").encode(), in_funzione.firma.encode()):
+        raise Http404
+    try:
+        Processo.objects.exists()
+        dati = True
+    except DatabaseError:
+        dati = False
+    return JsonResponse({"programma": "myprocessmaker", "prova": settings.PROVA, "versione": VERSIONE, "dati": dati})

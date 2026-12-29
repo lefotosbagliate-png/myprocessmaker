@@ -46,7 +46,7 @@ def contesto():
         except (OSError, ValueError) as errore:
             raise ErroreHttps(f"Non riesco a usare il certificato {file}. Controlla file, chiave e password. ({errore})") from errore
     else:
-        file, chiave, nuovo = _certificato_proprio()
+        file, chiave, nuovo = certificato_proprio(settings.HTTPS_DIR, nomi_certificato(settings.ALLOWED_HOSTS))
         tls.load_cert_chain(file, chiave)
         certificato = x509.load_pem_x509_certificate(file.read_bytes())
         if nuovo:
@@ -58,28 +58,51 @@ def contesto():
     return tls, avvisi
 
 
-def _carica_pfx(tls, file, password):
+def _pem_da_pfx(file, password):
     chiave, certificato, altri = pkcs12.load_key_and_certificates(file.read_bytes(), password.encode() or None)
     if chiave is None or certificato is None:
         raise ValueError("il file non contiene un certificato con la sua chiave")
+    return pem_chiave(chiave) + b"".join(uno.public_bytes(serialization.Encoding.PEM) for uno in (certificato, *altri)), certificato
+
+
+def pem_chiave(chiave):
+    return chiave.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+
+
+def pem_del_programma():
+    """Il certificato della suite con la sua chiave, in un testo solo. Serve al pannello, che è un altro programma."""
+    if not settings.CERTIFICATO:
+        file, chiave, _ = certificato_proprio(settings.HTTPS_DIR, nomi_certificato(settings.ALLOWED_HOSTS))
+        return file.read_bytes() + chiave.read_bytes()
+    file, password = Path(settings.CERTIFICATO), settings.PASSWORD_CERTIFICATO
+    if file.suffix.lower() in (".pfx", ".p12"):
+        return _pem_da_pfx(file, password)[0]
+    scritta = Path(settings.CHIAVE or file).read_bytes()
+    try:
+        chiave = serialization.load_pem_private_key(scritta, password.encode() or None)
+    except TypeError:  # la password c'è, ma la chiave non è protetta
+        chiave = serialization.load_pem_private_key(scritta, None)
+    certificati = x509.load_pem_x509_certificates(file.read_bytes())
+    return pem_chiave(chiave) + b"".join(uno.public_bytes(serialization.Encoding.PEM) for uno in certificati)
+
+
+def _carica_pfx(tls, file, password):
+    pem, certificato = _pem_da_pfx(file, password)
     # Il modulo ssl legge solo da file: ne basta uno provvisorio, che solo questo utente può aprire.
     descrittore, provvisorio = tempfile.mkstemp(suffix=".pem")
     try:
         with os.fdopen(descrittore, "wb") as f:
-            f.write(chiave.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                         serialization.NoEncryption()))
-            for uno in (certificato, *altri):
-                f.write(uno.public_bytes(serialization.Encoding.PEM))
+            f.write(pem)
         tls.load_cert_chain(provvisorio)
     finally:
         os.unlink(provvisorio)
     return certificato
 
 
-def _nomi():
+def nomi_certificato(scelti):
     """I nomi con cui si apre il programma, come vanno scritti nel certificato."""
     nomi = []
-    for nome in settings.ALLOWED_HOSTS:
+    for nome in scelti:
         try:
             voce = x509.IPAddress(ipaddress.ip_address(nome.strip("[]")))
         except ValueError:
@@ -92,15 +115,18 @@ def _nomi():
     return nomi
 
 
-def _certificato_proprio():
-    """Il certificato firmato da sé. Si rifà solo se cambiano i nomi o se è scaduto: quello vecchio resta accanto."""
-    cartella = settings.HTTPS_DIR
-    file, chiave_file, nomi = cartella / "certificato.crt", cartella / "chiave.pem", _nomi()
+def certificato_proprio(cartella, nomi, bastano=None, forza=False):
+    """Il certificato firmato da sé. Si rifà solo se cambiano i nomi o se è scaduto: quello vecchio resta accanto.
+
+    Con `bastano` si tiene quello che c'è finché comprende almeno quei nomi.
+    """
+    file, chiave_file = cartella / "certificato.crt", cartella / "chiave.pem"
     adesso = datetime.now(timezone.utc)
-    if file.exists() and chiave_file.exists():
+    if not forza and file.exists() and chiave_file.exists():
         attuale = x509.load_pem_x509_certificate(file.read_bytes())
         scritti = attuale.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        if set(scritti) == set(nomi) and attuale.not_valid_after_utc > adesso:
+        uguali = set(scritti) == set(nomi) if bastano is None else set(bastano) <= set(scritti)
+        if uguali and attuale.not_valid_after_utc > adesso:
             return file, chiave_file, False
     cartella.mkdir(parents=True, exist_ok=True)
     for vecchio in (file, chiave_file):
@@ -119,8 +145,7 @@ def _certificato_proprio():
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
         .sign(chiave, hashes.SHA256()))
     with open(os.open(chiave_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), "wb") as f:
-        f.write(chiave.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                     serialization.NoEncryption()))
+        f.write(pem_chiave(chiave))
     file.write_bytes(certificato.public_bytes(serialization.Encoding.PEM))
     return file, chiave_file, True
 

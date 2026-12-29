@@ -59,6 +59,60 @@ Da **Amministrazione**:
   avere il ruolo, ma restano vietate le combinazioni escluse dal processo, come approvare una propria richiesta.
   Per superarle spunta «Forza l'assegnazione»: lo storico riporta chi l'ha fatto e quale regola ha ignorato.
 
+La pagina di ogni richiesta, e quella dell'attività che si sta svolgendo, mostrano il disegno del processo con i passaggi fatti, la strada
+percorsa e il punto in cui la richiesta si trova adesso. È il disegno con cui la richiesta è partita, anche se poi il processo è cambiato.
+
+Lo stesso si fa con **Riassegna**, che solo l'amministratore vede nella pagina della richiesta, accanto a ogni attività ancora da svolgere.
+
+Nella pagina di una richiesta, sotto ogni passaggio dello storico, l'amministratore trova tre pulsanti, anche se la richiesta è conclusa o annullata:
+
+- **Correggi i dati:** cambia i dati inseriti in quel passaggio, da chiunque, senza spostare la richiesta. Aggiorna i campi calcolati e, se
+  vuoi, crea di nuovo i documenti. Le scelte già fatte dal processo non cambiano: se ne avrebbe fatta un'altra, un avviso lo dice.
+- **Allegati:** aggiunge e toglie file, anche dove il modulo non li prevede. Un file tolto non si può più scaricare, ma resta
+  nell'archivio: l'amministratore può rimetterlo.
+- **Riporta qui:** il passaggio torna da svolgere, con i dati di prima già scritti, e il processo riparte da lì.
+
+Niente viene cancellato: lo storico riporta chi è intervenuto, quando, il motivo e i valori prima e dopo.
+
+## Pannello di controllo
+
+Avvia `pannello.bat` o `./pannello.sh`: è un programma a parte, funziona anche se MyProcessMaker è fermo o non parte. Per l'ambiente effettivo e per quello di prova:
+
+- controlla librerie, archivio, allegati, email, certificato e copie;
+- avvia, ferma e riavvia, anche ciò che è stato aperto con `avvia.bat` o `prova.bat`;
+- fa le copie di sicurezza e le ripristina, dopo una conferma e mettendo da parte i dati attuali.
+
+Per usarlo da un altro PC della rete:
+
+1. Sul server, nel riquadro «Uso dagli altri computer», scegli una password di almeno 10 caratteri e premi «Attiva». È separata da quelle di
+   MyProcessMaker. Senza password il pannello resta raggiungibile solo dal server.
+2. Permetti a Python di ricevere collegamenti dalla rete privata o del dominio, se Windows lo chiede. Se non lo chiede e il pannello non si
+   apre, da un Prompt dei comandi aperto come amministratore scrivi:
+   `netsh advfirewall firewall add rule name="Pannello MyProcessMaker" dir=in action=allow protocol=TCP localport=8008 profile=domain,private`
+3. Dall'altro PC apri l'indirizzo scritto nel riquadro, per esempio `https://server-ufficio:8008/`.
+
+Il collegamento è cifrato con il certificato del programma, se è già usato in rete; altrimenti con uno proprio,
+`dati/pannello/certificato.crt`, che si installa come spiegato in «Usarlo in rete». Dopo cinque password sbagliate quel PC viene bloccato per un
+minuto, poi sempre più a lungo. Accessi ed errori sono in `dati/pannello/accessi.log`. Se dimentichi la password, scegline un'altra dal server.
+Non aprire questa porta verso internet.
+
+La finestra del pannello sul server deve restare aperta. Chiuderla non ferma MyProcessMaker. I messaggi restano in `pannello.log` e `avvio.log`, nella cartella dei dati.
+
+**Certificato di cifratura.** Dal pannello vedi quello in uso e la scadenza, ne crei uno nuovo, carichi quello dell'ente (`.pfx`, oppure `.crt`,
+`.cer` o `.pem` con la chiave) e scarichi il file da installare sui PC. Il pannello lo usa subito, il programma dopo un riavvio. I certificati
+caricati stanno in `dati/certificati`, non nelle copie di sicurezza: conserva il file originale.
+
+## Porte di lavoro
+
+All'inizio il programma e l'ambiente di prova usano la porta 8000, il pannello di controllo la 8008. Per cambiarle avvia `porte.bat` o
+`./porte.sh`, oppure scrivi tutto in un comando: `porte.bat 8000 8008` (un terzo numero cambia l'ambiente di prova). Lo script salva i valori in
+`impostazioni.ini` senza toccare il resto e rifiuta le porte occupate, quelle che i browser non aprono e due porte uguali per programma e pannello.
+
+Le porte nuove valgono dopo aver riavviato il programma e riaperto il pannello. Se il firewall ha regole per numero di porta, vanno aggiornate:
+lo script scrive il comando. Avvisa i colleghi: gli indirizzi salvati e quelli nelle email già inviate hanno la porta di prima.
+
+Fino alla 1.7.0 la porta iniziale del pannello era 8001.
+
 ## Tabelle ed Excel
 
 La pagina **Tabelle** elenca in una sola tabella tutte le richieste di un processo, oppure le sue attività, anche di un solo passaggio.
@@ -137,6 +191,7 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
 - **Disegno:** le corsie sono i ruoli, i rettangoli le attività, i rombi i bivi. Seleziona un elemento per vederne le proprietà a destra.
 - **Moduli:** campi, testi e pulsante di ogni attività, e chi può svolgerla. Si aggiungono con un clic o trascinandoli. Ogni attività può
   anche correggere i dati inseriti in quelle precedenti, se li scegli nelle sue impostazioni.
+- **Larghezza del modulo:** nelle impostazioni di ogni attività, normale oppure tutto lo schermo, con i dati già inseriti e lo storico sotto il modulo.
 - **Tabelle nei moduli:** il campo «Tabella con righe» ha le colonne che scegli, e chi compila aggiunge le righe che servono, fino a 200.
   I totali delle colonne si possono usare nelle condizioni e nei documenti.
 - **Campo calcolato:** si ricava da altri campi e si aggiorna mentre si compila; chi compila non può modificarlo. Nella formula si usano i nomi
@@ -148,7 +203,8 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
   toccano i valori già scelti. Lo stesso elenco serve più moduli; si può eliminare solo se non lo usa nessuno.
 - **Allegati multipli:** più file nello stesso campo, scelti anche in più volte: fino a 20, ognuno di 10 MB al massimo e 50 MB in tutto il modulo.
 - **Documenti:** testi di stampa unione, con parti fisse e dati presi dalla richiesta. Per ognuno si sceglie dopo quale
-  attività crearlo. Il PDF si apre e si scarica dalla pagina della richiesta e non cambia più, anche se i dati vengono corretti.
+  attività crearlo. Il documento si apre dalla pagina della richiesta e da
+  quella di ogni attività successiva, insieme a tutti quelli generati prima. Si scarica in PDF o in Word e non cambia più, anche se i dati vengono corretti.
   «Nuovo da HTML» e «HTML» importano un file o del codice; si può anche incollare da Word o da una pagina web. I campi nel file
   si scrivono `{{oggetto}}` o `{{Importo stimato}}`. Restano testo, titoli, elenchi, tabelle e immagini incluse, non i colori.
 - **Email:** avvisi che partono quando un'attività è da svolgere o completata, o quando la richiesta si conclude o viene annullata.
@@ -166,17 +222,22 @@ Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le ren
 
 - `processi/progettazione.py` e `processi/static/processi/editor/` contengono gli editor.
 - `processi/motore.py` collega SpiffWorkflow al database; `processi/definizione.py` controlla i file caricati.
+- `processi/percorso.py` ricava dal motore il punto in cui si trova una richiesta; `static/processi/percorso.js` lo mostra sul disegno.
 - `processi/formule.py` calcola i campi calcolati; `static/processi/calcoli.js` fa lo stesso mentre si compila.
-- `processi/stampa.py` crea i PDF; i caratteri sono in `processi/caratteri/`.
+- `processi/stampa.py` crea i PDF e `processi/word.py` i file Word; i caratteri dei PDF sono in `processi/caratteri/`.
 - `processi/posta.py` prepara e invia le email.
 - `processi/prospetti.py` prepara le tabelle e i file Excel.
 - `processi/versione.py` ha il numero di versione, `processi/novita.py` le novità e `processi/templates/processi/aiuto/` i testi dell'aiuto: vanno aggiornati a ogni versione.
 - `aggiorna.py` sostituisce i file del programma; `processi/aggiornamento.py` aggiorna i dati e li confronta con quelli di prima. Se una versione cambia
   apposta dei valori già inseriti, va dichiarato in `CAMBIATI_APPOSTA`.
+- `pannello.py` e `pannello.html` sono il pannello di controllo, che usa solo la libreria di base di Python; `processi/in_funzione.py` è il modo in
+  cui riconosce e ferma il programma avviato, `manage.py stato` controlla un ambiente.
+- `porte.py` cambia le porte; `processi/impostazioni.py` scrive in `impostazioni.ini` senza perdere commenti e valori; `processi/certificati.py`
+  descrive e controlla i certificati.
 - `processi/https.py` è il server web con il certificato; `processi/backup.py` fa copie e ripristini; `processi/scambio.py` esporta e importa.
 - `processi/definizioni/` e `processi/esempi.py` contengono le procedure e le richieste dell'ambiente di prova.
 - Prove: `.venv/bin/python manage.py test` (su Windows `.venv\Scripts\python manage.py test`).
 
-Licenza: AGPL v3 (`LICENSE.txt`). L'editor dei disegni usa [bpmn-js](https://github.com/bpmn-io/bpmn-js), con una licenza propria in
+Licenza: AGPL v3 (`LICENSE.txt`). L'editor dei disegni e il disegno nelle richieste usano [bpmn-js](https://github.com/bpmn-io/bpmn-js), con una licenza propria in
 `processi/static/processi/vendor/bpmn-js/LICENSE`: il logo bpmn.io nell'angolo del disegno deve restare visibile.
 L'editor dei documenti usa [TipTap](https://tiptap.dev) (MIT) e i PDF i caratteri Liberation (OFL): le licenze sono accanto ai file.
