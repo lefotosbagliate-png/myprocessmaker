@@ -16,14 +16,18 @@ from django.views.decorators.http import require_GET, require_POST
 from . import lingue
 from .models import Preferenza
 
-COOKIE = "lingua"
+
+
+def _cookie(request):
+    """Un nome per ogni modo di collegarsi: senza cifratura il browser non lascia sostituire un cookie sicuro."""
+    return "lingua" if request.is_secure() else "lingua_http"
 
 
 def _scelta(request):
     if request.user.is_authenticated:
         codice = Preferenza.objects.filter(utente=request.user).values_list("lingua", flat=True).first()
     else:
-        codice = request.COOKIES.get(COOKIE)
+        codice = request.COOKIES.get(_cookie(request))
     scelta = lingue.lingua(codice) if codice else None
     return codice if scelta and scelta.attiva else None
 
@@ -54,7 +58,7 @@ def cambia(request):
         Preferenza.objects.update_or_create(utente=request.user, defaults={"lingua": scelta.codice})
     else:
         request.session["lingua_scelta"] = scelta.codice
-        risposta.set_cookie(COOKIE, scelta.codice, max_age=365 * 86400, samesite="Lax", httponly=True, secure=request.is_secure())
+        risposta.set_cookie(_cookie(request), scelta.codice, max_age=365 * 86400, samesite="Lax", httponly=True, secure=request.is_secure())
     return risposta
 
 

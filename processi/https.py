@@ -61,6 +61,26 @@ def contesto():
     return tls, avvisi
 
 
+def contesto_di_prima():
+    """Se il programma non è più cifrato: il certificato che usava, solo per rimandare all'indirizzo nuovo chi apre quello con https."""
+    try:
+        if settings.CERTIFICATO:
+            return contesto()[0]
+        file = settings.HTTPS_DIR / "certificato.crt"
+        if not file.exists():
+            return None
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(file, settings.HTTPS_DIR / "chiave.pem")
+        return tls
+    except (ErroreHttps, OSError, ValueError):
+        return None
+
+
+def ha_il_suo():
+    """Il programma ha un certificato suo, in uso o messo da parte: il pannello usa lo stesso, così sui PC se ne installa uno solo."""
+    return settings.HTTPS or (settings.HTTPS_DIR / "certificato.crt").exists()
+
+
 def _pem_da_pfx(file, password):
     chiave, certificato, altri = pkcs12.load_key_and_certificates(file.read_bytes(), password.encode() or None)
     if chiave is None or certificato is None:
@@ -161,13 +181,28 @@ class Connessione(HTTPConnection):
     Cheroot la avvierebbe nel filo che accetta le connessioni: un solo computer lento fermerebbe tutti gli altri.
     """
 
-    cifrata = False
+    cifrata = controllata = False
 
     def communicate(self):
         tls = self.server.tls
         if tls and not self.cifrata and not self._cifra(tls):
             return False
+        if self.server.tls_di_prima and not self.controllata and not self._in_chiaro(self.server.tls_di_prima):
+            return False
         return super().communicate()
+
+    def _in_chiaro(self, tls):
+        """Il programma non è cifrato: chi scrive ancora https:// viene portato all'indirizzo nuovo."""
+        self.controllata = True
+        try:
+            primo = self.socket.recv(1, socket.MSG_PEEK)
+            if primo == b"\x16":
+                self.socket = tls.wrap_socket(self.socket, server_side=True, do_handshake_on_connect=False)
+                self.socket.do_handshake()
+                self._rimanda("http")
+            return primo not in (b"", b"\x16")
+        except (OSError, ValueError):
+            return False
 
     def _cifra(self, tls):
         try:
@@ -190,21 +225,24 @@ class Connessione(HTTPConnection):
         with suppress(OSError):
             super().close()
 
-    def _rimanda(self):
-        """Chi scrive http:// al posto di https:// arriva comunque alla pagina giusta."""
+    def _rimanda(self, schema="https"):
+        """Chi scrive http:// al posto di https://, o il contrario, arriva comunque alla pagina giusta."""
         richiesta = self.socket.recv(8192).decode("latin-1")
         pagina = re.match(r"(?:GET|HEAD) (/[^\s\\]*) HTTP/1", richiesta)
         host = re.search(r"\r\nHost: *([\w.\-:\[\]]+)\r\n", richiesta, re.IGNORECASE)
         if pagina and host:
-            testa = f"301 Moved Permanently\r\nLocation: https://{host[1]}{pagina[1]}"
+            # Provvisorio, perché la cifratura si può accendere e spegnere. Fino alla 1.14.0 il rimando a https era definitivo e i browser
+            # se lo ricordano per ogni pagina: verso http si aggiunge qualcosa all'indirizzo, altrimenti girerebbero in tondo.
+            segno = "" if schema == "https" else "&senza-https" if "?" in pagina[1] else "?senza-https"
+            testa = f"302 Found\r\nLocation: {schema}://{host[1]}{pagina[1]}{segno}\r\nCache-Control: no-store"
         else:
             testa = "400 Bad Request"
         self.socket.sendall(f"HTTP/1.1 {testa}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode("latin-1"))
 
 
-def crea_server(applicazione, tls=None):
+def crea_server(applicazione, tls=None, tls_di_prima=None):
     server = wsgi.Server((settings.INDIRIZZO, settings.PORTA), applicazione, numthreads=16, server_name="MyProcessMaker")
-    server.tls = tls
+    server.tls, server.tls_di_prima = tls, None if tls else tls_di_prima
     server.ConnectionClass = Connessione
     server.max_request_body_size = settings.ALLEGATI_MAX_BYTE + 10 * 1024 * 1024
     server.prepare()

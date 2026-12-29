@@ -2,6 +2,26 @@
 
 English: [CHANGELOG.md](CHANGELOG.md)
 
+## 1.16.0 (29 dicembre 2026)
+
+- Anche l'ambiente di prova si apre dai PC della rete: segue le stesse scelte dell'ambiente effettivo per chi può entrare, nomi e certificato, anche se lo avvii con prova.bat. I dati restano separati e in alto in ogni pagina c'è scritto «Ambiente di prova».
+- Attenzione: se il programma è già aperto alla rete, dopo l'aggiornamento lo è anche l'ambiente di prova quando lo avvii. Ci entra chiunque, perché la password è scritta nella pagina di accesso: non metterci dati veri.
+- Il pannello di controllo prova ad aprire programma e pannello da ogni indirizzo di rete e dice che cosa non risponde.
+- Corretto: il programma rifiutava un indirizzo del server che non era scritto tra i nomi, per esempio con più schede di rete o dopo un cambio di indirizzo. Adesso accetta tutti quelli del computer; per un nome sconosciuto spiega che cosa fare.
+
+## 1.15.0 (29 dicembre 2026)
+
+- Il programma e il pannello di controllo si usano senza certificato, anche in rete: l'indirizzo inizia con http:// e il browser non mostra avvisi. Password e dati però passano in chiaro nella rete dell'ufficio.
+- Nel pannello di controllo, in «Cifratura e certificato», si passa al collegamento cifrato e si torna indietro. La prima volta si sceglie dal server, poi anche dal pannello usato da un altro PC.
+- Chi usava già il collegamento cifrato resta cifrato dopo l'aggiornamento, finché non sceglie diversamente.
+- Quando si cambia modo, chi apre l'indirizzo di prima viene portato a quello nuovo e può dover accedere di nuovo. La password del pannello non viaggia mai in chiaro, nemmeno senza certificato.
+
+## 1.14.0 (29 dicembre 2026)
+
+- Dal pannello di controllo si decide chi può aprire il programma, solo il server o tutta la rete, senza modificare impostazioni.ini a mano. Il pannello propone il nome e l'indirizzo del server, crea il certificato, riavvia e mostra l'indirizzo da dare ai colleghi.
+- Se con le scelte nuove il programma non riparte, il pannello rimette quelle di prima e lo riavvia.
+- Il riquadro «Uso dagli altri computer», che riguarda solo il pannello, adesso si chiama «Usare questo pannello da un altro PC».
+
 ## 1.13.0 (29 dicembre 2026)
 
 - «Da fare» adesso si chiama Dashboard ed è più ricca: grafici a torta delle richieste per stato e per procedura, e le richieste avviate negli ultimi 6 mesi. Scegliendo una fetta o una colonna si apre l'elenco corrispondente.

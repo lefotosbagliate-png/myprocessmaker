@@ -25,14 +25,17 @@ class Command(BaseCommand):
             except https.ErroreHttps as errore:
                 raise CommandError(str(errore)) from errore
         elif settings.IN_RETE:
-            avvisi.append(t("Attenzione: il collegamento non è cifrato. Password e dati viaggiano in chiaro nella rete.\nPer cifrarlo "
-                            "togli «https = no» da impostazioni.ini."))
+            avvisi.append(t("Il collegamento non è cifrato: password e dati passano in chiaro nella rete.\nLa cifratura si sceglie dal pannello di "
+                            "controllo, in «Cifratura e certificato»."))
         try:
-            server = https.crea_server(application, tls)
+            server = https.crea_server(application, tls, None if tls else https.contesto_di_prima())
         except OSError as errore:
             raise CommandError(
                 t("Non riesco a usare la porta {porta}: forse il programma è già avviato. La porta si cambia con porte.bat "
                   "o porte.sh. ({errore})", porta=settings.PORTA, errore=errore)) from errore
+        scritti = settings.ALLOWED_HOSTS[2:]
+        if settings.IN_RETE:  # se in impostazioni.ini manca un nome o l'indirizzo è cambiato, chi apre questo computer entra lo stesso
+            settings.ALLOWED_HOSTS += [n for n in in_funzione.nomi_propri() if n not in settings.ALLOWED_HOSTS]
         schema = "https" if settings.HTTPS else "http"
         locale = f"{schema}://127.0.0.1:{settings.PORTA}/"
         self.stdout.write(t("Programma avviato: {locale}", locale=locale))
@@ -47,7 +50,7 @@ class Command(BaseCommand):
             threading.Timer(1, webbrowser.open, [locale]).start()
         in_funzione.segna_avvio(
             settings.DATI_DIR, indirizzo=settings.INDIRIZZO, porta=settings.PORTA, https=settings.HTTPS, versione=VERSIONE,
-            avviato=time.time(),
+            avviato=time.time(), nomi=scritti,
             apri=locale if settings.INDIRIZZO in ("127.0.0.1", "localhost", "0.0.0.0", "::", "") else f"{settings.COLLEGAMENTO}/",
             collegamento=settings.COLLEGAMENTO if settings.IN_RETE else "",
             certificato=certificati.impronta_in_uso() if settings.HTTPS else "")

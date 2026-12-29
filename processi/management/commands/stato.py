@@ -84,7 +84,7 @@ class Command(BaseCommand):
     def certificato(self):
         if not settings.HTTPS:
             if settings.IN_RETE:
-                self.voce(t("Collegamento"), ATTENZIONE, t("Non cifrato: le password viaggiano in chiaro nella rete."))
+                self.voce(t("Collegamento"), NOTA, t("Non cifrato: password e dati passano in chiaro nella rete."))
             return
         from cryptography import x509
         from cryptography.hazmat.primitives.serialization import pkcs12

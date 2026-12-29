@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from django import template
+from django.conf import settings
 from django.template.defaultfilters import linebreaksbr
 from django.template.loader import render_to_string
 from django.utils.safestring import SafeString
@@ -13,6 +14,11 @@ from processi.lingue import da_tradurre, t
 
 register = template.Library()
 AZIONI = {"Aggiunto": da_tradurre("Aggiunto il file {file}"), "Tolto": da_tradurre("Tolto il file {file}"), "Rimesso": da_tradurre("Rimesso il file {file}")}
+
+
+@register.simple_tag
+def ambiente_di_prova():
+    return settings.PROVA
 
 
 @register.filter

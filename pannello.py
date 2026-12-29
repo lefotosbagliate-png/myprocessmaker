@@ -2,13 +2,16 @@
 
 È un programma a parte e usa solo la libreria di base di Python, così funziona anche quando il resto è fermo, incompleto
 o non parte. Si apre nel browser. Da questo computer entra chi conosce la firma creata a ogni avvio; dagli altri, solo se
-qui si è scelta una password, chi la conosce, con un collegamento cifrato.
+qui si è scelta una password, chi la conosce. Con o senza certificato, come il programma: la password non viaggia mai in chiaro.
 """
 
 import ast
 import base64
 import configparser
 import hashlib
+import hmac
+import http.client
+import ipaddress
 import json
 import os
 import re
@@ -24,6 +27,7 @@ import threading
 import time
 import webbrowser
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -45,6 +49,8 @@ PACCHETTO = RETE / "pacchetto.zip"  # l'ultimo scelto
 PACCHETTO_MAX = 300 * 1024 ** 2
 AMBIENTI = ("effettivo", "prova")
 BENE, NOTA, ATTENZIONE, ERRORE = "bene", "nota", "attenzione", "errore"
+NOME_VALIDO = re.compile(r"\.?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?")
+NOMI_DI_ESEMPIO = ["server-ufficio", "192.168.1.10"]  # quelli di impostazioni.esempio.ini: chi ha copiato il file non li ha scelti
 ATTESA_AVVIO, ATTESA_ARRESTO = 90, 40  # secondi
 # Eseguito dal Python del venv: dice quali librerie mancano, sono di un'altra versione o non si caricano.
 CONTROLLO_LIBRERIE = """
@@ -122,9 +128,23 @@ def porta_o_zero(quale):
 
 def dove(quale):
     """Indirizzo e porta su cui risponderà l'ambiente: gli stessi di config/settings.py."""
-    if quale == "prova":
-        return "127.0.0.1", porta_di("prova")
-    return impostazioni().get("server", "indirizzo", fallback="127.0.0.1"), porta_di("programma")
+    return impostazioni().get("server", "indirizzo", fallback="127.0.0.1"), porta_di("prova" if quale == "prova" else "programma")
+
+
+def certificato_scelto():
+    """La scelta vale per il programma e per il pannello."""
+    try:
+        return scritte.cifratura_scelta(impostazioni_o_vuote(), cartella("effettivo"))
+    except scritte.ErroreImpostazioni:
+        return False
+
+
+def solo_locale(indirizzo):
+    return indirizzo.strip() in ("127.0.0.1", "localhost", "::1")
+
+
+def nomi_scritti(ini):
+    return [n.strip() for n in ini.get("server", "nomi", fallback="").split(",") if n.strip()]
 
 
 def con_postgres(quale):
@@ -146,8 +166,11 @@ def situazione(quale):
     """Avviato, fermo, oppure porta occupata da altro. Veloce: si ripete di continuo."""
     if info := risponde(quale):
         nuova = porta_o_zero("prova" if quale == "prova" else "programma")
+        riavviare = [t("La porta scelta adesso è {nuova}: riavvia per usarla.", nuova=nuova)] if nuova not in (0, info["porta"]) else []
+        if rete_cambiata(info):
+            riavviare.append(t("Le impostazioni di rete sono cambiate: riavvia perché valgano."))
         return {"stato": "avviato", "porta": info["porta"], "certificato": info.get("certificato", ""),
-                "riavviare": t("La porta scelta adesso è {nuova}: riavvia per usarla.", nuova=nuova) if nuova not in (0, info["porta"]) else "", "apri": info["apri"], "collegamento": info["collegamento"], "avviato": info["avviato"],
+                "riavviare": " ".join(riavviare), "apri": info["apri"], "collegamento": info["collegamento"], "avviato": info["avviato"],
                 "versione": info["versione"], "problema": "" if info["dati"] else t("È avviato, ma non riesce a leggere i dati.")}
     try:
         indirizzo, porta = dove(quale)
@@ -163,6 +186,100 @@ def situazione(quale):
               "Altrimenti chiudi l'altro programma o cambia porta con porte.bat o porte.sh.", porta=porta, pid=pid) if pid else
             t("La porta {porta} è occupata, ma chi la usa non risponde al pannello. Se è MyProcessMaker, chiudi la sua finestra. "
               "Altrimenti chiudi l'altro programma o cambia porta con porte.bat o porte.sh.", porta=porta))}
+
+
+def avviati():
+    """Gli ambienti che rispondono adesso, con le loro informazioni."""
+    return {quale: info for quale in AMBIENTI if (info := risponde(quale))}
+
+
+def rete_cambiata(info):
+    """Vero se il programma è partito con un indirizzo, dei nomi o una cifratura diversi da quelli scritti adesso."""
+    ini = impostazioni_o_vuote()
+    return info["indirizzo"] != ini.get("server", "indirizzo", fallback="127.0.0.1") or info.get("nomi", nomi_scritti(ini)) != nomi_scritti(ini) \
+        or info["https"] != cifrato(ini)
+
+
+def cifrato(ini):
+    """Come risponderà il programma: lo stesso conto di config/settings.py."""
+    try:
+        return scritte.cifrato(ini, cartella("effettivo"), not solo_locale(ini.get("server", "indirizzo", fallback="127.0.0.1")))
+    except scritte.ErroreImpostazioni:
+        return False
+
+
+def apertura():
+    """Chi può aprire il programma, secondo impostazioni.ini, e che cosa proporre a chi lo vuole cambiare."""
+    ini, questo = impostazioni_o_vuote(), questo_computer()
+    indirizzo, nomi = ini.get("server", "indirizzo", fallback="127.0.0.1").strip(), nomi_scritti(ini)
+    aperto, computer = not solo_locale(indirizzo), [*questo["nomi"], *questo["indirizzi"]]
+    note, sicuro = [], cifrato(ini)
+    try:
+        scelta = scritte.cifratura_scelta(ini, cartella("effettivo"))
+    except scritte.ErroreImpostazioni as errore:
+        scelta = False
+        note.append(str(errore))
+    if not (CARTELLA / scritte.FILE).exists() and (CARTELLA / f"{scritte.FILE}.txt").exists():
+        note.append(t("Nella cartella c'è «{file}.txt», che il programma non legge: Windows ha aggiunto .txt al nome. Le scelte fatte qui funzionano "
+                      "anche senza.", file=scritte.FILE))
+    if aperto and not {n.lower() for n in nomi} & set(computer):
+        note.append(t("Tra i nomi scritti non c'è quello di questo computer, che è {nomi}. Se i colleghi non riescono ad aprire il programma, "
+                      "usa questi.", nomi=t(" o ").join(computer)))
+    porta, attivi = porta_o_zero("programma"), avviati()
+    porte = {quale: info["porta"] for quale, info in attivi.items()} or {"effettivo": porta}
+    proposti = nomi if nomi and (aperto or nomi != NOMI_DI_ESEMPIO) else computer
+    return {"aperto": aperto, "nomi": proposti, "computer": computer, "porte": sorted(set(porte.values())), "note": note, "cifrato": sicuro,
+            "scelta": scelta, "indirizzi": [{"indirizzo": i, "prova": quale == "prova"} for quale, una in porte.items()
+                                            for i in indirizzi_per_i_colleghi(nomi, una, sicuro)] if aperto else []}
+
+
+def indirizzi_per_i_colleghi(nomi, porta, cifrato):
+    return [f"http{'s' * cifrato}://{n}{'' if porta == (443 if cifrato else 80) else f':{porta}'}/" for n in nomi if n[0] not in "*."]
+
+
+def prova_indirizzo(nome, porta, cifrato, propri, firma=""):
+    """Apre quell'indirizzo come farebbe un collega e dice che cosa succede. Con la firma si controlla che risponda proprio il programma."""
+    indirizzo = f"http{'s' * cifrato}://{nome}:{porta}/"
+    try:
+        trovato = socket.getaddrinfo(nome, porta, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
+    except (OSError, UnicodeError):
+        return indirizzo, ATTENZIONE, t("Il server non trova questo nome in rete: dai ai colleghi l'indirizzo con i numeri.")
+    if trovato not in propri and not trovato.startswith("127."):
+        return indirizzo, ATTENZIONE, t("Porta a {trovato}, che non è un indirizzo di questo computer: controlla che sia giusto.", trovato=trovato)
+    if cifrato:
+        contesto = ssl.create_default_context()
+        contesto.check_hostname, contesto.verify_mode = False, ssl.CERT_NONE
+        collegamento = http.client.HTTPSConnection(trovato, porta, timeout=4, context=contesto)
+    else:
+        collegamento = http.client.HTTPConnection(trovato, porta, timeout=4)
+    try:
+        collegamento.request("GET", "/in-funzione/" if firma else "/", headers={"Host": f"{nome}:{porta}", in_funzione.INTESTAZIONE: firma})
+        risposta = collegamento.getresponse()
+        risposta.read()
+        if risposta.status == 200:
+            return indirizzo, BENE, t("Risponde.")
+        return indirizzo, ERRORE, t("Risponde con l'errore {numero}: forse su questa porta c'è un altro programma.", numero=risposta.status)
+    except (OSError, http.client.HTTPException) as errore:
+        return indirizzo, ERRORE, t("Non risponde, nemmeno dal server. {errore}", errore=errore)
+    finally:
+        collegamento.close()
+
+
+def leggi_nomi(testo):
+    """I nomi scritti da una persona, separati da virgole o spazi. Un errore se uno non può funzionare."""
+    nomi = list(dict.fromkeys(n for n in re.split(r"[\s,;]+", testo) if n))
+    if not nomi:
+        raise Errore(t("Scrivi almeno un nome o un indirizzo del server."))
+    for nome in nomi:
+        valido = len(nome) <= 253 and NOME_VALIDO.fullmatch(nome)
+        if valido and re.fullmatch(r"[\d.]+", nome):
+            try:
+                ipaddress.IPv4Address(nome)
+            except ValueError:
+                valido = False
+        if not valido:
+            raise Errore(t("«{nome}» non è un nome valido: scrivi solo il nome o l'indirizzo, senza https:// e senza porta.", nome=nome))
+    return nomi
 
 
 # --- comandi
@@ -235,6 +352,7 @@ class Lavori:
     """Un lavoro alla volta: copie, ripristini, avvii e controlli non si sovrappongono mai."""
 
     def __init__(self):
+        self.rete = None  # lo dice lei, quando nasce
         self.occupato = threading.Lock()
         self.ultimo = None  # quello in corso o l'ultimo finito
         self.numero = 0
@@ -334,7 +452,20 @@ class Lavori:
         self.lingua_dei_controlli = lingue.predefinita()
         generali, librerie = self._programma()
         self.controlli = {"ora": time.time(), "librerie": librerie, "programma": generali, "certificato": self._certificato(librerie),
-                          **(ambienti := {quale: self._ambiente(quale, librerie) for quale in AMBIENTI}), "precedente": precedente(ambienti)}
+                          **(ambienti := {quale: self._ambiente(quale, librerie) for quale in AMBIENTI}), "precedente": precedente(ambienti), **self._indirizzi()}
+
+    def _indirizzi(self):
+        """Prova davvero ad aprire programma e pannello dagli indirizzi di rete. Il firewall non si vede: conta solo per chi arriva da fuori."""
+        ini, propri = impostazioni_o_vuote(), in_funzione.indirizzi_propri()
+        nomi = [n for n in nomi_scritti(ini) if n[0] not in "*."]
+        del_programma = [(n, info) for info in avviati().values() if not solo_locale(info["indirizzo"]) for n in dict.fromkeys([*nomi, *propri])]
+        server = self.rete and self.rete.server
+        questo = nomi_del_server()
+        del_pannello = list(dict.fromkeys([*questo["nomi"], *questo["indirizzi"], *propri])) if server and server.aperta else []
+        with ThreadPoolExecutor(8) as insieme:
+            programma = [insieme.submit(prova_indirizzo, n, info["porta"], info["https"], propri, info["firma"]) for n, info in del_programma]
+            pannello = [insieme.submit(prova_indirizzo, n, server.server_address[1], server.cifrato, propri) for n in del_pannello]
+            return {"prove_programma": [p.result() for p in programma], "prove_pannello": [p.result() for p in pannello]}
 
     def _programma(self):
         voci = []
@@ -657,9 +788,16 @@ class Guardia:
 
     def __init__(self):
         self.blocco = threading.Lock()  # un tentativo alla volta: provarne tanti insieme non aiuta
-        self.falliti, self.recenti, self.entrati = {}, [], {}
+        self.falliti, self.recenti, self.segreto = {}, [], secrets.token_bytes(32)
+        self.entrati, self.chiavi = {}, {}  # quando scade ogni accesso, e la chiave con cui firma i comandi
+        self.usate, self.usati = {}, {}  # domande già servite e firme già viste: nessuna vale due volte
 
-    def verifica(self, chi, password, scelte):
+    def domanda(self):
+        """Quella a cui deve rispondere chi entra. La password non viaggia mai: senza certificato, chi ascolta la rete la leggerebbe."""
+        testo = f"{int(time.time())}.{secrets.token_hex(16)}"
+        return f"{testo}.{firma_di(self.segreto, testo)}"
+
+    def verifica(self, chi, domanda, risposta, scelte):
         with self.blocco:
             adesso = time.time()
             self.recenti = [q for q in self.recenti if q > adesso - 3600]
@@ -668,7 +806,12 @@ class Guardia:
                 raise Errore(t("Troppi tentativi. Riprova tra {minuti} minuti.", minuti=int((fino - adesso) / 60) + 1))
             if len(self.recenti) >= self.TENTATIVI_DI_TUTTI:
                 raise Errore(t("Troppi tentativi sbagliati nell'ultima ora: per ora si entra solo dal server."))
-            if not secrets.compare_digest(impronta(password, scelte["sale"]), scelte["impronta"]):
+            testo, _, sigillo = domanda.rpartition(".")
+            self.usate = {d: q for d, q in self.usate.items() if q > adesso - 300}
+            if not secrets.compare_digest(sigillo, firma_di(self.segreto, testo)) or int(testo.split(".")[0]) < adesso - 120 or domanda in self.usate:
+                raise Errore(t("È passato troppo tempo: riprova."))
+            self.usate[domanda] = adesso
+            if not secrets.compare_digest(risposta, firma_di(scelte["impronta"].encode(), f"entra {domanda}")):
                 quanti += 1
                 self.recenti.append(adesso)
                 self.falliti[chi] = quanti, adesso + min(60 * 2 ** (quanti - self.TENTATIVI), 3600) if quanti >= self.TENTATIVI else 0
@@ -676,23 +819,43 @@ class Guardia:
                 raise Errore(t("Password sbagliata."))
             self.falliti.pop(chi, None)
 
-    def accesso(self, chi, password, scelte):
-        self.verifica(chi, password, scelte)
+    def accesso(self, chi, domanda, risposta, scelte):
+        self.verifica(chi, domanda, risposta, scelte)
         with self.blocco:
             adesso = time.time()
-            self.entrati = {f: q for f, q in self.entrati.items() if q > adesso}
-            firma = secrets.token_urlsafe(24)
-            self.entrati[firma] = adesso + self.DURATA
+            for nome in [n for n, q in self.entrati.items() if q <= adesso]:
+                self.esce(nome)
+            nome = secrets.token_urlsafe(24)
+            self.chiavi[nome] = firma_di(scelte["impronta"].encode(), f"sessione {domanda}")
+            self.entrati[nome] = adesso + self.DURATA
             annota(chi, "entrato")
-            return firma
+            return nome
 
-    def ammette(self, firma, comando):
-        scade = self.entrati.get(firma, 0)
-        if scade < time.time():
+    def esce(self, nome):
+        for elenco in (self.entrati, self.chiavi, self.usati):
+            elenco.pop(nome, None)
+
+    def ammette(self, intestazione, metodo, percorso, corpo):
+        """Ogni richiesta è firmata, e la firma vale una volta: chi ascolta la rete non può né mandarne altre né ripetere quelle viste."""
+        nome, _, resto = intestazione.partition(":")
+        numero, _, firma = resto.partition(":")
+        if self.entrati.get(nome, 0) < time.time() or nome not in self.chiavi or not firma.isascii():
             return False
-        if comando:
-            self.entrati[firma] = time.time() + self.DURATA
+        testo = f"{metodo} {percorso} {numero} {hashlib.sha256(corpo).hexdigest()}"
+        if not secrets.compare_digest(firma, firma_di(self.chiavi[nome].encode(), testo)):
+            return False
+        with self.blocco:
+            visti = self.usati.setdefault(nome, set())
+            if numero in visti:
+                return False
+            visti.add(numero)
+            if metodo == "POST":
+                self.entrati[nome] = time.time() + self.DURATA
         return True
+
+
+def firma_di(chiave, testo):
+    return hmac.new(chiave, testo.encode(), "sha256").hexdigest()
 
 
 def impronta(password, sale):
@@ -705,21 +868,17 @@ def annota(chi, che_cosa):
         registro.write(f"{datetime.now():%d/%m/%Y %H:%M:%S} {chi} {che_cosa}\n")
 
 
+def questo_computer():
+    """Il nome di questo computer e il suo indirizzo nella rete."""
+    nome, indirizzi = socket.gethostname().lower(), in_funzione.indirizzi_propri()[:1]
+    return {"nomi": [nome] if NOME_VALIDO.fullmatch(nome) or not indirizzi else [], "indirizzi": indirizzi}
+
+
 def nomi_del_server():
     """I nomi scritti in impostazioni.ini, oppure quello del computer, e l'indirizzo nella rete."""
-    try:
-        nomi = [n.strip() for n in impostazioni().get("server", "nomi", fallback="").split(",") if n.strip()]
-    except Errore:
-        nomi = []
-    indirizzi = []
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as presa:
-        try:
-            presa.connect(("192.0.2.1", 9))  # non manda niente: serve solo a sapere quale indirizzo si userebbe
-            indirizzi = [i for i in [presa.getsockname()[0]] if not i.startswith("127.")]
-        except OSError:
-            pass
-    nomi = [n for n in nomi if n not in indirizzi and n[0] not in "*."] or [socket.gethostname().lower()]
-    return {"nomi": nomi, "indirizzi": indirizzi}
+    questo = questo_computer()
+    nomi = [n for n in nomi_scritti(impostazioni_o_vuote()) if n not in questo["indirizzi"] and n[0] not in "*."]
+    return {**questo, "nomi": nomi or questo["nomi"]}
 
 
 class Rete:
@@ -728,9 +887,10 @@ class Rete:
     def __init__(self, lavori, ripresa=None):
         # Dopo un aggiornamento restano validi la firma, la porta e chi era entrato: le pagine aperte si ricollegano da sole.
         ripresa = ripresa or {"firma": secrets.token_urlsafe(24), "porta": 0, "entrati": {}}
+        lavori.rete = self
         self.lavori, self.firma, self.riserva = lavori, ripresa["firma"], ripresa["porta"]
         self.server, self.problema, self.guardia = None, "", Guardia()
-        self.guardia.entrati = ripresa["entrati"]
+        self.guardia.entrati, self.guardia.chiavi = ripresa["entrati"], ripresa.get("chiavi", {})
         try:
             self.scelte = json.loads((RETE / "rete.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -790,10 +950,15 @@ class Rete:
     def cifra(self):
         """Da qui in poi risponde anche alla rete, se l'accesso è attivo e la porta è quella giusta."""
         if self.scelte.get("attiva") and not self.problema:
+            sicuro = certificato_scelto()
             try:
-                self.server.tls = self._cifratura()
+                if sicuro or any((cartella("effettivo") / uno / "certificato.crt").exists() for uno in ("https", "pannello")):
+                    self.server.tls = self._cifratura()  # se non è la scelta attuale, serve a rimandare chi apre ancora l'indirizzo con https
             except Errore as errore:
-                self.problema = str(errore)
+                if sicuro:
+                    self.problema = str(errore)
+                    return
+            self.server.cifrato, self.server.aperta = sicuro, True
 
     def _cifratura(self, ripiego=True):
         """Il certificato della suite, o quello del pannello se la suite non è cifrata o non funziona."""
@@ -825,13 +990,15 @@ class Rete:
 
     def stato(self):
         server = self.server
-        attiva, porta, nota = bool(server and server.tls), server.server_address[1] if server else 0, self.nota.format(porta=porta_o_zero("pannello"))
+        attiva, porta, nota = bool(server and server.aperta), server.server_address[1] if server else 0, self.nota.format(porta=porta_o_zero("pannello"))
         if porta_o_zero("pannello") not in (0, porta) and not self.problema:
             nota = t("La porta scelta adesso è {porta}: chiudi e riapri il pannello per usarla.", porta=porta_o_zero("pannello"))
-        nomi = nomi_del_server()
-        return {"attiva": attiva, "porta": porta, "problema": self.problema, "nota": nota, "sbagliati": len(self.guardia.recenti),
+        if attiva and server.cifrato != certificato_scelto():
+            nota = t("La cifratura è stata cambiata in impostazioni.ini: chiudi e riapri il pannello per usarla.")
+        nomi, schema = nomi_del_server(), "https" if attiva and server.cifrato else "http"
+        return {"attiva": attiva, "cifrato": schema == "https", "porta": porta, "problema": self.problema, "nota": nota, "sbagliati": len(self.guardia.recenti),
                 "scelta": bool(self.scelte.get("impronta")),
-                "indirizzi": [f"https://{n}:{porta}/" for n in [*nomi["nomi"], *nomi["indirizzi"]]] if attiva else []}
+                "indirizzi": [f"{schema}://{n}:{porta}/" for n in [*nomi["nomi"], *nomi["indirizzi"]]] if attiva else []}
 
     def attiva(self, password):
         self.lavori._librerie_pronte()
@@ -841,7 +1008,7 @@ class Rete:
             scelte.update(sale=sale, impronta=impronta(password, sale))
             self.guardia = Guardia()  # chi era entrato con la password di prima deve rientrare
         self._salva(scelte)
-        if not self.server.tls:
+        if not self.server.aperta:
             self.riapri()
         if self.problema:
             raise Errore(self.problema)
@@ -860,6 +1027,89 @@ class Rete:
         in_funzione.scrivi(RETE / "rete.json", json.dumps(scelte))
         self.scelte = scelte
 
+    # --- chi può aprire il programma
+
+    def apri_programma(self, aperto, nomi, riavvia):
+        """Scrive indirizzo e nomi in impostazioni.ini. Se il programma con quelli non parte, tornano quelli di prima."""
+        self.lavori._librerie_pronte()
+        ini, valori = impostazioni(), {}
+        if solo_locale(ini.get("server", "indirizzo", fallback="127.0.0.1")) == aperto:  # un indirizzo preciso scritto a mano resta
+            valori["server", "indirizzo"] = "0.0.0.0" if aperto else "127.0.0.1"
+        if aperto and nomi != nomi_scritti(ini):
+            valori["server", "nomi"] = ", ".join(nomi)
+        self._applica(valori, riavvia)
+        self._racconta(aperto)
+        if valori and (collegamento := ini.get("server", "collegamento", fallback="").strip()):
+            self._ricorda(collegamento)
+
+    def cifratura(self, attiva, riavvia, dal_server):
+        """Con o senza certificato. La prima volta si sceglie dal server: da lì in poi anche dal pannello usato in rete."""
+        self.lavori._librerie_pronte()
+        ini, valori = impostazioni(), {}
+        try:
+            attuale = scritte.cifratura_scelta(ini, cartella("effettivo"))
+        except scritte.ErroreImpostazioni:
+            attuale = None
+        if attuale != attiva or cifrato(ini) != attiva or not ini.get("server", "https", fallback="").strip():
+            valori["server", "https"] = "yes" if attiva else "no"
+        collegamento = ini.get("server", "collegamento", fallback="").strip()
+        nostro = re.fullmatch(r"https?://([^/:]+)(:\d+/?)", collegamento)
+        if nostro and nostro[1] in nomi_scritti(ini) and int(nostro[2].strip(":/")) == porta_o_zero("programma"):
+            nuovo = f"http{'s' * attiva}://{nostro[1]}{nostro[2]}"  # l'indirizzo scritto nelle email è proprio questo: segue la scelta
+            if nuovo != collegamento:
+                valori["server", "collegamento"] = nuovo
+            collegamento = ""
+        self._applica(valori, riavvia)
+        if dal_server and not self.scelte.get("cifratura_scelta"):
+            self._salva({**self.scelte, "cifratura_scelta": True})
+        self.lavori.scrivi(t("Il collegamento al programma è con certificato.") if attiva else t("Il collegamento al programma è senza certificato."))
+        self._racconta(apertura()["aperto"])
+        if collegamento and valori:
+            self._ricorda(collegamento)
+
+    def _applica(self, valori, riavvia):
+        """Scrive i valori e, se serve, riavvia. Se qualcosa non riesce rimette quelli di prima, e il programma riparte come prima."""
+        prima = scritte.cambia(CARTELLA, valori) if valori else None
+        self.lavori.scrivi(t("Impostazioni salvate in impostazioni.ini.") if valori else t("Le impostazioni erano già queste."))
+        prima_avviati, tls = avviati(), None
+        try:
+            sicuro = certificato_scelto()
+            if sicuro or self.server.tls:  # con nomi nuovi ne serve uno nuovo; quello dell'ente viene controllato
+                tls = self._cifratura(ripiego=not sicuro)
+            if riavvia:
+                for quale in prima_avviati:
+                    self.lavori.riavvia(quale)
+        except Errore as errore:
+            if not valori:
+                raise
+            if not isinstance(errore, Fallito):
+                self.lavori.scrivi(str(errore))
+            scritte.rimetti(CARTELLA, prima)
+            self.lavori.scrivi(t("Rimetto le impostazioni di prima."))
+            for quale in prima_avviati:
+                if not (adesso := risponde(quale)):
+                    self.lavori.parti(quale)
+                elif riavvia and rete_cambiata(adesso):  # era già ripartito con le impostazioni nuove
+                    self.lavori.riavvia(quale)
+            raise Errore(t("Non è cambiato niente: il programma si apre come prima.")) from errore
+        if self.server.aperta:  # il pannello segue la stessa scelta e usa lo stesso certificato, così sui PC se ne installa uno solo
+            self.server.tls, self.server.cifrato = tls, sicuro
+
+    def _racconta(self, aperto):
+        adesso = avviati()
+        if not adesso:
+            self.lavori.scrivi(t("Il programma è fermo: valgono da quando lo avvii."))
+        elif any(rete_cambiata(info) for info in adesso.values()):
+            self.lavori.scrivi(t("Valgono dopo un riavvio del programma."))
+        if aperto:
+            self.lavori.scrivi(t("Indirizzo da dare ai colleghi:") + "\n" + "\n".join(i["indirizzo"] + (f" ({nome_di('prova')})" if i["prova"] else "") for i in apertura()["indirizzi"]))
+        else:
+            self.lavori.scrivi(t("Il programma si apre solo da questo computer."))
+
+    def _ricorda(self, collegamento):
+        self.lavori.scrivi(t("Controlla anche «collegamento» in impostazioni.ini, l'indirizzo scritto nelle email: adesso è "
+                             "{collegamento}", collegamento=collegamento))
+
     # --- certificati
 
     def certificato(self, azione, dati):
@@ -876,6 +1126,9 @@ class Rete:
         valori.update({("server", n): "" for n in tolti if ini.get("server", n, fallback="").strip()})
         if azione == "crea":
             valori["server", "nomi"] = ", ".join(dati["nomi"])
+        if not ini.get("server", "https", fallback="").strip():  # caricare o togliere un certificato non accende né spegne la cifratura
+            if cifrato(ini) or not scritte.cifratura_scelta(ini, cartella("effettivo")):
+                valori["server", "https"] = "yes" if cifrato(ini) else "no"
         prima, cambiate = scritte.cambia(CARTELLA, valori) if valori else None, bool(valori)
         try:
             if azione == "crea":
@@ -891,8 +1144,10 @@ class Rete:
             self.lavori.scrivi(t("Il pannello usa già il certificato nuovo: sugli altri computer ricarica la pagina."))
         else:
             self.lavori.scrivi(t("Certificato pronto."))
-        if (info := risponde("effettivo")) and info["https"]:
-            self.lavori.scrivi(t("Il programma userà quello nuovo dopo un riavvio dell'ambiente effettivo."))
+        if any(info["https"] for info in avviati().values()):
+            self.lavori.scrivi(t("Il programma userà quello nuovo dopo un riavvio."))
+        elif not cifrato(impostazioni()):
+            self.lavori.scrivi(t("Il programma lo userà quando scegli «Con certificato»."))
 
 
 # --- pagina
@@ -905,7 +1160,7 @@ class Risposte(BaseHTTPRequestHandler):
 
     @property
     def remoto(self):
-        return isinstance(self.connection, ssl.SSLSocket)
+        return isinstance(self.connection, ssl.SSLSocket) or not di_casa(self.connection, self.client_address)
 
     def rispondi(self, stato, corpo, tipo="application/json", **altre):
         dati = corpo if isinstance(corpo, bytes) else json.dumps(corpo).encode()
@@ -916,11 +1171,21 @@ class Risposte(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(dati)
 
-    def ammesso(self):
+    def altrove(self):
+        """Chi apre l'indirizzo con https quando non c'è il certificato, o il contrario, viene portato a quello giusto."""
+        schema, nome = "https" if self.server.cifrato else "http", self.headers.get("Host", "")
+        if self.path == "/" and re.fullmatch(r"[\w.\-:]+", nome):
+            # Fino alla 1.14.0 il rimando a https era definitivo e i browser se lo ricordano: con l'aggiunta non girano in tondo.
+            return self.rispondi(302, b"", "text/plain", Location=f"{schema}://{nome}/{'' if self.server.cifrato else '?senza-https'}")
+        self.rispondi(421, {"vai": schema, "errore": t("L'indirizzo del pannello adesso inizia con {schema}://.", schema=schema)})
+
+    def ammesso(self, corpo=b""):
         """Il nome chiesto protegge dai siti che si fingono questo computer, la firma dagli altri utenti e programmi."""
         porta, data = self.server.server_address[1], self.headers.get(in_funzione.INTESTAZIONE, "")
         if self.remoto:
-            if self.path in ("/", "/accedi") or self.server.rete.guardia.ammette(data, self.command == "POST"):
+            if isinstance(self.connection, ssl.SSLSocket) != self.server.cifrato:
+                return self.altrove()
+            if self.path in ("/", "/domanda", "/accedi") or self.server.rete.guardia.ammette(data, self.command, self.path, corpo):
                 return True
             return self.rispondi(401, {"errore": t("Scrivi la password del pannello.")})
         if self.headers.get("Host") not in (f"127.0.0.1:{porta}", f"localhost:{porta}"):
@@ -931,6 +1196,8 @@ class Risposte(BaseHTTPRequestHandler):
             return True
 
     def do_GET(self):
+        if self.path.startswith("/?"):
+            self.path = "/"
         if not self.ammesso():
             return
         lavori = self.server.lavori
@@ -945,16 +1212,20 @@ class Risposte(BaseHTTPRequestHandler):
                 "%DOVE%", "rete" if self.remoto else "server").replace("%VERSIONE%", VERSIONE)
             self.rispondi(200, pagina.encode(), "text/html", **{"Content-Security-Policy": f"default-src 'none'; img-src data:; connect-src 'self'; "
                           f"script-src 'nonce-{sigla}'; style-src 'nonce-{sigla}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
+        elif self.path == "/domanda":
+            self.rispondi(200, {"domanda": self.server.rete.guardia.domanda(), "sale": self.server.rete.scelte.get("sale", "")})
         elif self.path == "/stato":
             ambienti = {quale: situazione(quale) for quale in AMBIENTI}
             lavoro = lavori.ultimo and dict(lavori.ultimo)  # copiato prima dei controlli: se risulta finito, quelli sono già nuovi
             controlli = lavori.controlli
-            usato, scelto = ambienti["effettivo"].get("certificato"), ((controlli or {}).get("certificato") or {}).get("impronta")
-            if usato and scelto and usato != scelto:
-                ambienti["effettivo"]["riavviare"] += " " + t("Il certificato è cambiato: riavvia per usare quello nuovo.")
+            scelto = ((controlli or {}).get("certificato") or {}).get("impronta")
+            for uno in ambienti.values():
+                if uno.get("certificato") and scelto and uno["certificato"] != scelto:
+                    uno["riavviare"] += " " + t("Il certificato è cambiato: riavvia per usare quello nuovo.")
             self.rispondi(200, {"programma": "pannello", "versione": VERSIONE, "lavoro": lavoro, "controlli": controlli, "cartella": str(CARTELLA),
                                 "lingue": [{"codice": x.codice, "nome": x.nome} for x in lingue.attive()],
-                                "rete": None if self.remoto else self.server.rete.stato(), "ambienti": ambienti})
+                                "rete": None if self.remoto else self.server.rete.stato(), "apertura": apertura(),
+                                "cifratura_da_qui": not self.remoto or bool(self.server.rete.scelte.get("cifratura_scelta")), "ambienti": ambienti})
         else:
             self.rispondi(404, {"errore": t("Pagina inesistente.")})
 
@@ -964,7 +1235,7 @@ class Risposte(BaseHTTPRequestHandler):
         # Si legge sempre tutto prima di rispondere: altrimenti chi viene rifiutato vede solo un collegamento interrotto.
         lunghezza = self.headers.get("Content-Length") or "0"
         corpo = self.rfile.read(min(int(lunghezza), 1_000_000)) if lunghezza.isdecimal() else b""
-        if not self.ammesso():
+        if not self.ammesso(corpo):
             return
         try:
             dati = json.loads(corpo or b"{}")
@@ -1027,9 +1298,11 @@ class Risposte(BaseHTTPRequestHandler):
         chi = self.client_address[0] if self.remoto else ""
         if self.remoto:
             if azione == "accedi":
-                return {"firma": rete.guardia.accesso(chi, str(dati["password"]), rete.scelte)}
+                if "password" in dati:  # la pagina è di una versione precedente
+                    raise Errore(t("Il pannello è stato aggiornato: ricarica la pagina (F5)."))
+                return {"nome": rete.guardia.accesso(chi, str(dati["domanda"]), str(dati["risposta"]), rete.scelte)}
             if azione == "esci":
-                rete.guardia.entrati.pop(self.headers[in_funzione.INTESTAZIONE], None)
+                rete.guardia.esce(self.headers[in_funzione.INTESTAZIONE].partition(":")[0])
                 return None
             if azione in ("rete", "disattiva"):
                 raise Errore(t("L'accesso dalla rete si cambia solo dal server."))
@@ -1048,6 +1321,21 @@ class Risposte(BaseHTTPRequestHandler):
             return lavori.avvia(t("Creazione dell'amministratore"), "effettivo", lavori.amministratore, campi, da=chi)
         if azione == "certificato":
             return self.certificato(dati, chi)
+        if azione == "apertura":
+            aperto = dati["aperto"] is True
+            nomi = leggi_nomi(str(dati["nomi"])) if aperto else []
+            if any(n == "0.0.0.0" or n.lower() == "localhost" or n.startswith("127.") for n in nomi):
+                raise Errore(t("Con localhost, 0.0.0.0 o un indirizzo che inizia per 127 i colleghi non arrivano al server: scrivi il suo nome o il suo indirizzo nella rete."))
+            if chi:
+                annota(chi, f"apre il programma a tutta la rete: {', '.join(nomi)}" if aperto else "limita il programma al solo server")
+            return lavori.avvia(t("Chi può aprire il programma"), "effettivo", rete.apri_programma, aperto, nomi, dati["riavvia"] is True, da=chi)
+        if azione == "cifratura":
+            attiva = dati["attiva"] is True
+            if self.remoto and not rete.scelte.get("cifratura_scelta"):
+                raise Errore(t("La prima volta questa scelta si fa dal pannello aperto sul server. Poi si può cambiare anche da qui."))
+            if chi:
+                annota(chi, "sceglie il collegamento " + ("con certificato" if attiva else "senza certificato"))
+            return lavori.avvia(t("Cifratura del collegamento"), "effettivo", rete.cifratura, attiva, dati["riavvia"] is True, not self.remoto, da=chi)
         if azione in ("aggiorna", "indietro"):
             return self.cambia_versione(azione, dati, chi)
         quale = dati["ambiente"]
@@ -1074,7 +1362,7 @@ class Risposte(BaseHTTPRequestHandler):
         """Dagli altri computer serve di nuovo la password: installare uno zip vuol dire eseguire sul server quello che contiene."""
         lavori, rete = self.server.lavori, self.server.rete
         if self.remoto:
-            rete.guardia.verifica(chi, str(dati["password"]), rete.scelte)
+            rete.guardia.verifica(chi, str(dati["domanda"]), str(dati["risposta"]), rete.scelte)
         if not PYTHON.exists():
             raise Errore(t("Prima installa le librerie."))
         if azione == "aggiorna":
@@ -1108,12 +1396,7 @@ class Risposte(BaseHTTPRequestHandler):
                 raise Errore(t("Scegli il file del certificato."))
             titolo = t("Certificato dell'ente")
         elif azione == "crea":
-            campi = {"nomi": [n for n in re.split(r"[\s,;]+", str(dati["nomi"])) if n]}
-            if not campi["nomi"]:
-                raise Errore(t("Scrivi almeno un nome o un indirizzo del server."))
-            for nome in campi["nomi"]:
-                if len(nome) > 253 or not re.fullmatch(r"\.?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?", nome):
-                    raise Errore(t("«{nome}» non è un nome valido: scrivi solo il nome o l'indirizzo, senza https:// e senza porta.", nome=nome))
+            campi = {"nomi": leggi_nomi(str(dati["nomi"]))}
             titolo = t("Certificato nuovo")
         elif azione == "programma":
             campi, titolo = {}, t("Certificato del programma")
@@ -1131,15 +1414,20 @@ class Risposte(BaseHTTPRequestHandler):
         self.server.lavori.avvia(t("Accesso dagli altri computer"), "", rete.attiva, password)
 
 
+def di_casa(presa, chi):
+    """Vero se il collegamento nasce e finisce su questo computer, senza passare dalla rete."""
+    return chi[0].startswith("127.") and presa.getsockname()[0].startswith("127.")
+
+
 class Server(ThreadingHTTPServer):
-    """Una porta sola: in chiaro da questo computer, con la firma; cifrata, quando c'è `tls`, dalla rete, con la password."""
+    """Una porta sola: da questo computer si entra con la firma; dalla rete, quando è `aperta`, con la password, e con https se è `cifrato`."""
 
     daemon_threads = True
     allow_reuse_address = not WINDOWS
 
     def __init__(self, indirizzo, porta, rete):
         super().__init__((indirizzo, porta), Risposte)
-        self.rete, self.lavori, self.tls = rete, rete.lavori, None
+        self.rete, self.lavori, self.tls, self.cifrato, self.aperta = rete, rete.lavori, None, False, False
         self.posti = threading.BoundedSemaphore(60)  # chi apre troppi collegamenti non blocca il computer
         scelto = impostazioni_o_vuote().get("server", "indirizzo", fallback="")
         self.solo = scelto if re.fullmatch(r"\d+(\.\d+){3}", scelto) and not scelto.startswith(("127.", "0.")) else ""
@@ -1167,14 +1455,14 @@ class Server(ThreadingHTTPServer):
         """La cifratura si negozia nel filo di ogni collegamento: uno lento non ferma gli altri."""
         request.settimeout(15)
         primo = request.recv(1, socket.MSG_PEEK)
-        if primo and primo != b"\x16" and client_address[0].startswith("127."):
+        if primo and primo != b"\x16" and di_casa(request, client_address):
             return super().finish_request(request, client_address)
-        if not primo or not self.tls or (self.solo and request.getsockname()[0] not in (self.solo, "127.0.0.1")):
+        if not primo or not self.aperta or (self.solo and request.getsockname()[0] not in (self.solo, "127.0.0.1")):
             return
-        if primo != b"\x16":  # ha scritto http:// al posto di https://
-            nome = re.search(rb"\r\nHost: *([\w.\-:]+)\r\n", request.recv(8192), re.IGNORECASE)
-            return request.sendall(b"HTTP/1.1 301 Moved Permanently\r\nLocation: https://" + nome[1] + b"/\r\nContent-Length: 0\r\n"
-                                   b"Connection: close\r\n\r\n" if nome else b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
+        if primo != b"\x16":
+            return super().finish_request(request, client_address)
+        if not self.tls:
+            return
         with self.tls.wrap_socket(request, server_side=True) as cifrata:
             super().finish_request(cifrata, client_address)
 
@@ -1241,7 +1529,7 @@ def riparti(lavori, rete):
     """Dopo un cambio di versione il pannello si riapre con i file nuovi, nella stessa finestra."""
     comando = [sys.executable, str(CARTELLA / "pannello.py")]
     if lavori.ripresa["riprende"]:
-        in_funzione.scrivi(RIPRESA, json.dumps({**lavori.ripresa, "quando": time.time(), "firma": rete.firma, "entrati": rete.guardia.entrati,
+        in_funzione.scrivi(RIPRESA, json.dumps({**lavori.ripresa, "quando": time.time(), "firma": rete.firma, "entrati": rete.guardia.entrati, "chiavi": rete.guardia.chiavi,
                                                 "porta": rete.server.server_address[1], "lavoro": lavori.ultimo}))
         comando.append("--riaperto")
     elif "--non-aprire" in sys.argv:

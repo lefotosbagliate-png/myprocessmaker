@@ -11,9 +11,12 @@ from pathlib import Path
 
 from django.core.management.utils import get_random_secret_key
 
+from processi import impostazioni
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# In modalità di prova l'archivio è separato e di impostazioni.ini si legge solo la porta.
+# L'ambiente di prova ha i suoi dati. Di impostazioni.ini usa solo come lo aprono i PC: la sua porta, indirizzo, nomi e certificato del programma.
+# Archivio, cartella delle copie e collegamento delle email sono dell'ambiente effettivo e non li legge mai.
 PROVA = os.environ.get("MPM_PROVA") == "1"
 
 FILE_IMPOSTAZIONI = BASE_DIR / "impostazioni.ini"
@@ -42,19 +45,25 @@ def _chiave_segreta():
 SECRET_KEY = _chiave_segreta()
 DEBUG = os.environ.get("MPM_DEBUG") == "1"
 
-INDIRIZZO = _ini.get("server", "indirizzo", fallback="127.0.0.1")
+INDIRIZZO = _scritte.get("server", "indirizzo", fallback="127.0.0.1")
 PORTA = _scritte.getint("prova" if PROVA else "server", "porta", fallback=8000)
-_nomi = _ini.get("server", "nomi", fallback="")
+_nomi = _scritte.get("server", "nomi", fallback="")
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", *(n.strip() for n in _nomi.split(",") if n.strip())]
 
-# Fuori da questo computer il collegamento è cifrato, se non si chiede il contrario.
 IN_RETE = INDIRIZZO not in ("127.0.0.1", "localhost", "::1")
-HTTPS = _ini.getboolean("server", "https", fallback=IN_RETE)
-HTTPS_DIR = DATI_DIR / "https"
+HTTPS = impostazioni.cifrato(_scritte, BASE_DIR / "dati", IN_RETE)  # solo se lo si è scelto, dal pannello o in impostazioni.ini
+HTTPS_DIR = BASE_DIR / "dati" / "https"  # uno solo per i due ambienti, così sui PC se ne installa uno solo
 CERTIFICATO, CHIAVE = (
-    str(BASE_DIR / v) if (v := _ini.get("server", nome, fallback="").strip()) else "" for nome in ("certificato", "chiave"))
-PASSWORD_CERTIFICATO = _ini.get("server", "password_certificato", fallback="")
+    str(BASE_DIR / v) if (v := _scritte.get("server", nome, fallback="").strip()) else "" for nome in ("certificato", "chiave"))
+PASSWORD_CERTIFICATO = _scritte.get("server", "password_certificato", fallback="")
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = HTTPS
+if not HTTPS:  # con gli stessi nomi, chi ha usato il programma cifrato non entrerebbe più: il browser non lascia sostituire i cookie sicuri
+    SESSION_COOKIE_NAME, CSRF_COOKIE_NAME = "sessione", "csrf"
+    SECURE_CROSS_ORIGIN_OPENER_POLICY = None  # senza https i browser la ignorano, e si lamentano
+else:
+    SESSION_COOKIE_NAME, CSRF_COOKIE_NAME = "sessionid", "csrftoken"
+if PROVA:  # i browser danno i cookie a tutte le porte dello stesso server: con nomi uguali un ambiente farebbe uscire dall'altro
+    SESSION_COOKIE_NAME, CSRF_COOKIE_NAME = f"{SESSION_COOKIE_NAME}_prova", f"{CSRF_COOKIE_NAME}_prova"
 
 EMAIL_BACKEND = "processi.posta.Smtp"  # server e password sono negli account di posta
 # Indirizzo da scrivere nelle email per aprire una richiesta.

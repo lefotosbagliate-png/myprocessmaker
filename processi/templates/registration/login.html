@@ -1,11 +1,12 @@
 {% extends "base.html" %}
 {% block titolo %}Accesso{% endblock %}
 {% block contenuto %}<div class="stretto"><h1>Accesso</h1>
+{% if password %}<p class="messaggio warning">Questo è l'ambiente di prova: persone e richieste sono inventate. Non inserire dati veri.</p>{% endif %}
 {% if form.errors %}<p class="messaggio error" role="alert">Nome utente o password non corretti.</p>{% endif %}
 <form method="post" class="modulo">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
 <div class="campo"><label for="id_username">Nome utente</label>{{ form.username }}</div>
 <div class="campo"><label for="id_password">Password</label>{{ form.password }}</div>
 <div class="azioni"><button>Accedi</button></div></form>
-{% if password %}<h2>Persone di prova</h2><p class="tenue">Ambiente di prova: c'è un utente per ogni funzione. La password è <strong>{{ password }}</strong> per tutti.</p>
+{% if password %}<h2>Persone di prova</h2><p class="tenue">C'è un utente per ogni funzione. La password è <strong>{{ password }}</strong> per tutti.</p>
 <div class="scorri"><table><thead><tr><th>Utente</th><th>Funzioni</th></tr></thead><tbody>{% for nome, funzioni, _ in persone %}
 <tr><td>{{ nome }}</td><td>{{ funzioni }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>{% endblock %}

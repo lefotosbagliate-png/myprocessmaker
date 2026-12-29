@@ -2,6 +2,26 @@
 
 Italiano: [CHANGELOG.it.md](CHANGELOG.it.md)
 
+## 1.16.0 (29 December 2026)
+
+- The test environment can also be opened from PCs on the network: it follows the same choices as the live environment for who can open it, names and certificate, even if you start it with prova.bat. The data stays separate and the top of every page says «Test environment».
+- Warning: if the program is already open to the network, after the update so is the test environment when you start it. Anyone can sign in, because the password is shown on the sign-in page: do not put real data in it.
+- The control panel tries to open the program and the panel from every network address and tells you what does not answer.
+- Fixed: the program refused a server address that was not written among the names, for example with several network cards or after an address change. It now accepts all the computer's own addresses; for an unknown name it explains what to do.
+
+## 1.15.0 (29 December 2026)
+
+- The program and the control panel are used without a certificate, even on the network: the address starts with http:// and the browser shows no warnings. Passwords and data, however, cross the office network unencrypted.
+- In the control panel, in «Encryption and certificate», you switch to the encrypted connection and back. The first time you choose from the server, then also from the panel used from another PC.
+- Anyone already using the encrypted connection stays encrypted after the update, until they choose otherwise.
+- When the mode changes, anyone opening the previous address is taken to the new one and may have to sign in again. The panel password never crosses the network unencrypted, even without a certificate.
+
+## 1.14.0 (29 December 2026)
+
+- From the control panel you decide who can open the program, only the server or the whole network, without editing impostazioni.ini by hand. The panel suggests the server's name and address, creates the certificate, restarts and shows the address to give your colleagues.
+- If the program does not start again with the new choices, the panel puts the previous ones back and restarts it.
+- The «Use from other computers» card, which concerns only the panel, is now called «Use this panel from another PC».
+
 ## 1.13.0 (29 December 2026)
 
 - «To do» is now called Dashboard and is richer: pie charts of requests by status and by procedure, and the requests started in the last 6 months. Choosing a slice or a column opens the matching list.

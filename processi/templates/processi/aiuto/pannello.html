@@ -8,23 +8,36 @@
 <dt>Aggiornare</dt><dd>In «Aggiornamento» si installa una nuova versione o si torna alla precedente: vedi <a href="#aggiornare">Aggiornare il programma</a>.</dd>
 <dt>Se un'operazione non riesce</dt><dd>Il motivo compare in alto. I messaggi restano in <code>pannello.log</code> e <code>avvio.log</code>, nella cartella dei dati.</dd>
 </dl>
-<h3>Usarlo da un altro computer</h3>
+<h3>Aprire il programma ai colleghi</h3>
 <ol>
-<li>Sul server avvia il pannello e, in «Uso dagli altri computer», scegli una password e premi «Attiva». È diversa da quelle di MyProcessMaker, perché il pannello deve funzionare anche quando il programma è fermo.</li>
+<li>In «Aprire il programma ai colleghi» scegli «Tutta la rete dell'ufficio». I nomi e gli indirizzi del server sono già proposti: cambiali solo se i PC lo conoscono con un altro nome.</li>
+<li>Premi «Salva» e conferma. Il pannello scrive le scelte in <code>impostazioni.ini</code>, anche se il file non c'era, e riavvia il programma. Se non riparte, rimette le impostazioni di prima.</li>
+<li>Se il firewall di Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio. Se non lo chiede e dai PC non si apre, usa il comando scritto in fondo al riquadro.</li>
+<li>Dai ai colleghi l'indirizzo che compare nel riquadro, per esempio <code>http://server-ufficio:8000/</code>. Se scegli il collegamento con certificato inizia con <code>https://</code>: vedi «Cifratura e certificato».</li>
+</ol>
+<p>Sotto gli indirizzi c'è la prova che il pannello fa dal server per ognuno; «Ricontrolla» la ripete. Se lì risponde ma dal PC di un collega no, il problema è tra i due computer: firewall, antivirus, VPN o proxy. In fondo al riquadro c'è il comando per capirlo.</p>
+<p>Per tornare indietro scegli «Solo questo computer». Le altre impostazioni del file non cambiano, e quello di prima resta nella cartella dei dati. </p>
+<p>La scelta vale anche per l'ambiente di prova, che usa gli stessi nomi e lo stesso certificato. I dati restano separati: archivio, email e copie dell'ambiente effettivo non vengono toccati. In alto in ogni pagina c'è scritto «Ambiente di prova». Quando è aperto alla rete ci entra chiunque, perché la password è scritta nella pagina di accesso: non metterci dati veri e fermalo quando hai finito.</p>
+<p>Con le porte iniziali i due ambienti usano lo stesso indirizzo, quindi ne sta avviato uno alla volta. Per tenerli avviati insieme dai un'altra porta a quello di prova: vedi «Porte di lavoro».</p>
+<h3>Usare il pannello da un altro computer</h3>
+<p>È una scelta separata dalla precedente: riguarda solo il pannello.</p>
+<ol>
+<li>Sul server avvia il pannello e, in «Usare questo pannello da un altro PC», scegli una password e premi «Attiva». È diversa da quelle di MyProcessMaker, perché il pannello deve funzionare anche quando il programma è fermo.</li>
 <li>Se il firewall di Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio, non da quella pubblica. Se non lo chiede e il pannello non si apre, usa il comando scritto in fondo al riquadro.</li>
-<li>Sull'altro computer apri l'indirizzo scritto nel riquadro, per esempio <code>https://server-ufficio:8008/</code>, e scrivi la password. La prima volta il browser può avvisare che non riconosce il certificato.</li>
+<li>Sull'altro computer apri l'indirizzo scritto nel riquadro, per esempio <code>http://server-ufficio:8008/</code>, e scrivi la password.</li>
 </ol>
 <p>Dagli altri computer si fa tutto, tranne cambiare la password e disattivare l'accesso. Per installare una versione o tornare alla precedente il pannello chiede di nuovo la password. L'accesso resta attivo ogni volta che riapri il pannello sul server, e scade dopo due ore senza comandi. Dopo cinque password sbagliate quel computer deve aspettare, sempre di più a ogni errore; dal server si entra comunque. Accessi ed errori sono annotati in <code>dati/pannello/accessi.log</code>.</p>
-<p>L'ambiente di prova si avvia anche da lontano, ma si apre solo dal server.</p>
-<h3>Certificato di cifratura</h3>
-<p>Il riquadro «Certificato di cifratura» dice quale certificato si usa, fino a quando vale e per quali nomi del server.</p>
+<h3>Cifratura e certificato</h3>
+<p>All'inizio il programma e il pannello si usano senza certificato: il browser non mostra avvisi, ma password e dati passano in chiaro nella rete dell'ufficio. Nel riquadro «Cifratura e certificato» puoi scegliere «Con certificato» e tornare indietro quando vuoi.</p>
+<p>La prima volta si sceglie dal pannello aperto sul server; da lì in poi anche dal pannello usato da un altro PC. Dopo il cambio il programma si riavvia, gli indirizzi iniziano con <code>https://</code> o con <code>http://</code> e può servire accedere di nuovo. Chi apre l'indirizzo di prima, anche da una vecchia email, viene portato a quello nuovo. La scelta vale anche per il pannello usato da un altro PC. La sua password non viaggia mai in chiaro, nemmeno senza certificato; tutto il resto sì.</p>
+<p>Sotto la scelta vedi quale certificato c'è, fino a quando vale e per quali nomi del server.</p>
 <dl>
 <dt>Scarica per i PC</dt><dd>Dà il file da installare sui computer dei colleghi perché il browser non mostri più l'avviso. I passaggi sono in «Come si installa sui PC».</dd>
 <dt>Crea un certificato nuovo</dt><dd>Serve se cambiano i nomi del server o se quello attuale sta per scadere. Scrivi i nomi con cui i PC aprono il server: finiscono anche in <code>impostazioni.ini</code>.</dd>
 <dt>Carica il certificato dell'ente</dt><dd>Accetta un file .pfx con la sua password, oppure un file .crt, .cer o .pem con la chiave. Prima di usarlo controlla scadenza, chiave e tipo; se qualcosa non va resta quello attuale. Conserva anche il file originale: le copie di sicurezza non lo contengono.</dd>
 <dt>Torna a quello del programma</dt><dd>Smette di usare quello dell'ente, senza cancellarne i file.</dd>
 </dl>
-<p>Il pannello usa subito il certificato nuovo; il programma dopo un riavvio dell'ambiente effettivo. I certificati di prima non vengono cancellati.</p>
+<p>Se il collegamento è cifrato, il pannello usa subito il certificato nuovo; il programma dopo un riavvio. I certificati di prima non vengono cancellati.</p>
 <h3>Porte di lavoro</h3>
 <p>All'inizio il programma e l'ambiente di prova usano la porta 8000, il pannello la 8008. Per cambiarle avvia <code>porte.bat</code>, o <code>./porte.sh</code> su Linux, e scrivi i nuovi numeri; in un comando solo: <code>porte.bat 8000 8008</code>. Lo script rifiuta una porta già occupata e due porte uguali per programma e pannello. Il cambio vale dopo aver riavviato il programma e riaperto il pannello. Ricordati di avvisare i colleghi e di aggiornare il firewall.</p>
 <h3>La finestra del pannello</h3>

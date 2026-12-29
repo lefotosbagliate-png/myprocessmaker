@@ -22,10 +22,10 @@ CARTELLA = settings.DATI_DIR / "certificati"  # quelli caricati: fuori da «http
 
 
 def file_in_uso():
-    """Il certificato del programma, o quello del solo pannello se il programma non è cifrato."""
+    """Il certificato del programma, o quello del solo pannello se il programma non ne ha mai avuto uno."""
     if settings.CERTIFICATO:
         return Path(settings.CERTIFICATO)
-    return (settings.HTTPS_DIR if settings.HTTPS else settings.DATI_DIR / "pannello") / "certificato.crt"
+    return (settings.HTTPS_DIR if https.ha_il_suo() else settings.DATI_DIR / "pannello") / "certificato.crt"
 
 
 def _leggi(file):
@@ -94,8 +94,8 @@ def descrivi(attesi):
 
 
 def crea(attesi):
-    """Rifà il certificato del programma, o del pannello se il programma non è cifrato. Quello di prima resta accanto."""
-    if settings.HTTPS:
+    """Rifà il certificato del programma, o del pannello se il programma non ne ha mai avuto uno. Quello di prima resta accanto."""
+    if https.ha_il_suo():
         https.certificato_proprio(settings.HTTPS_DIR, https.nomi_certificato(settings.ALLOWED_HOSTS), forza=True)
     else:
         https.certificato_proprio(settings.DATI_DIR / "pannello", https.nomi_certificato([*attesi, "localhost", "127.0.0.1"]), forza=True)

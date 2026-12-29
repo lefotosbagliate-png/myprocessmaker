@@ -3,12 +3,14 @@ import secrets
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required, permission_required
+from django.core.exceptions import DisallowedHost
 from django.core.paginator import Paginator
 from django.db import DatabaseError
 from django.db.models import Q
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.defaults import bad_request
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_POST
 
@@ -378,6 +380,16 @@ def documento_word(request, pk):
     if not trovato.word:
         raise Http404(t("Questo documento c'è solo in PDF."))
     return FileResponse(trovato.word.open("rb"), as_attachment=True, filename=trovato.nome_word, content_type=TIPO_DOCX)
+
+
+def richiesta_sbagliata(request, exception):
+    """Chi apre il programma con un nome che non conosce trova scritto che cosa fare, invece di un errore senza spiegazioni."""
+    if not isinstance(exception, DisallowedHost):
+        return bad_request(request, exception)
+    nome = request.META.get("HTTP_HOST", "").rpartition(":")[0] or request.META.get("HTTP_HOST", "")
+    testo = t("Il programma è raggiungibile, ma non conosce il nome «{nome}». Sul server aggiungilo nel pannello di controllo, in «Aprire il "
+              "programma ai colleghi».", nome=nome[:100])
+    return HttpResponse(testo, status=400, content_type="text/plain; charset=utf-8")
 
 
 @require_GET

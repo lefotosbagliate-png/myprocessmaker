@@ -72,6 +72,28 @@ def locale(indirizzo):
     return "127.0.0.1" if indirizzo in ("0.0.0.0", "", "localhost") else "::1" if indirizzo == "::" else indirizzo
 
 
+def indirizzi_propri():
+    """Gli indirizzi di questo computer nella rete, prima quello che si usa di solito: con più schede o una VPN sono più di uno."""
+    trovati = []
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as presa:
+        try:
+            presa.connect(("192.0.2.1", 9))  # non manda niente: serve solo a sapere quale indirizzo si userebbe
+            trovati.append(presa.getsockname()[0])
+        except OSError:
+            pass
+    try:
+        trovati += socket.gethostbyname_ex(socket.gethostname())[2]
+    except (OSError, UnicodeError):
+        pass
+    return [i for i in dict.fromkeys(trovati) if not i.startswith(("127.", "169.254.", "0."))]
+
+
+def nomi_propri():
+    """Tutti i modi in cui un collega può scrivere l'indirizzo di questo computer."""
+    nome, dominio = socket.gethostname().lower(), os.environ.get("USERDNSDOMAIN", "").lower()
+    return [nome, f"{nome}.local", *([f"{nome}.{dominio}"] if dominio and "." not in nome else []), *indirizzi_propri()]
+
+
 def porta_occupata(indirizzo, porta, attesa=1.5):
     try:
         socket.create_connection((locale(indirizzo), porta), attesa).close()

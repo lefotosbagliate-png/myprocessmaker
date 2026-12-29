@@ -18,8 +18,8 @@ class Command(BaseCommand):
             file, chiave, _ = https.certificato_proprio(
                 settings.DATI_DIR / "pannello", https.nomi_certificato([*dati["nomi"], *dati["indirizzi"], "localhost", "127.0.0.1"]),
                 https.nomi_certificato(dati["nomi"]))
-            # Se la suite è già cifrata si usa il suo, che i colleghi forse hanno già installato.
-            pem = https.pem_del_programma() if settings.HTTPS or settings.CERTIFICATO else file.read_bytes() + chiave.read_bytes()
+            # Se la suite ne ha uno si usa quello, che i colleghi forse hanno già installato.
+            pem = https.pem_del_programma() if https.ha_il_suo() or settings.CERTIFICATO else file.read_bytes() + chiave.read_bytes()
         except (https.ErroreHttps, OSError, ValueError) as errore:
             raise CommandError(str(errore)) from errore
         self.stdout.write(json.dumps({"pem": pem.decode("ascii")}))

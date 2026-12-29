@@ -109,6 +109,29 @@ def _sostituisci(file, testo):
     os.chmod(file, modo)
 
 
+# --- cifratura
+
+def cifratura_scelta(ini, dati):
+    """Vero se si è scelta la modalità con certificato, per il programma e per il pannello. Senza una scelta non lo è nessuno dei due.
+
+    Fino alla 1.14.0 in rete lo era sempre, senza scriverlo: chi ha già un certificato resta cifrato anche dopo l'aggiornamento.
+    """
+    scritto = ini.get("server", "https", fallback="").strip().lower()
+    if not scritto:
+        return bool(ini.get("server", "certificato", fallback="").strip()) or any(
+            (Path(dati) / uno / "certificato.crt").exists() for uno in ("https", "pannello"))
+    if scritto in ("yes", "true", "on", "1", "si", "sì"):
+        return True
+    if scritto in ("no", "false", "off", "0"):
+        return False
+    raise ErroreImpostazioni(t("In {file}, nella sezione [server], «https» può valere solo yes oppure no.", file=FILE))
+
+
+def cifrato(ini, dati, in_rete):
+    """Come risponderà il programma. Se non è una scelta scritta, vale solo quando è aperto alla rete, come prima."""
+    return cifratura_scelta(ini, dati) and (in_rete or bool(ini.get("server", "https", fallback="").strip()))
+
+
 # --- porte
 
 def porta(ini, quale):

@@ -84,23 +84,23 @@ Avvia `pannello.bat` o `./pannello.sh`: è un programma a parte, funziona anche 
 - fa le copie di sicurezza e le ripristina, dopo una conferma e mettendo da parte i dati attuali;
 - installa una nuova versione del programma e torna alla precedente: vedi «Aggiornarlo».
 
-Per usarlo da un altro PC della rete:
+Per aprire MyProcessMaker ai colleghi vedi «Usarlo in rete». Per usare da un altro PC il pannello stesso, che è una scelta separata:
 
-1. Sul server, nel riquadro «Uso dagli altri computer», scegli una password di almeno 10 caratteri e premi «Attiva». È separata da quelle di
+1. Sul server, nel riquadro «Usare questo pannello da un altro PC», scegli una password di almeno 10 caratteri e premi «Attiva». È separata da quelle di
    MyProcessMaker. Senza password il pannello resta raggiungibile solo dal server.
 2. Permetti a Python di ricevere collegamenti dalla rete privata o del dominio, se Windows lo chiede. Se non lo chiede e il pannello non si
    apre, da un Prompt dei comandi aperto come amministratore scrivi:
    `netsh advfirewall firewall add rule name="Pannello MyProcessMaker" dir=in action=allow protocol=TCP localport=8008 profile=domain,private`
-3. Dall'altro PC apri l'indirizzo scritto nel riquadro, per esempio `https://server-ufficio:8008/`.
+3. Dall'altro PC apri l'indirizzo scritto nel riquadro, per esempio `http://server-ufficio:8008/`.
 
-Il collegamento è cifrato con il certificato del programma, se è già usato in rete; altrimenti con uno proprio,
-`dati/pannello/certificato.crt`, che si installa come spiegato in «Usarlo in rete». Dopo cinque password sbagliate quel PC viene bloccato per un
+Il pannello è cifrato solo se lo è il programma: la scelta è una sola, vedi «Usarlo in rete». La sua password non viaggia mai in chiaro, nemmeno
+senza certificato. Dopo cinque password sbagliate quel PC viene bloccato per un
 minuto, poi sempre più a lungo. Accessi ed errori sono in `dati/pannello/accessi.log`. Se dimentichi la password, scegline un'altra dal server.
 Non aprire questa porta verso internet.
 
 La finestra del pannello sul server deve restare aperta. Chiuderla non ferma MyProcessMaker. I messaggi restano in `pannello.log` e `avvio.log`, nella cartella dei dati.
 
-**Certificato di cifratura.** Dal pannello vedi quello in uso e la scadenza, ne crei uno nuovo, carichi quello dell'ente (`.pfx`, oppure `.crt`,
+**Cifratura e certificato.** Dal pannello scegli se il programma si usa con o senza certificato: vedi «Usarlo in rete». Del certificato vedi quello in uso e la scadenza, ne crei uno nuovo, carichi quello dell'ente (`.pfx`, oppure `.crt`,
 `.cer` o `.pem` con la chiave) e scarichi il file da installare sui PC. Il pannello lo usa subito, il programma dopo un riavvio. I certificati
 caricati stanno in `dati/certificati`, non nelle copie di sicurezza: conserva il file originale.
 
@@ -141,15 +141,31 @@ cella, una riga di testo per voce; i loro totali sono campi a parte.
 
 ## Usarlo in rete
 
-1. Copia `impostazioni.esempio.ini` in `impostazioni.ini`. Scrivi `indirizzo = 0.0.0.0` e in `nomi` i nomi o gli indirizzi del server.
-2. Riavvia: il collegamento è cifrato (HTTPS). I colleghi aprono `https://nome-del-server:8000/`.
-3. Se Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio, non da quella pubblica.
+1. Sul server avvia `pannello.bat` o `./pannello.sh`. In «Aprire il programma ai colleghi» scegli «Tutta la rete dell'ufficio»: nome e indirizzo
+   del server sono già proposti. Premi «Salva».
+2. Il pannello riavvia il programma e mostra l'indirizzo da dare ai colleghi, per esempio `http://nome-del-server:8000/`.
+3. Se Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio, non da quella pubblica. Se non lo chiede e
+   dai PC non si apre, usa il comando per il firewall scritto in fondo al riquadro.
 
-**Certificato.** Se l'ente ne ha uno per il server, indicalo in `certificato`: è la scelta migliore, perché i browser lo riconoscono subito.
+Il pannello prova da solo ogni indirizzo e scrive quali rispondono. Scrivi l'indirizzo per intero, con `http://` e la porta.
+
+La scelta vale anche per l'ambiente di prova, pure se lo avvii con `prova.bat`: stessi nomi e stesso certificato, dati sempre separati. In alto in ogni
+pagina c'è scritto «Ambiente di prova». In rete ci entra chiunque, perché la password è scritta nella pagina di accesso: non metterci dati veri.
+
+Si può fare anche a mano: in `impostazioni.ini`, nella sezione `[server]`, scrivi `indirizzo = 0.0.0.0` e in `nomi` i nomi o gli indirizzi del
+server, poi riavvia. Se il file non c'è, copia `impostazioni.esempio.ini`.
+
+**Cifratura.** All'inizio il programma e il pannello si usano senza certificato: il browser non mostra avvisi, ma password e dati passano in chiaro nella rete.
+Per cifrare il collegamento scegli «Con certificato» nel pannello, in «Cifratura e certificato»: la prima volta dal server, poi anche dal pannello
+usato da un altro PC. Il programma si riavvia, gli indirizzi iniziano con `https://` e può servire accedere di nuovo; chi apre quello di prima viene
+portato a quello nuovo. Allo stesso modo si torna senza certificato. In `impostazioni.ini` corrisponde a `https = yes` o `https = no`.
+Chi usava già il collegamento cifrato con la 1.14.0 o una versione precedente resta cifrato finché non sceglie diversamente.
+
+**Certificato.** Se l'ente ne ha uno per il server, caricalo dal pannello: è la scelta migliore, perché i browser lo riconoscono subito.
 Altrimenti il programma ne crea uno, `dati/https/certificato.crt`, che dura cinque anni. Finché non lo installi sui computer dei colleghi il
 browser mostra un avviso. Per installarlo in Windows apri il file, scegli «Installa certificato», «Computer locale» e l'archivio «Autorità di
 certificazione radice attendibili»; chi gestisce il dominio può distribuirlo a tutti con i criteri di gruppo. Non copiare mai `chiave.pem`.
-Se cambi i `nomi` il programma crea un certificato nuovo, da installare di nuovo.
+Se cambi i `nomi` il programma cifrato crea un certificato nuovo, da installare di nuovo.
 
 La cartella del programma contiene dati e chiavi: sul server lasciala aprire solo a chi lo amministra.
 Per PostgreSQL vedi la sezione `[database]` dello stesso file.

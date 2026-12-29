@@ -1,5 +1,7 @@
 import base64
+import contextlib
 import copy
+import hashlib
 import http.client
 import json
 import os
@@ -33,7 +35,7 @@ from lxml import etree
 from docx import Document
 from PIL import Image
 
-from . import aggiornamento, aiuto, backup, cruscotto, esempi, formule, https, in_funzione, motore, posta, prospetti, scambio
+from . import aggiornamento, aiuto, backup, cruscotto, esempi, formule, https, impostazioni, in_funzione, motore, posta, prospetti, scambio
 from .definizione import TIPI_CAMPO, DefinizioneNonValida, esamina
 from .formati import ValoreTabella, leggi_importo, leggi_tabella, scrivi_importo
 from .management.commands import dati_prova, prepara
@@ -2111,6 +2113,21 @@ class HttpsTest(SimpleTestCase):
         self.addCleanup(server.stop)
         threading.Thread(target=server.serve, daemon=True).start()
         indirizzo = server.bind_addr[:2]
+        # Lo stesso programma dopo aver tolto la cifratura: risponde in chiaro e rimanda chi apre ancora https.
+        in_chiaro = https.crea_server(applicazione, None, https.contesto_di_prima())
+        self.addCleanup(in_chiaro.stop)
+        threading.Thread(target=in_chiaro.serve, daemon=True).start()
+        fidato = ssl.create_default_context(cafile=str(self.cartella / "https/certificato.crt"))
+        for percorso, atteso in (("/", "/?senza-https"), ("/richieste/?a=1", "/richieste/?a=1&senza-https")):
+            with socket.create_connection(in_chiaro.bind_addr[:2], 3) as presa, fidato.wrap_socket(presa, server_hostname="server-ufficio") as c:
+                c.sendall(f"GET {percorso} HTTP/1.1\r\nHost: server-ufficio:8000\r\n\r\n".encode())
+                risposta = c.recv(4096)
+            self.assertIn(f"Location: http://server-ufficio:8000{atteso}\r\n".encode(), risposta)
+            self.assertTrue(risposta.startswith(b"HTTP/1.1 302"))  # non definitivo: la cifratura può tornare
+        with socket.create_connection(in_chiaro.bind_addr[:2], 3) as presa:
+            presa.sendall(b"GET / HTTP/1.1\r\nHost: a\r\n\r\nGET / HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n")
+            self.assertEqual(b"".join(iter(lambda: presa.recv(4096), b"")).count(b"HTTP/1.1 200"), 2)
+
         muto = socket.create_connection(indirizzo)  # si collega e tace: non deve fermare gli altri
         self.addCleanup(muto.close)
         for inizio in (b"", b"\x16", b"\x16\x03\x01\x00\x05abcde", b"\x00"):  # collegamenti interrotti o senza senso
@@ -2320,6 +2337,7 @@ class AggiornaProgrammaTest(SimpleTestCase):
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.porta = s.getsockname()[1]
+        self.gia_date = {self.porta}
         self.copia_programma(self.qui)
         (self.qui / "impostazioni.ini").write_text(f"[server]\nporta = {self.porta}\n")
 
@@ -2372,9 +2390,14 @@ class AggiornaProgrammaTest(SimpleTestCase):
         return re.search(r'^VERSIONE = "(.*)"', (self.qui / "processi" / "versione.py").read_text(encoding="utf-8"), re.MULTILINE)[1]
 
     def altra_porta(self):
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            return s.getsockname()[1]
+        """Una porta libera, mai la stessa due volte: il sistema può proporre di nuovo quella di prima."""
+        while True:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                porta = s.getsockname()[1]
+            if porta not in self.gia_date:
+                self.gia_date.add(porta)
+                return porta
 
     def certificato_ente(self):
         """Un .pfx per il server e uno per una persona, in base64, e il certificato del primo."""
@@ -2410,6 +2433,21 @@ class AggiornaProgrammaTest(SimpleTestCase):
         self.assertIn("restano quelle", self.esegui("porte.py", *porte))
         leggi = "import os, sys; os.environ['MPM_PROVA'] = sys.argv[1]; from config import settings; print(settings.PORTA, settings.INDIRIZZO)"
         self.assertEqual([self.esegui("-c", leggi, p).split()[0] for p in "01"], [str(porte[0]), str(porte[2])])
+
+    def test_impostazioni_ambiente_di_prova(self):
+        """Si apre dalla rete come l'ambiente effettivo, ma non ne usa mai archivio, copie e collegamento delle email."""
+        (self.qui / "impostazioni.ini").write_text(
+            "[server]\nindirizzo = 0.0.0.0\nporta = 8000\nnomi = srv, 10.1.2.3\nhttps = yes\ncollegamento = https://vero.ente.it\ncertificato = ente.pfx\n"
+            "password_certificato = segreta\n[prova]\nporta = 8010\n[backup]\ncartella = altrove\n[database]\ntipo = postgresql\nnome = vero\nutente = vero\n",
+            encoding="utf-8")
+        leggi = ("import json, os, sys; os.environ['MPM_PROVA'] = sys.argv[1]; from config import settings as s; print(json.dumps([str(x) for x in ("
+                 "s.INDIRIZZO, s.ALLOWED_HOSTS[2:], s.HTTPS, s.CERTIFICATO, s.PASSWORD_CERTIFICATO, s.HTTPS_DIR, s.PORTA, s.COLLEGAMENTO, s.BACKUP_DIR, s.DATI_DIR,"
+                 " s.DATABASES['default']['ENGINE'], s.SESSION_COOKIE_NAME, s.CSRF_COOKIE_NAME)]))")
+        effettivo, prova = (json.loads(self.esegui("-c", leggi, p)) for p in "01")
+        self.assertEqual(effettivo[:6], prova[:6])
+        self.assertEqual(prova[:3], ["0.0.0.0", "['srv', '10.1.2.3']", "True"])
+        self.assertEqual(prova[6:11], ["8010", "https://srv:8010", str(self.qui / "backup"), str(self.qui / "dati-prova"), "django.db.backends.sqlite3"])
+        self.assertFalse(set(effettivo[6:]) & set(prova[6:]))
 
     def test_aggiorna_dal_pannello(self):
         """Il pannello vero, in un processo a parte: aggiorna anche sé stesso e chi lo sta usando resta collegato."""
@@ -2524,12 +2562,18 @@ class AggiornaProgrammaTest(SimpleTestCase):
         self.esegui("manage.py", "backup")
         return max((self.qui / "backup").glob("*.zip")).read_bytes()
 
+    @staticmethod
+    def solleva(errore):
+        raise errore
+
     def test_pannello(self):
         import aggiorna
         import pannello
         for modulo, valori in ((aggiorna, {"CARTELLA": self.qui}), (pannello, {
                 "CARTELLA": self.qui, "PYTHON": Path(sys.executable), "MIO": self.qui / "dati" / "pannello.json",
                 "RETE": self.qui / "dati" / "pannello"})):
+            if modulo is pannello:  # nelle prove «un altro PC» è chi si collega da 127.0.0.2
+                valori["di_casa"] = lambda presa, chi: chi[0].startswith("127.") and chi[0] != "127.0.0.2"
             sostituti = mock.patch.multiple(modulo, **valori)
             sostituti.start()
             self.addCleanup(sostituti.stop)
@@ -2543,15 +2587,21 @@ class AggiornaProgrammaTest(SimpleTestCase):
         self.assertEqual((server.server.server_address, server.problema), (("127.0.0.1", sua), ""))
         self.assertEqual(in_funzione.pannello_aperto(self.qui)["porta"], sua)
 
-        def chiama(percorso, dati=None, rete=None, **intestazioni):
-            if rete:
-                tls = ssl._create_unverified_context()
-                collegamento = http.client.HTTPSConnection("127.0.0.1", rete, timeout=60, context=tls)
+        def chiama(percorso, dati=None, rete=None, cifrato=None, firmata=True, **intestazioni):
+            da = {"timeout": 60, "source_address": ("127.0.0.2", 0) if rete else None}
+            if rete and (server.server.cifrato if cifrato is None else cifrato):
+                collegamento = http.client.HTTPSConnection("127.0.0.1", rete, context=ssl._create_unverified_context(), **da)
             else:
-                collegamento = http.client.HTTPConnection("127.0.0.1", sua, timeout=60)
+                collegamento = http.client.HTTPConnection("127.0.0.1", sua, **da)
+            metodo, corpo = "GET" if dati is None else "POST", None if dati is None else json.dumps(dati)
+            nome, _, chiave = intestazioni.get("X-Firma", server.firma).partition(" ")
+            if chiave and firmata:  # come fa la pagina: ogni richiesta ha la sua firma
+                numero = os.urandom(8).hex()
+                testo = f"{metodo} {percorso} {numero} {hashlib.sha256((corpo or '').encode()).hexdigest()}"
+                nome = f"{nome}:{numero}:{pannello.firma_di(chiave.encode(), testo)}"
+            chiama.ultima = nome
             try:
-                collegamento.request("GET" if dati is None else "POST", percorso, None if dati is None else json.dumps(dati),
-                                     {"X-Firma": server.firma, **intestazioni})
+                collegamento.request(metodo, percorso, corpo, {**intestazioni, "X-Firma": nome})
                 risposta = collegamento.getresponse()
                 return risposta.status, risposta.read().decode()
             finally:
@@ -2609,20 +2659,40 @@ class AggiornaProgrammaTest(SimpleTestCase):
         self.assertEqual(self.sql("SELECT * FROM processi_elenco"), [])
         self.assertEqual(len(list((self.qui / "dati").glob("prima-del-ripristino-*/archivio.sqlite3"))), 1)
 
-        # Dagli altri computer: solo dopo aver scelto una password, e solo con quella.
+        # Dagli altri computer: solo dopo aver scelto una password, e solo con quella. Senza certificato, come il programma.
         rete = sua
+
+        def entra_con(password):
+            """Come la pagina: la password non parte, si risponde a una domanda."""
+            domanda = json.loads(chiama("/domanda", rete=rete, **{"X-Firma": ""})[1])
+            chiave = pannello.impronta(password, domanda["sale"]).encode()
+            dati = {"domanda": domanda["domanda"], "risposta": pannello.firma_di(chiave, f"entra {domanda['domanda']}")}
+            stato, corpo = chiama("/accedi", dati, rete=rete, **{"X-Firma": ""})
+            entra_con.dati = dati
+            return stato, f"{json.loads(corpo)['nome']} {pannello.firma_di(chiave, 'sessione ' + domanda['domanda'])}" if stato == 200 else corpo
         for password in ("", "corta", "aaaaaaaaaaaa", dati_prova.PASSWORD):
             self.assertEqual(chiama("/rete", {"password": password})[0], 409)
         self.assertRaises(OSError, chiama, "/", rete=rete)
         lavora("rete", password="Quercia-lago-42")
         self.assertEqual(server.server.server_address, ("0.0.0.0", sua))
         self.assertNotIn("Quercia", (self.qui / "dati" / "pannello" / "rete.json").read_text())
+        self.assertFalse(server.server.cifrato)
+        self.assertFalse((self.qui / "dati" / "pannello" / "certificato.crt").exists())
         self.assertIn('data-dove="rete"', chiama("/", rete=rete)[1])
+        self.assertIn('data-dove="server"', chiama("/")[1])
         self.assertNotIn(server.firma, chiama("/", rete=rete)[1])
         for firma in ("", server.firma):  # quella locale non vale dalla rete
             self.assertEqual(chiama("/stato", rete=rete, **{"X-Firma": firma})[0], 401)
             self.assertEqual(chiama("/ferma", {"ambiente": "effettivo"}, rete=rete, **{"X-Firma": firma})[0], 401)
-        entra = json.loads(chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[1])["firma"]
+        entra = entra_con("Quercia-lago-42")[1]
+        self.assertIn("riprova", chiama("/accedi", entra_con.dati, rete=rete)[1])  # la stessa risposta non vale due volte
+        self.assertEqual(chiama("/controlla", {}, rete=rete, **{"X-Firma": entra})[0], 200)
+        while server.lavori.occupato.locked():
+            time.sleep(0.1)
+        vista = chiama.ultima  # chi ascolta la rete non può ripetere un comando, né usare quella firma per un altro
+        self.assertEqual(chiama("/controlla", {}, rete=rete, firmata=False, **{"X-Firma": vista})[0], 401)
+        numero, firma = "ab", vista.rpartition(":")[2]
+        self.assertEqual(chiama("/ferma", {"ambiente": "effettivo"}, rete=rete, **{"X-Firma": f"{vista.split(':')[0]}:{numero}:{firma}"})[0], 401)
         self.assertIsNone(json.loads(chiama("/stato", rete=rete, **{"X-Firma": entra})[1])["rete"])
         self.assertEqual(chiama("/disattiva", {}, rete=rete, **{"X-Firma": entra})[0], 409)
         self.assertEqual(chiama("/stato", **{"X-Firma": entra})[0], 403)
@@ -2630,20 +2700,125 @@ class AggiornaProgrammaTest(SimpleTestCase):
         while json.loads(chiama("/stato", rete=rete, **{"X-Firma": entra})[1])["lavoro"]["esito"] is None:
             time.sleep(0.1)
         self.assertEqual(server.lavori.ultimo["esito"], "riuscito")
-        self.assertIn(", da 127.0.0.1", (self.qui / "dati" / "pannello.log").read_text(encoding="utf-8"))
+        self.assertIn(", da 127.0.0.2", (self.qui / "dati" / "pannello.log").read_text(encoding="utf-8"))
         with socket.create_connection(("127.0.0.1", rete)) as muto:
             self.assertEqual(chiama("/", rete=rete)[0], 200)  # chi si collega e tace non ferma gli altri
             muto.close()
-        self.assertEqual(chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[0], 200)
+        self.assertEqual(entra_con("Quercia-lago-42")[0], 200)
+        self.assertIn("ricarica", chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[1])  # pagina rimasta aperta da prima
         for tentativo in range(6):
-            risposta = chiama("/accedi", {"password": f"sbagliata-{tentativo}"}, rete=rete)[1]
+            risposta = entra_con(f"sbagliata-{tentativo}")[1]
         self.assertIn("Troppi tentativi", risposta)
-        self.assertIn("Troppi tentativi", chiama("/accedi", {"password": "Quercia-lago-42"}, rete=rete)[1])  # nemmeno quella giusta
+        self.assertIn("Troppi tentativi", entra_con("Quercia-lago-42")[1])  # nemmeno quella giusta
         self.assertEqual(chiama("/esci", {}, rete=rete, **{"X-Firma": entra})[0], 200)
         self.assertEqual(chiama("/stato", rete=rete, **{"X-Firma": entra})[0], 401)
+        # Chi può aprire il programma: indirizzo e nomi in impostazioni.ini, con il resto del file com'era.
+        def apertura(esito="riuscito", **dati):
+            return lavora("apertura", esito, **{"aperto": True, "nomi": "server-ufficio, 10.1.2.3", "riavvia": True, **dati})[0]
+
+        def vista():
+            return json.loads(chiama("/stato")[1])
+        ini = self.qui / "impostazioni.ini"
+        prima, computer = ini.read_text(encoding="utf-8"), vista()["apertura"]
+        self.assertEqual((computer["aperto"], computer["indirizzi"], computer["nomi"]), (False, [], computer["computer"]))
+        for nomi in ("", "https://server", "server:8000", "10.1.2.300", "localhost", "127.0.0.1, server"):
+            self.assertEqual(chiama("/apertura", {"aperto": True, "nomi": nomi, "riavvia": True})[0], 409, nomi)
+        self.assertEqual(ini.read_text(encoding="utf-8"), prima)
+        self.assertIn(f"http://server-ufficio:{self.porta}/", apertura(riavvia=False))
+        self.assertIn("Le impostazioni di rete sono cambiate", vista()["ambienti"]["effettivo"]["riavviare"])
+        self.assertEqual(ini.read_text(encoding="utf-8").replace("indirizzo = 0.0.0.0\n", "").replace("nomi = server-ufficio, 10.1.2.3\n", ""), prima)
+        self.assertIn("erano già queste", apertura())
+        self.assertEqual(vista()["ambienti"]["effettivo"]["riavviare"], "")
+        info = in_funzione.leggi(self.qui / "dati")
+        self.assertEqual((info["indirizzo"], info["https"], info["nomi"]), ("0.0.0.0", False, ["server-ufficio", "10.1.2.3"]))
+        prove = server.lavori.controlli["prove_programma"]
+        propri = in_funzione.indirizzi_propri()
+        self.assertEqual([p[1] for p in prove], ["attenzione", "attenzione"] + ["bene"] * len(propri), prove)
+        self.assertEqual({p[1] for p in server.lavori.controlli["prove_pannello"] if propri and propri[0] in p[0]}, {"bene"} if propri else set())
+        for nome, stato in ((socket.gethostname().lower(), 302), ("mai-sentito", 400)):  # i nomi del computer valgono anche se non sono scritti
+            with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.porta, timeout=30)) as c:
+                c.request("GET", "/", headers={"Host": f"{nome}:{self.porta}"})
+                risposta = c.getresponse()
+                self.assertEqual(risposta.status, stato)
+                if stato == 400:
+                    self.assertIn("non conosce il nome «mai-sentito»", risposta.read().decode())
+        self.assertFalse((self.qui / "dati" / "https").exists())  # senza certificato finché non lo si sceglie
+
+        # Con o senza certificato: la prima volta solo dal server, poi anche dalla rete.
+        def entrato():
+            server.guardia.falliti.clear()
+            return entra_con("Quercia-lago-42")[1]
+
+        def in_corso():
+            in_funz = in_funzione.leggi(self.qui / "dati")
+            return in_funz["https"], in_funz["collegamento"], "https = " + ("yes" if in_funz["https"] else "no") in ini.read_text(encoding="utf-8")
+        entra = entrato()
+        self.assertFalse(json.loads(chiama("/stato", rete=rete, **{"X-Firma": entra})[1])["cifratura_da_qui"])
+        self.assertIn("La prima volta", chiama("/cifratura", {"attiva": True, "riavvia": True}, rete=rete, **{"X-Firma": entra})[1])
+        impostazioni.cambia(self.qui, {("server", "collegamento"): f"http://server-ufficio:{self.porta}"})
+        self.assertIn(f"https://server-ufficio:{self.porta}/", lavora("cifratura", attiva=True, riavvia=True)[0])
+        self.assertEqual(in_corso(), (True, f"https://server-ufficio:{self.porta}", True))
+        certificato_in_uso = ssl.get_server_certificate(("127.0.0.1", self.porta))
+        self.assertEqual(certificato_in_uso, ssl.get_server_certificate(("127.0.0.1", sua)))  # uno solo sui PC
+        self.assertEqual(json.loads(chiama("/stato", rete=rete, cifrato=False, **{"X-Firma": entra})[1])["vai"], "https")  # la pagina aperta
+        self.assertEqual(chiama("/", rete=rete, cifrato=False)[0], 302)
         with mock.patch.object(pannello, "PYTHON", self.qui / "manca"):  # senza librerie resta il certificato già pronto
             server.riapri()
         self.assertEqual(chiama("/", rete=rete)[0], 200)
+        server.riapri()
+        for attiva in (False, True, False):
+            self.assertEqual(chiama("/cifratura", {"attiva": attiva, "riavvia": True}, rete=rete, **{"X-Firma": entra}), (200, "{}"))
+            while server.lavori.ultimo["esito"] is None:
+                time.sleep(0.1)
+            self.assertEqual((server.lavori.ultimo["esito"], *in_corso()),
+                             ("riuscito", attiva, f"http{'s' * attiva}://server-ufficio:{self.porta}", True))
+            for porta in (self.porta, sua):  # lo stesso anche per chi viene rimandato dall'indirizzo di prima
+                self.assertEqual(ssl.get_server_certificate(("127.0.0.1", porta)), certificato_in_uso)
+            self.assertEqual(server.server.cifrato, attiva)
+            self.assertEqual([chiama("/", rete=rete, cifrato=c)[0] for c in (attiva, not attiva)], [200, 302])
+        server.riapri()  # riaprendo il pannello, la scelta resta
+        self.assertEqual([chiama("/", rete=rete, cifrato=c)[0] for c in (False, True)], [200, 302])
+        impostazioni.cambia(self.qui, {("server", "collegamento"): ""})
+
+        # L'ambiente di prova segue le stesse scelte, su una porta sua, e si riavvia insieme all'altro.
+        di_prova = self.altra_porta()
+        impostazioni.cambia(self.qui, {("prova", "porta"): str(di_prova)})
+        self.addCleanup(lambda: pannello.risponde("prova") and server.lavori.ferma("prova"))
+        shutil.copytree(settings.BASE_DIR / "processi" / "caratteri", self.qui / "processi" / "caratteri")  # servono ai documenti di esempio
+        lavora("avvia", ambiente="prova")
+
+        def da_fuori(porta, tls=False):
+            with contextlib.closing((http.client.HTTPSConnection if tls else http.client.HTTPConnection)(
+                    "127.0.0.1", porta, timeout=30, **({"context": ssl._create_unverified_context()} if tls else {}))) as c:
+                c.request("GET", "/accesso/", headers={"Host": f"server-ufficio:{porta}"})
+                return (r := c.getresponse()).status, "Ambiente di prova" in r.read().decode()
+        self.assertEqual([da_fuori(self.porta), da_fuori(di_prova)], [(200, False), (200, True)])
+        self.assertEqual({(i["indirizzo"], i["prova"]) for i in vista()["apertura"]["indirizzi"]},
+                         {(f"http://{n}:{p}/", p == di_prova) for n in ("server-ufficio", "10.1.2.3") for p in (self.porta, di_prova)})
+        self.assertEqual(len(server.lavori.controlli["prove_programma"]), 2 * (2 + len(propri)))
+        lavora("cifratura", attiva=True, riavvia=True)
+        self.assertEqual([da_fuori(self.porta, True), da_fuori(di_prova, True)], [(200, False), (200, True)])
+        self.assertEqual(ssl.get_server_certificate(("127.0.0.1", di_prova)), certificato_in_uso)
+        vero, scritto = server.lavori.riavvia, ini.read_text(encoding="utf-8")
+
+        def non_parte(quale):
+            if quale == "prova" and "indirizzo = 127" in ini.read_text(encoding="utf-8"):
+                server.lavori.ferma(quale)
+                raise pannello.Errore("non parte")
+            vero(quale)
+        with mock.patch.object(server.lavori, "riavvia", side_effect=non_parte):  # il primo è già ripartito: torna indietro anche lui
+            apertura("fallito", aperto=False)
+        self.assertEqual(ini.read_text(encoding="utf-8"), scritto)
+        self.assertEqual([info["indirizzo"] for info in pannello.avviati().values()], ["0.0.0.0"] * 2)
+        lavora("cifratura", attiva=False, riavvia=True)
+        lavora("ferma", ambiente="prova")
+        aperto = ini.read_text(encoding="utf-8")
+        with mock.patch.object(server.lavori, "riavvia", side_effect=lambda quale: (server.lavori.ferma(quale), self.solleva(pannello.Errore("non parte")))):
+            self.assertIn("Rimetto le impostazioni di prima", apertura("fallito", nomi="altro"))
+        self.assertEqual((ini.read_text(encoding="utf-8"), vista()["ambienti"]["effettivo"]["stato"]), (aperto, "avviato"))
+        self.assertIn("solo da questo computer", apertura(aperto=False))
+        self.assertEqual(ini.read_text(encoding="utf-8"), aperto.replace("0.0.0.0", "127.0.0.1"))  # i nomi restano, per la prossima volta
+        self.assertEqual(in_funzione.leggi(self.qui / "dati")["indirizzo"], "127.0.0.1")
 
         # Certificati: quello dell'ente, uno sbagliato, il ritorno al nostro e uno nuovo.
         def certificato(**dati):

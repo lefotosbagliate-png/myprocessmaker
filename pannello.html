@@ -34,11 +34,14 @@ button:disabled { opacity: .5; cursor: default; } .piccolo { padding: .25rem .65
 .icona { width: 1.35rem; height: 1.35rem; border-radius: 50%; display: grid; place-items: center; font-size: .8rem; font-weight: 700; margin-top: .08rem; background: var(--linea); }
 .icona.bene { background: var(--bene-fondo); color: var(--bene); } .icona.attenzione { background: var(--attesa-fondo); color: var(--attesa); } .icona.errore { background: var(--errore-fondo); color: var(--errore); }
 .avviso { border-radius: 6px; padding: .75rem 1rem; background: var(--errore-fondo); color: var(--errore); overflow-wrap: anywhere; }
-p.nota { border-radius: 6px; padding: .75rem 1rem; background: var(--attesa-fondo); color: var(--attesa); overflow-wrap: anywhere; }
+p.nota { white-space: pre-line; border-radius: 6px; padding: .75rem 1rem; background: var(--attesa-fondo); color: var(--attesa); overflow-wrap: anywhere; }
 .lavoro { border-left: 4px solid var(--accento); } .lavoro.riuscito { border-left-color: var(--bene); } .lavoro.fallito { border-left-color: var(--errore); }
 pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.5 ui-monospace, Consolas, monospace; max-height: 14rem; overflow: auto; }
 .copie { list-style: none; margin: 0; padding: 0; max-height: 19rem; overflow: auto; } .copie li { padding: .6rem 0; border-top: 1px solid var(--linea); }
 .copie li > div { min-width: 0; flex: 1 1 12rem; } section.copie-parte { display: grid; gap: .6rem; border-top: 1px solid var(--linea); padding-top: 1rem; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: .6rem; } legend { padding: 0; margin-bottom: .4rem; font-size: .9rem; font-weight: 600; }
+.scelta { display: flex; gap: .6rem; align-items: start; font-size: 1rem; } .scelta input { width: 1.1rem; height: 1.1rem; margin: .2rem 0 0; flex: none; accent-color: var(--accento); }
+.scelta small { display: block; font-size: .9rem; font-weight: 400; color: var(--tenue); } #apertura form, #cifratura { max-width: 40rem; gap: 1rem; } .nomi { display: grid; gap: .4rem; padding-left: 1.7rem; }
 form { display: grid; gap: .6rem; } label { display: grid; gap: .2rem; font-size: .9rem; font-weight: 600; }
 input, select { font: inherit; font-weight: 400; padding: .45rem .6rem; border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--testo); width: 100%; }
 summary { cursor: pointer; color: var(--accento); font-size: .9rem; } details form { margin-top: .6rem; }
@@ -58,6 +61,21 @@ a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 <p class="avviso" id="avviso" role="alert" hidden></p>
 <section class="foglio lavoro" id="lavoro" aria-live="polite" hidden><div class="riga"><h2></h2><span class="tenue"></span></div><pre tabindex="0" aria-label="Messaggi dell'operazione"></pre></section>
 <section class="ambienti" id="ambienti"></section>
+<section class="foglio" id="apertura"><div class="riga"><h2>Aprire il programma ai colleghi</h2><span class="segno"></span></div>
+<p class="tenue descrizione"></p><ul class="indirizzi" hidden></ul><p class="nota" hidden></p>
+<p class="avviso fermo" hidden></p><div class="prove" hidden><p class="tenue">Prova fatta dal server su ogni indirizzo:</p><ul class="voci"></ul></div>
+<p class="tenue modo" hidden></p>
+<form><fieldset><legend>Chi può aprire MyProcessMaker</legend>
+<label class="scelta"><input type="radio" name="chi" value="no"><span>Solo questo computer<small>Per chi lavora sul server.</small></span></label>
+<label class="scelta"><input type="radio" name="chi" value="si"><span>Tutta la rete dell'ufficio<small>Vale per l'ambiente effettivo e per quello di prova.</small></span></label></fieldset>
+<div class="nomi"><label>Nomi e indirizzi con cui i PC aprono il server, separati da virgole<input name="nomi" autocomplete="off" spellcheck="false" placeholder="server-ufficio, 192.168.1.10"></label>
+<p class="tenue"><span class="computer"></span> <button type="button" class="secondario piccolo">Usa questi</button></p></div>
+<label class="scelta subito"><input type="checkbox" name="riavvia" checked><span>Riavvia subito il programma<small>Senza riavvio la scelta non vale ancora.</small></span></label>
+<div><button>Salva</button></div></form>
+<details><summary>Se dai PC dei colleghi non si apre</summary><p class="tenue">Quasi sempre è il firewall del server. Su Windows apri il Prompt dei comandi come amministratore e scrivi:</p><pre class="firewall"></pre>
+<p class="tenue">Se il firewall non c'entra, dal PC del collega apri PowerShell e scrivi:</p><pre class="da-fuori"></pre>
+<p class="tenue">Se risponde «TcpTestSucceeded : False», il PC non arriva al server: controlla antivirus, VPN e che i due computer siano nella stessa rete. Se risponde «True» ma il browser non apre la pagina, di solito è un proxy: va escluso l'indirizzo del server.</p>
+<p class="tenue">Scrivi sempre l'indirizzo per intero, con http:// o https:// e la porta. Se l'indirizzo del server cambia ogni tanto, usa il nome oppure chiedi a chi gestisce la rete un indirizzo fisso.</p></details></section>
 <section class="foglio" id="versione"><div class="riga"><h2>Aggiornamento</h2><span class="segno">Versione %VERSIONE%</span></div>
 <form id="aggiorna"><label>Zip della nuova versione<input name="zip" type="file" accept=".zip"></label>
 <p class="tenue esame" role="status">Dopo averlo scelto vedi che cosa cambia, poi decidi se installarlo. Usa solo lo zip ricevuto da chi distribuisce il programma.</p>
@@ -68,7 +86,14 @@ a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 <div><button class="secondario piccolo">Torna indietro…</button></div></div></details></section>
 <section class="foglio" id="programma"><div class="riga"><h2>Programma</h2><button class="secondario piccolo" id="installa">Installa le librerie</button></div><ul class="voci"></ul>
 <div class="riga stretti" id="lingua" hidden><label>Lingua predefinita del programma<select></select></label></div><p class="tenue" id="nota-lingua" hidden>Vale per questo pannello, per la pagina di accesso, per documenti ed email e per chi non ha scelto la sua. Ognuno può cambiarla per sé dal menu in alto nel programma.</p><p class="tenue" id="ora"></p></section>
-<section class="foglio" id="certificato"><div class="riga"><h2>Certificato di cifratura</h2><span class="segno"></span></div>
+<section class="foglio" id="certificato"><div class="riga"><h2>Cifratura e certificato</h2><span class="segno"></span></div>
+<form id="cifratura"><fieldset><legend>Come si collegano i PC al programma e a questo pannello</legend>
+<label class="scelta"><input type="radio" name="modo" value="no"><span>Senza certificato<small>Il browser non mostra avvisi. Password e dati passano in chiaro nella rete dell'ufficio.</small></span></label>
+<label class="scelta"><input type="radio" name="modo" value="si"><span>Con certificato<small>Il collegamento è cifrato. Il certificato va installato sui PC, altrimenti il browser mostra un avviso.</small></span></label></fieldset>
+<label class="scelta subito"><input type="checkbox" name="riavvia" checked><span>Riavvia subito il programma<small>Senza riavvio la scelta non vale ancora.</small></span></label>
+<p class="nota prima" hidden>La prima volta questa scelta si fa dal pannello aperto sul server. Poi si può cambiare anche da qui.</p>
+<div><button>Salva</button></div></form>
+<h3>Certificato</h3>
 <p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="voci"></ul>
 <div class="azioni"><button class="secondario piccolo" id="scarica">Scarica per i PC</button><button class="secondario piccolo" id="del-programma">Torna a quello del programma</button></div>
 <details><summary>Crea un certificato nuovo</summary><form class="stretti" id="crea"><p class="tenue">Serve se cambiano i nomi del server o se quello attuale sta per scadere. Poi va installato di nuovo sui PC.</p>
@@ -77,8 +102,8 @@ a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 <label>Certificato<input name="certificato" type="file" required accept=".pfx,.p12,.crt,.cer,.pem"></label><label>Chiave, se è in un file a parte<input name="chiave" type="file" accept=".key,.pem"></label>
 <label>Password, se c'è<input name="password" type="password" autocomplete="new-password"></label><div><button class="secondario piccolo">Controlla e carica</button></div></form></details>
 <details><summary>Come si installa sui PC</summary><p class="tenue">Scarica il file e aprilo sul PC. Scegli «Installa certificato», «Computer locale» e l'archivio «Autorità di certificazione radice attendibili», poi riapri il browser. Chi gestisce il dominio può distribuirlo a tutti con i criteri di gruppo.</p></details></section>
-<section class="foglio" id="rete" hidden><div class="riga"><h2>Uso dagli altri computer</h2><span class="segno"></span></div>
-<p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="indirizzi" hidden></ul><p class="tenue sbagliati" hidden></p>
+<section class="foglio" id="rete" hidden><div class="riga"><h2>Usare questo pannello da un altro PC</h2><span class="segno"></span></div>
+<p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="indirizzi" hidden></ul><div class="prove" hidden><p class="tenue">Prova fatta dal server su ogni indirizzo:</p><ul class="voci"></ul></div><p class="tenue sbagliati" hidden></p>
 <div class="azioni"><button class="secondario piccolo" data-rete="cambia">Cambia password</button><button class="secondario piccolo" data-rete="disattiva">Disattiva</button></div>
 <form class="stretti" hidden><label>Password del pannello, almeno 10 caratteri<input name="password" type="password" autocomplete="new-password"></label>
 <label>Ripeti la password<input name="ripeti" type="password" autocomplete="new-password"></label>
@@ -132,9 +157,72 @@ let stato = null, visti = "", attesa, inCorso = false;
 function crea(tipo, testo, classe) { const e = document.createElement(tipo); if (testo) e.textContent = testo; if (classe) e.className = classe; return e; }
 function avviso(testo) { $("#avviso").textContent = testo; $("#avviso").hidden = !testo; }
 
+// Dalla rete la password non viaggia mai, nemmeno senza certificato: si risponde a una domanda che vale una volta, e ogni richiesta è firmata.
+// Senza https il browser non offre le sue funzioni di cifratura, quindi SHA-256 (FIPS 180-4) e scrypt (RFC 7914) sono qui.
+const ottetti = x => typeof x === "string" ? new TextEncoder().encode(x) : x, esadecimale = o => [...o].map(x => x.toString(16).padStart(2, "0")).join("");
+const unisci = (...p) => { const u = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of p) { u.set(x, i); i += x.length; } return u; };
+const [INIZIO, COSTANTI] = (() => {
+  const primi = []; for (let n = 2; primi.length < 64; n++) if (primi.every(p => n % p)) primi.push(n);
+  const parte = x => (x % 1) * 2 ** 32 | 0; return [primi.slice(0, 8).map(p => parte(p ** (1 / 2))), primi.map(p => parte(Math.cbrt(p)))];
+})();
+function sha256(dati) {
+  dati = ottetti(dati); const m = new Uint8Array(((dati.length + 8 >> 6) + 1) * 64), v = new DataView(m.buffer), h = Int32Array.from(INIZIO), w = new Int32Array(64), r = (x, n) => x >>> n | x << 32 - n;
+  m.set(dati); m[dati.length] = 128; v.setUint32(m.length - 8, dati.length / 2 ** 29); v.setUint32(m.length - 4, dati.length << 3);
+  for (let i = 0; i < m.length; i += 64) {
+    for (let j = 0; j < 64; j++) w[j] = j < 16 ? v.getInt32(i + j * 4) : (r(w[j - 2], 17) ^ r(w[j - 2], 19) ^ w[j - 2] >>> 10) + w[j - 7] + (r(w[j - 15], 7) ^ r(w[j - 15], 18) ^ w[j - 15] >>> 3) + w[j - 16];
+    let [a, b, c, d, e, f, g, k] = h;
+    for (let j = 0; j < 64; j++) {
+      const x = k + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + (e & f ^ ~e & g) + COSTANTI[j] + w[j] | 0, y = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      k = g; g = f; f = e; e = d + x | 0; d = c; c = b; b = a; a = x + y | 0;
+    }
+    [a, b, c, d, e, f, g, k].forEach((x, j) => { h[j] += x; });
+  }
+  const o = new Uint8Array(32), vo = new DataView(o.buffer); h.forEach((x, j) => vo.setInt32(j * 4, x)); return o;
+}
+function hmac(chiave, testo) {
+  chiave = ottetti(chiave); if (chiave.length > 64) chiave = sha256(chiave);
+  const p = n => { const x = new Uint8Array(64).fill(n); chiave.forEach((c, i) => { x[i] ^= c; }); return x; };
+  return sha256(unisci(p(92), sha256(unisci(p(54), ottetti(testo)))));
+}
+function allunga(password, sale, quanti) { // PBKDF2 con un giro solo, come vuole scrypt
+  return unisci(...Array.from({ length: quanti / 32 }, (_, i) => hmac(password, unisci(sale, new Uint8Array([0, 0, 0, i + 1])))));
+}
+function impronta(password, sale) { // scrypt con n=2^15, r=8, p=1, gli stessi di pannello.py
+  const N = 2 ** 15, L = 256, b = allunga(password, Uint8Array.from(sale.match(/../g), x => parseInt(x, 16)), 1024), v = new DataView(b.buffer), V = new Int32Array(N * L), s = new Int32Array(16), z = new Int32Array(16);
+  let X = Int32Array.from({ length: L }, (_, i) => v.getInt32(i * 4, true)), Y = new Int32Array(L);
+  const g = (a, b, c, n) => { const x = z[b] + z[c] | 0; z[a] ^= x << n | x >>> 32 - n; };
+  const mescola = () => {
+    for (let i = 0; i < 16; i++) s[i] = X[L - 16 + i];
+    for (let i = 0; i < 16; i++) {
+      for (let j = 0; j < 16; j++) z[j] = s[j] ^= X[i * 16 + j];
+      for (let k = 0; k < 4; k++) {
+        g(4, 0, 12, 7); g(8, 4, 0, 9); g(12, 8, 4, 13); g(0, 12, 8, 18); g(9, 5, 1, 7); g(13, 9, 5, 9); g(1, 13, 9, 13); g(5, 1, 13, 18);
+        g(14, 10, 6, 7); g(2, 14, 10, 9); g(6, 2, 14, 13); g(10, 6, 2, 18); g(3, 15, 11, 7); g(7, 3, 15, 9); g(11, 7, 3, 13); g(15, 11, 7, 18);
+        g(1, 0, 3, 7); g(2, 1, 0, 9); g(3, 2, 1, 13); g(0, 3, 2, 18); g(6, 5, 4, 7); g(7, 6, 5, 9); g(4, 7, 6, 13); g(5, 4, 7, 18);
+        g(11, 10, 9, 7); g(8, 11, 10, 9); g(9, 8, 11, 13); g(10, 9, 8, 18); g(12, 15, 14, 7); g(13, 12, 15, 9); g(14, 13, 12, 13); g(15, 14, 13, 18);
+      }
+      const dove = (i & 1 ? 8 + (i >> 1) : i >> 1) * 16;
+      for (let j = 0; j < 16; j++) Y[dove + j] = s[j] = s[j] + z[j] | 0;
+    }
+    [X, Y] = [Y, X];
+  };
+  for (let i = 0; i < N; i++) { V.set(X, i * L); mescola(); }
+  for (let i = 0; i < N; i++) { const j = (X[L - 16] & N - 1) * L; for (let k = 0; k < L; k++) X[k] ^= V[j + k]; mescola(); }
+  X.forEach((x, i) => v.setInt32(i * 4, x, true)); return esadecimale(allunga(password, b, 64));
+}
+async function risposta(password) { // a una domanda nuova, per entrare o per confermare
+  const { domanda, sale } = await chiama("/domanda"); await new Promise(f => setTimeout(f, 30));
+  const chiave = impronta(password, sale);
+  return { dati: { domanda, risposta: esadecimale(hmac(chiave, "entra " + domanda)) }, sessione: esadecimale(hmac(chiave, "sessione " + domanda)) };
+}
+function intestazioni(metodo, percorso, corpo = "") {
+  if (!DA_RETE || !firma) return { "X-Firma": firma };
+  const [nome, chiave] = firma.split(":"), numero = esadecimale(crypto.getRandomValues(new Uint8Array(12)));
+  return { "X-Firma": `${nome}:${numero}:${esadecimale(hmac(chiave, `${metodo} ${percorso} ${numero} ${esadecimale(sha256(corpo))}`))}` };
+}
 async function chiama(percorso, dati) {
   let risposta;
-  const invia = () => fetch(percorso, { method: dati ? "POST" : "GET", headers: { "X-Firma": firma }, body: dati && JSON.stringify(dati) });
+  const metodo = dati ? "POST" : "GET", testo = dati && JSON.stringify(dati), invia = () => fetch(percorso, { method: metodo, headers: intestazioni(metodo, percorso, testo), body: testo });
   try {
     try { risposta = await invia(); }
     catch (e) { if (dati) throw e; await new Promise(f => setTimeout(f, 2500)); risposta = await invia(); }  // la porta si riapre quando cambia l'accesso
@@ -142,6 +230,7 @@ async function chiama(percorso, dati) {
     if (DA_RETE && cambiaCertificato) throw new Error(t("Il certificato è cambiato: ricarica questa pagina (F5) e, se il browser lo chiede, accetta quello nuovo."));
     throw new Error(DA_RETE ? t("Il pannello non risponde. Controlla che sul server la sua finestra sia aperta.") : t("Il pannello è chiuso. Per usarlo riapri pannello.bat o pannello.sh.")); }
   const corpo = await risposta.json();
+  if (corpo.vai) { location.href = `${corpo.vai}://${location.host}/${corpo.vai === "http" ? "?senza-https" : ""}`; throw new Error(corpo.errore); }
   if (risposta.status === 401) { entrato(""); throw new Error(corpo.errore); }
   if (!risposta.ok) throw Object.assign(new Error(corpo.errore), { definitivo: true });
   return corpo;
@@ -205,7 +294,7 @@ for (const quale of Object.keys(NOMI)) {
 $("#accesso form").addEventListener("submit", async evento => {
   evento.preventDefault(); const f = evento.target, errore = $(".avviso", f), bottone = $("button", f);
   bottone.disabled = true; errore.hidden = true;
-  try { entrato((await chiama("/accedi", { password: f.password.value })).firma); f.reset(); aggiorna(); }
+  try { const r = await risposta(f.password.value); entrato(`${(await chiama("/accedi", r.dati)).nome}:${r.sessione}`); f.reset(); aggiorna(); }
   catch (e) { errore.textContent = e.message; errore.hidden = false; f.password.select(); }
   finally { bottone.disabled = false; }
 });
@@ -214,8 +303,20 @@ $("#scarica").addEventListener("click", () => {
   const c = stato.controlli.certificato, a = crea("a"); a.href = URL.createObjectURL(new Blob([c.da_installare], { type: "application/x-x509-ca-cert" }));
   a.download = c.dell_ente ? "certificato-ente.crt" : "myprocessmaker.crt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 });
+const avviati = () => Object.keys(stato.ambienti).filter(q => stato.ambienti[q].stato === "avviato");
+function adattaCifratura() { $("#cifratura .subito").hidden = !avviati().length; }
+$("#cifratura").addEventListener("submit", async evento => {
+  evento.preventDefault(); const f = evento.target, attiva = f.modo.value === "si", riavvia = f.riavvia.checked && !!avviati().length;
+  const testo = [attiva ? t("Gli indirizzi del programma e del pannello inizieranno con https://.") : t("Gli indirizzi del programma e del pannello inizieranno con http://. Password e dati passeranno in chiaro nella rete."),
+    attiva && !(stato.controlli.certificato || {}).dell_ente ? t("Finché non installi il certificato sui PC, il browser mostra un avviso.") : "",
+    attiva ? "" : t("Il certificato resta sul server, per quando vorrai riusarlo."),
+    t("Chi apre l'indirizzo di prima viene portato a quello nuovo, e può servire accedere di nuovo."),
+    riavvia ? t("Il programma si riavvia: chi lo sta usando perde ciò che non ha salvato.") : ""].filter(Boolean).join("\n");
+  if (!await conferma(attiva ? t("Usare il certificato?") : t("Togliere la cifratura?"), testo, riavvia ? t("Salva e riavvia") : t("Salva"))) return;
+  cambiaCertificato = await comanda("cifratura", { attiva, riavvia }); if (cambiaCertificato) scrollTo({ top: 0 });
+});
 async function cambiaIlCertificato(dati, titolo, testo, bottone) {
-  if (!await conferma(titolo, testo + t(" Per usarlo il programma va poi riavviato, quando ti fa comodo."), bottone)) return false;
+  if (!await conferma(titolo, testo + (stato.apertura.cifrato ? t(" Per usarlo il programma va poi riavviato, quando ti fa comodo.") : ""), bottone)) return false;
   cambiaCertificato = await comanda("certificato", dati); return cambiaCertificato;
 }
 $("#del-programma").addEventListener("click", () => cambiaIlCertificato({ azione: "programma" }, t("Tornare al certificato del programma?"),
@@ -241,6 +342,21 @@ $("#rete form").addEventListener("submit", async evento => {
   if (f.password.value !== f.ripeti.value) { avviso(t("Le due password sono diverse.")); scrollTo({ top: 0 }); return; }
   if (await comanda("rete", { password: f.password.value })) { f.password.value = f.ripeti.value = ""; f.hidden = true; }
 });
+function adattaApertura() {
+  const f = $("#apertura form"), aperto = f.chi.value === "si", computer = stato.apertura.computer.join(", ");
+  $(".nomi", f).hidden = !aperto; f.nomi.required = aperto; $(".nomi button", f).hidden = f.nomi.value.trim() === computer;
+  $(".subito", f).hidden = !avviati().length;
+}
+$("#apertura form").addEventListener("input", adattaApertura);
+$("#apertura .nomi button").addEventListener("click", () => { $("#apertura form").nomi.value = stato.apertura.computer.join(", "); adattaApertura(); $("#apertura form").nomi.focus(); });
+$("#apertura form").addEventListener("submit", async evento => {
+  evento.preventDefault(); const f = evento.target, aperto = f.chi.value === "si", riavvia = f.riavvia.checked && !!avviati().length;
+  const testo = [aperto ? t("I PC della rete potranno aprire il programma. Per entrare serve comunque un utente con la sua password.") : t("I colleghi non potranno più aprire il programma dai loro PC."),
+    aperto || !DA_RETE ? "" : t("Nemmeno da questo PC: il pannello invece resta raggiungibile."),
+    riavvia ? t("Il programma si riavvia: chi lo sta usando perde ciò che non ha salvato.") : ""].filter(Boolean).join("\n");
+  if (!await conferma(aperto ? t("Aprire il programma a tutta la rete?") : t("Limitare il programma a questo server?"), testo, riavvia ? t("Salva e riavvia") : t("Salva"))) return;
+  cambiaCertificato = await comanda("apertura", { aperto, nomi: f.nomi.value, riavvia }); if (cambiaCertificato) scrollTo({ top: 0 });
+});
 $("#ricontrolla").addEventListener("click", () => comanda("controlla"));
 $("#installa").addEventListener("click", () => comanda("installa"));
 $("#lingua select").addEventListener("change", async evento => { if (await comanda("lingua", { lingua: evento.target.value })) location.reload(); });
@@ -253,7 +369,7 @@ $("#aggiorna").zip.addEventListener("change", async evento => {
   const f = $("#aggiorna"), file = evento.target.files[0]; dimentica(t("Controllo il file…")); avviso("");
   if (!file) { dimentica(t("Nessun file scelto.")); return; }
   try {
-    const risposta = await fetch("/pacchetto", { method: "POST", headers: { "X-Firma": firma }, body: file }), esito = await risposta.json();
+    const risposta = await fetch("/pacchetto", { method: "POST", headers: intestazioni("POST", "/pacchetto"), body: file }), esito = await risposta.json();
     if (risposta.status === 401) entrato("");
     if (!risposta.ok) throw new Error(esito.errore);
     if (esito.confronto <= 0) { dimentica(esito.confronto ? t("Lo zip contiene la versione {versione}, più vecchia della {attuale} che stai usando.", { versione: esito.versione, attuale: esito.attuale }) : t("La versione {versione} è già installata.", { versione: esito.versione })); return; }
@@ -264,6 +380,7 @@ $("#aggiorna").zip.addEventListener("change", async evento => {
     $("button", f).textContent = t("Installa la versione {versione}…", { versione: esito.versione }); $("button", f).hidden = false;
   } catch (e) { dimentica(e instanceof TypeError ? t("Il file non è arrivato: riprova.") : e.message); }
 });
+async function diNuovo(password) { try { return DA_RETE ? (await risposta(password)).dati : {}; } catch (e) { avviso(e.message); return {}; } }
 function fermati() {
   const quali = Object.keys(NOMI).filter(q => stato.ambienti[q].stato === "avviato").map(q => t("l'{ambiente}", { ambiente: NOMI[q][0].toLowerCase() }));
   return quali.length ? t("\nFermo {quali}, poi riavvio: chi sta lavorando perde ciò che non ha salvato.", { quali: quali.join(t(" e ")) }) : "";
@@ -271,7 +388,7 @@ function fermati() {
 $("#aggiorna").addEventListener("submit", async evento => {
   evento.preventDefault(); const f = evento.target; if (!scelto) return;
   if (await conferma(t("Installare la versione {versione}?", { versione: scelto.versione }), t("Prima faccio una copia dei dati, poi controllo che non manchi niente. Se qualcosa non riesce, resta la versione di adesso con i suoi dati.")
-    + fermati() + t("\nAlla fine il pannello si riapre da solo."), t("Installa")) && await comanda("aggiorna", { impronta: scelto.impronta, password: f.password.value })) { f.reset(); dimentica(t("Installazione avviata: i messaggi sono in alto.")); scrollTo({ top: 0 }); }
+    + fermati() + t("\nAlla fine il pannello si riapre da solo."), t("Installa")) && await comanda("aggiorna", { impronta: scelto.impronta, ...await diNuovo(f.password.value) })) { f.reset(); dimentica(t("Installazione avviata: i messaggi sono in alto.")); scrollTo({ top: 0 }); }
 });
 function cheSiPerde(p) {
   return Object.entries(p.copie).map(([quale, c]) => t("{ambiente}: tornano i dati del {data}, con {richieste}", { ambiente: NOMI[quale][0], data: data.format(new Date(c.creata)), richieste: piu(c.richieste, t("richiesta"), t("richieste")) })
@@ -281,7 +398,7 @@ $("#indietro button").addEventListener("click", async () => {
   const p = stato.controlli.precedente, chiave = $("#indietro input"), copie = Object.fromEntries(Object.entries(p.copie).map(([q, c]) => [q, c.file]));
   if (await conferma(t("Tornare alla versione {versione}?", { versione: p.versione }), (cheSiPerde(p) + (cheSiPerde(p) ? t("\nI dati di adesso non vengono cancellati: ne faccio prima una copia.") : t("I dati restano quelli di adesso."))) + fermati()
     + t("\nAlla fine il pannello si riapre, se serve in una scheda nuova."), t("Torna indietro"), true)
-    && await comanda("indietro", { versione: p.versione, copie, password: chiave.value })) { chiave.value = ""; scrollTo({ top: 0 }); }
+    && await comanda("indietro", { versione: p.versione, copie, ...await diNuovo(chiave.value) })) { chiave.value = ""; scrollTo({ top: 0 }); }
 });
 function mostraPrecedente(p) {
   const r = $("#indietro"); r.hidden = !p; if (!p) return;
@@ -289,10 +406,39 @@ function mostraPrecedente(p) {
   $("p", r).textContent = p.problema || t("Rimette i file della {versione}. {perdita}", { versione: p.versione, perdita: cheSiPerde(p) ? cheSiPerde(p) + t(" I dati di adesso restano in una copia di sicurezza.") : t("I dati restano quelli di adesso.") });
 }
 
+function mostraProve(r, prove) { const p = $(".prove", r); p.hidden = !prove || !prove.length; if (!p.hidden) voci($(".voci", p), prove); }
+function mostraApertura(a, occupato) {
+  const r = $("#apertura"), f = $("form", r), elenco = $(".indirizzi", r), scelte = JSON.stringify([a.aperto, a.nomi, a.indirizzi]);
+  $(".segno", r).textContent = a.aperto ? t("Tutta la rete") : t("Solo questo computer"); $(".segno", r).className = "segno " + (a.aperto ? "avviato" : "");
+  $(".descrizione", r).textContent = !a.aperto ? t("Adesso MyProcessMaker si apre solo dal server. Da qui lo apri anche ai PC dei colleghi, senza modificare file.")
+    : a.indirizzi.length > 1 ? t("Dai PC della rete i colleghi aprono uno di questi indirizzi:") : t("Dai PC della rete i colleghi aprono questo indirizzo:");
+  if (r.dataset.scelte !== scelte) {  // solo quando cambiano davvero: chi sta scrivendo non perde niente
+    r.dataset.scelte = scelte; f.chi.value = a.aperto ? "si" : "no"; f.nomi.value = a.nomi.join(", ");
+    elenco.replaceChildren(...a.indirizzi.map(i => crea("li", i.indirizzo + (i.prova ? t(" (ambiente di prova)") : ""))));
+  }
+  const attivi = avviati(), avviso = !a.aperto ? "" : !attivi.length ? t("Il programma è fermo: finché non avvii un ambiente i colleghi non aprono niente.")
+    : attivi.includes("prova") ? t("L'ambiente di prova è avviato e si apre da tutta la rete: ci entra chiunque, perché la password di prova è scritta nella pagina di accesso. Non metterci dati veri.") : "";
+  $(".fermo", r).textContent = avviso; $(".fermo", r).hidden = !avviso;
+  $(".da-fuori", r).textContent = a.porte.map(p => `Test-NetConnection ${a.computer[a.computer.length - 1] || ""} -Port ${p}`).join("\n");
+  $(".modo", r).hidden = !a.aperto; $(".modo", r).textContent = a.cifrato ? t("Il collegamento è cifrato, con certificato: si cambia in «Cifratura e certificato».") : t("Il collegamento non è cifrato: per usare un certificato vai a «Cifratura e certificato».");
+  elenco.hidden = !a.indirizzi.length; $(".nota", r).textContent = a.note.join("\n"); $(".nota", r).hidden = !a.note.length;
+  $(".computer", r).textContent = t("Questo server si presenta in rete così: {nomi}.", { nomi: a.computer.join(", ") });
+  $(".firewall", r).textContent = `netsh advfirewall firewall add rule name="MyProcessMaker ${a.porte.join(" ")}" dir=in action=allow protocol=TCP localport=${a.porte.join(",")} profile=domain,private`;
+  for (const b of r.querySelectorAll("button")) b.disabled = occupato || !stato.controlli || !stato.controlli.librerie;
+  adattaApertura();
+}
+function mostraCifratura(a, occupato) {
+  const r = $("#certificato"), f = $("#cifratura"), c = stato.controlli && stato.controlli.certificato || {}, qui = stato.cifratura_da_qui;
+  $(".segno", r).textContent = c.errore ? t("Da controllare") : a.scelta ? t("Con certificato") : t("Senza certificato");
+  $(".segno", r).className = "segno " + (c.errore ? "errore" : a.scelta ? "avviato" : "");
+  if (f.dataset.scelta !== String(a.scelta)) { f.dataset.scelta = a.scelta; f.modo.value = a.scelta ? "si" : "no"; }
+  $(".prima", f).hidden = qui; for (const i of f.querySelectorAll("input")) i.disabled = !qui;
+  $("button", f).disabled = occupato || !qui || !stato.controlli || !stato.controlli.librerie; adattaCifratura();
+}
 function mostraRete(rete, occupato) {
   const r = $("#rete"), f = $("form", r); r.hidden = !rete; if (!rete) return;
   $(".segno", r).textContent = rete.attiva ? t("Attivo") : t("Non attivo"); $(".segno", r).className = "segno " + (rete.attiva ? "avviato" : "");
-  $(".descrizione", r).textContent = rete.attiva ? t("Dagli altri PC della rete apri uno di questi indirizzi e scrivi la password del pannello. La prima volta il browser può avvisare che non riconosce il certificato.")
+  $(".descrizione", r).textContent = rete.attiva ? t("Dagli altri PC della rete apri uno di questi indirizzi e scrivi la password del pannello.") + (rete.cifrato ? t(" La prima volta il browser può avvisare che non riconosce il certificato.") : "")
     : t("Adesso il pannello si apre solo da questo computer. Per usarlo anche dagli altri PC della rete scegli una password: chi la conosce può fermare il programma e sostituire i dati.");
   $(".problema", r).textContent = rete.problema; $(".problema", r).hidden = !rete.problema;
   $(".nota", r).textContent = rete.nota; $(".nota", r).hidden = !rete.nota;
@@ -307,16 +453,14 @@ function mostraRete(rete, occupato) {
 function mostraCertificato(c, occupato) {
   const r = $("#certificato"), righe = [];
   $(".problema", r).textContent = c.errore || ""; $(".problema", r).hidden = !c.errore;
-  $(".segno", r).textContent = c.errore ? t("Da controllare") : !c.esiste ? t("Non ancora creato") : c.dell_ente ? t("Dell'ente") : t("Del programma");
-  $(".segno", r).className = "segno " + (c.errore ? "errore" : c.esiste ? "avviato" : "");
-  $(".descrizione", r).textContent = c.errore ? "" : c.programma ? t("Lo usano il programma e questo pannello quando si aprono dagli altri PC.")
-    : t("Lo usa solo questo pannello, quando si apre dagli altri PC. ") + (c.in_rete ? t("Il programma risponde alla rete senza cifratura, perché in impostazioni.ini c'è «https = no».") : t("Il programma risponde solo dal server e non ne ha bisogno."));
+  $(".descrizione", r).textContent = c.errore ? "" : c.programma ? t("Lo usano il programma e questo pannello, quando si apre dagli altri PC.")
+    : t("Adesso non è in uso: serve quando scegli «Con certificato».");
   if (c.esiste) {
     righe.push([t("Scadenza"), c.giorni < 0 ? "errore" : c.giorni < 30 ? "attenzione" : "bene", (c.giorni < 0 ? t("Scaduto il ") : t("Valido fino al ")) + giorno(c.al) + (c.giorni >= 0 && c.giorni < 60 ? t(", tra {giorni} giorni.", { giorni: c.giorni }) : ".")]);
     righe.push([t("Nomi"), c.mancano.length ? "attenzione" : "bene", c.nomi.join(", ") + (c.mancano.length ? t(". Manca {nomi}: chi apre il server con questo nome vede un avviso.", { nomi: c.mancano.join(", ") }) : "")]);
     righe.push([t("Emesso da"), "nota", c.dell_ente ? t("{emesso}, per {intestato}", { emesso: c.emesso, intestato: c.intestato }) : t("Creato dal programma: i PC lo riconoscono solo dopo averlo installato.")]);
     righe.push([t("Impronta SHA-256"), "nota", c.impronta.toUpperCase().match(/../g).join(" ")]);
-  } else if (!c.errore) righe.push([t("Certificato"), "nota", t("Si crea quando attivi l'uso dagli altri computer o quando avvii il programma in rete.")]);
+  } else if (!c.errore) righe.push([t("Certificato"), "nota", t("Si crea da solo quando scegli «Con certificato».")]);
   voci($(".voci", r), righe);
   $("#scarica").hidden = !c.da_installare; $("#del-programma").hidden = !c.dell_ente && !(c.errore && c.scelti);
   const nomi = $("#crea").nomi; if (document.activeElement !== nomi && c.scelti) nomi.value = c.scelti.join(", ");
@@ -330,9 +474,11 @@ function mostra() {
     const pre = $("pre", l), testo = lavoro.righe.join("\n");
     if (pre.textContent !== testo) { pre.textContent = testo; pre.scrollTop = pre.scrollHeight; }
   }
+  mostraApertura(stato.apertura, occupato);
+  mostraCifratura(stato.apertura, occupato);
   mostraRete(stato.rete, occupato);
   for (const b of document.querySelectorAll("#versione button, #aggiorna input")) b.disabled = occupato || !controlli;
-  for (const b of document.querySelectorAll("#certificato button")) b.disabled = occupato || !controlli || !controlli.librerie;
+  for (const b of document.querySelectorAll("#certificato button:not(#cifratura button)")) b.disabled = occupato || !controlli || !controlli.librerie;
   $("#ricontrolla").disabled = $("#installa").disabled = $("#lingua select").disabled = occupato;
   if (!$("#lingua select").options.length) {
     $("#lingua select").append(...stato.lingue.map(l => Object.assign(crea("option", l.nome), { value: l.codice, selected: l.codice === LINGUA.codice })));
@@ -348,7 +494,7 @@ function mostra() {
     $(".riavviare", r).textContent = a.riavviare || ""; $(".riavviare", r).hidden = !a.riavviare;
     const apri = $("a.bottone", r), indirizzo = !avviato ? "" : !DA_RETE ? a.apri : /\/\/(127\.|localhost)/.test(a.collegamento) ? "" : a.collegamento;
     apri.hidden = !indirizzo; if (/^https?:/.test(indirizzo)) apri.href = indirizzo;
-    if (avviato && DA_RETE && !indirizzo) $(".indirizzo", r).textContent += t(" Si apre solo dal server") + (quale === "prova" ? "." : t(": per aprirlo dagli altri PC vedi «Uso in rete» nella guida."));
+    if (avviato && DA_RETE && !indirizzo) $(".indirizzo", r).textContent += t(" Si apre solo dal server: per aprirlo dagli altri PC usa «Aprire il programma ai colleghi», qui sotto.");
     for (const b of r.querySelectorAll("button")) b.disabled = occupato;
     const b = nome => $(`[data-azione=${nome}]`, r);
     b("avvia").hidden = avviato; b("ferma").hidden = b("riavvia").hidden = !avviato;
@@ -360,7 +506,7 @@ function mostra() {
   if (controlli && visti !== firmaControlli) {
     visti = firmaControlli;
     voci($("#programma .voci"), controlli.programma);
-    mostraCertificato(controlli.certificato);
+    mostraCertificato(controlli.certificato); mostraProve($("#apertura"), controlli.prove_programma); mostraProve($("#rete"), controlli.prove_pannello);
     mostraPrecedente(controlli.precedente);
     $("#installa").hidden = controlli.librerie; $("#ora").textContent = t("Ultimo controllo: {data}.", { data: data.format(controlli.ora * 1000) });
     for (const [quale, r] of Object.entries(riquadri)) {

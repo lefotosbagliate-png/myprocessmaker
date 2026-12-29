@@ -2,6 +2,7 @@
 <header class="principale">
   <div class="barra">
     <a class="marchio" href="{% url 'home' %}">MyProcessMaker</a>
+    {% ambiente_di_prova as di_prova %}{% if di_prova %}<strong class="di-prova">Ambiente di prova</strong>{% endif %}
     {% if user.is_authenticated %}
     <nav aria-label="Principale">
       <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>Dashboard{% if numero_da_fare %} <span class="numero">{{ numero_da_fare }}</span>{% endif %}</a>

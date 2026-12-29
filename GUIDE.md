@@ -5,7 +5,7 @@ Guida in italiano: [LEGGIMI.md](LEGGIMI.md)
 Office process management in Python, inspired by [ProcessMaker](https://github.com/ProcessMaker/processmaker).
 It runs on Windows and Linux in a `venv`, without Docker. It needs Python 3.10 or later and, on the first start, the internet.
 
-The user guide is inside the program: press **Help**, at the top right. The version number is at the bottom of every page.
+If this is your first time, follow the steps in [README.md](README.md#getting-started). The user guide is inside the program: press **Help**, at the top right. The version number is at the bottom of every page.
 
 The program starts in Italian. To switch to English, open the menu at the top right that says «Italiano» and choose «English». This guide uses the English names. The `.bat` and `.sh` files, the settings file and the sample procedures are in Italian, so their names are quoted as they are.
 
@@ -47,8 +47,8 @@ Yellow means a wait of 4 days or more, red over 7. Everyone sees only their own 
 
 ## Using it
 
-Run `avvia.bat` or `./avvia.sh`. On the first start it asks for the administrator's name and password. The data is kept in the `dati` folder.
-This environment starts empty: no requests, no users besides the administrator and no procedures. To bring in a procedure you have tried, open `prova.bat` and in **Design** press «Export»; then run `avvia.bat` and in **Design** use «Import a process» and publish it. The roles it uses are created automatically: assign them to people in **Administration**.
+Start it from the control panel, or run `avvia.bat` or `./avvia.sh`. The administrator is created before the first start: in the panel, or in the window that asks for name and password. The data is kept in the `dati` folder.
+This environment starts empty: no requests, no users besides the administrator and no procedures. To bring in a procedure you have tried, open `prova.bat` and in **Design** press «Export»; then run `avvia.bat` and in **Design** use «Import a process» and publish it. The supplied procedures can also be imported directly: select together the `.bpmn` and `.json` files with the same name in `processi/definizioni`. The roles it uses are created automatically: assign them to people in **Administration**.
 
 From **Administration**:
 
@@ -74,17 +74,18 @@ Run `pannello.bat` or `./pannello.sh`. It is a separate program and works even i
 
 - checks libraries, archive, attachments, emails, certificate and backups;
 - starts, stops and restarts, including what was opened with `avvia.bat` or `prova.bat`;
+- opens the program to the network, or to the server only: see «Using it on a network»;
 - makes backups and restores them, after a confirmation and setting the current data aside;
 - installs a new version of the program and goes back to the previous one: see «Updating it».
 
 To use it from another PC on the network:
 
-1. On the server, in the «Use from other computers» box, choose a password of at least 10 characters and press «Turn on». It is separate from the MyProcessMaker ones. Without a password the panel can be reached only from the server.
+1. On the server, in the «Use this panel from another PC» box, choose a password of at least 10 characters and press «Turn on». It is separate from the MyProcessMaker ones. Without a password the panel can be reached only from the server.
 2. Allow Python to receive connections from the private or domain network, if Windows asks. If it does not ask and the panel does not open, type this in a Command Prompt opened as administrator:
    `netsh advfirewall firewall add rule name="Pannello MyProcessMaker" dir=in action=allow protocol=TCP localport=8008 profile=domain,private`
-3. On the other PC open the address shown in the box, for example `https://office-server:8008/`.
+3. On the other PC open the address shown in the box, for example `http://office-server:8008/`.
 
-The connection is encrypted with the program's certificate, if it is already used on the network; otherwise with its own, `dati/pannello/certificato.crt`, which is installed as explained in «Using it on a network». After five wrong passwords that PC is blocked for a minute, then for longer and longer. Sign-ins and errors are in `dati/pannello/accessi.log`. If you forget the password, choose another one from the server. Do not open this port to the internet.
+The panel follows the same encryption choice as the program: see «Using it on a network». Its password never crosses the network unencrypted, even without a certificate. After five wrong passwords that PC is blocked for a minute, then for longer and longer. Sign-ins and errors are in `dati/pannello/accessi.log`. If you forget the password, choose another one from the server. Do not open this port to the internet.
 
 The panel window must stay open on the server. Closing it does not stop MyProcessMaker. The messages are kept in `pannello.log` and `avvio.log`, in the data folder.
 
@@ -118,11 +119,19 @@ Everyone sees and exports only the requests they can already read; the administr
 
 ## Using it on a network
 
-1. Copy `impostazioni.esempio.ini` to `impostazioni.ini`. Write `indirizzo = 0.0.0.0` and, in `nomi`, the names or addresses of the server.
-2. Restart: the connection is encrypted (HTTPS). Your colleagues open `https://server-name:8000/`.
-3. If Windows asks, allow Python to receive connections from the private or domain network, not from the public one.
+1. On the server run `pannello.bat` or `./pannello.sh`. In «Open the program to colleagues» choose «The whole office network»: the server's name and address are already filled in. Press «Save».
+2. The panel restarts the program and shows the address to give your colleagues, for example `http://office-server:8000/`.
+3. If Windows asks, allow Python to receive connections from the private or domain network, not from the public one. If it does not ask and the PCs cannot open it, use the firewall command at the bottom of the box.
 
-**Certificate.** If your organisation has one for the server, name it in `certificato`: it is the best choice, because browsers recognise it right away. Otherwise the program creates one, `dati/https/certificato.crt`, which lasts five years. Until you install it on your colleagues' computers the browser shows a warning. To install it on Windows open the file, choose «Install Certificate», «Local Machine» and the store «Trusted Root Certification Authorities»; whoever manages the domain can distribute it to everyone with group policies. Never copy `chiave.pem`. If you change the `nomi`, the program creates a new certificate, to be installed again.
+The panel tests every address by itself and writes which ones answer. Always type the whole address, with `http://` and the port.
+
+The choice also applies to the test environment, even if you start it with `prova.bat`: same names and same certificate, data always separate. The top of every page says «Test environment». Anyone on the network can enter it, because the password is on the sign-in page: do not put real data in it.
+
+It can also be done by hand: in `impostazioni.ini`, section `[server]`, write `indirizzo = 0.0.0.0` and, in `nomi`, the names or addresses of the server, then restart. If the file does not exist, copy `impostazioni.esempio.ini`.
+
+**Encryption.** At first the program and the panel are used without a certificate: the browser shows no warnings, but passwords and data cross the network unencrypted. To encrypt, in the panel go to «Encryption and certificate» and choose «With certificate». The first time this is done from the panel opened on the server, then also from another PC. The addresses then start with `https://`; anyone opening the previous address is taken to the new one. By hand it is `https = yes` or `https = no` in `[server]`. Installations that already used a certificate stay encrypted after an update.
+
+**Certificate.** If your organisation has one for the server, upload it in the panel: it is the best choice, because browsers recognise it right away. Otherwise the program creates one, `dati/https/certificato.crt`, which lasts five years. Until you install it on your colleagues' computers the browser shows a warning. To install it on Windows open the file, choose «Install Certificate», «Local Machine» and the store «Trusted Root Certification Authorities»; whoever manages the domain can distribute it to everyone with group policies. Never copy `chiave.pem`. If you change the names, the program creates a new certificate, to be installed again.
 
 The program folder contains data and keys: on the server, let only those who manage it open it.
 For PostgreSQL see the `[database]` section of the same file.

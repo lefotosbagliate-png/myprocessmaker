@@ -11,6 +11,8 @@ admin.site.site_header = tl("MyProcessMaker: amministrazione")
 admin.site.site_title = "MyProcessMaker"
 admin.site.index_title = tl("Utenti, ruoli e processi")
 
+handler400 = "processi.views.richiesta_sbagliata"
+
 urlpatterns = [
     path("amministrazione/lingue/", lingue_admin.elenco, name="lingue"),
     path("amministrazione/lingue/nuova/", lingue_admin.nuova, name="nuova_lingua"),
