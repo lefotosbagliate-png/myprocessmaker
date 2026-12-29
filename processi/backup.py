@@ -202,7 +202,7 @@ def _svuota():
     presenti = set(connection.introspection.table_names())
     nostre = {m._meta.db_table for m in _applicate()[1].get_models(include_auto_created=True)} | {"django_migrations"}
     with connection.cursor() as cursore:
-        for tabella in sorted(presenti & nostre):
+        for tabella in sorted(t for t in presenti if t in nostre or t.startswith("processi_")):  # anche quelle di una versione più recente
             cursore.execute(f"DROP TABLE {connection.ops.quote_name(tabella)} CASCADE")
 
 

@@ -15,7 +15,7 @@ Funziona su **Windows e Linux** in un `venv`, senza Docker, con SQLite o Postgre
 - **Email:** avvisi automatici, con qualunque server SMTP.
 - **Tabelle:** richieste e attività filtrabili, esportabili in Excel.
 - **Amministrazione:** ruoli, elenchi e storico di ogni passaggio. L'amministratore può riassegnare un'attività, correggere i dati inseriti, cambiare gli allegati e riportare indietro una richiesta.
-- **Pannello di controllo:** un programma separato che mostra se tutto funziona, avvia e ferma il programma, fa le copie di sicurezza, le ripristina e gestisce il certificato. Si può usare anche da un altro computer della rete.
+- **Pannello di controllo:** un programma separato che mostra se tutto funziona, avvia e ferma il programma, fa le copie di sicurezza, le ripristina, installa le nuove versioni e gestisce il certificato. Si può usare anche da un altro computer della rete.
 - **Uso in rete:** HTTPS incluso, copie di sicurezza e aggiornamenti che controllano che nessun dato vada perso.
 
 ### A che punto è una richiesta
@@ -48,13 +48,13 @@ Per lavorare con dati veri si usa `avvia.bat` o `./avvia.sh`, che parte da un ar
 
 Il pannello di controllo si apre con `pannello.bat` o `./pannello.sh`. Le porte si cambiano con `porte.bat` o `./porte.sh`: all'inizio sono 8000 per il programma e 8008 per il pannello.
 
-Per aggiornare una versione già installata trascina lo zip della nuova su `aggiorna.bat`, oppure usa `./aggiorna.sh` su Linux. Prima di toccare i dati il programma ne fa una copia, poi controlla che non manchi niente.
+Per aggiornare una versione già installata scegli lo zip della nuova nel pannello di controllo, in «Aggiornamento». Dalle versioni precedenti alla 1.11.0 trascinalo invece su `aggiorna.bat`, oppure usa `./aggiorna.sh` su Linux. Prima di toccare i dati il programma ne fa una copia, poi controlla che non manchi niente.
 
 La guida completa è in [LEGGIMI.md](LEGGIMI.md): uso in rete, copie, posta, aggiornamenti e progettazione dei processi. Nel programma si apre da «Aiuto».
 
 ## Stato del progetto
 
-La versione attuale è la 1.10.1. Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
+La versione attuale è la 1.11.0. Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
 
 ## Sviluppo
 

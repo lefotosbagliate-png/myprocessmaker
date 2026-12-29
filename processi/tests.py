@@ -2243,6 +2243,15 @@ class AggiornamentoTest(ProcessoTestBase):
             aggiornamento.aggiorna()
 
 
+def in_attesa(funzione, secondi=30):
+    fine = time.time() + secondi
+    while time.time() < fine:
+        if esito := funzione():
+            return esito
+        time.sleep(0.1)
+    raise AssertionError("Attesa troppo lunga.")
+
+
 class AggiornaProgrammaTest(SimpleTestCase):
     """Un'installazione completa in una cartella a parte, aggiornata con pacchetti buoni e difettosi."""
 
@@ -2259,7 +2268,7 @@ class AggiornaProgrammaTest(SimpleTestCase):
 
     def copia_programma(self, dove):
         dove.mkdir()
-        for nome in ("processi", "config", "manage.py", "aggiorna.py", "porte.py", "requirements.txt"):
+        for nome in ("processi", "config", "manage.py", "aggiorna.py", "pannello.py", "pannello.html", "porte.py", "requirements.txt"):
             origine = settings.BASE_DIR / nome
             if origine.is_dir():
                 shutil.copytree(origine, dove / nome, ignore=shutil.ignore_patterns("__pycache__", "vendor", "caratteri"))
@@ -2345,10 +2354,122 @@ class AggiornaProgrammaTest(SimpleTestCase):
         leggi = "import os, sys; os.environ['MPM_PROVA'] = sys.argv[1]; from config import settings; print(settings.PORTA, settings.INDIRIZZO)"
         self.assertEqual([self.esegui("-c", leggi, p).split()[0] for p in "01"], [str(porte[0]), str(porte[2])])
 
+    def test_aggiorna_dal_pannello(self):
+        """Il pannello vero, in un processo a parte: aggiorna anche sé stesso e chi lo sta usando resta collegato."""
+        try:
+            (self.qui / ".venv").symlink_to(sys.prefix, target_is_directory=True)
+        except OSError:
+            self.skipTest("Qui non si possono creare collegamenti.")
+        sua = self.altra_porta()
+        self.esegui("porte.py", self.porta, sua, self.porta)
+        self.esegui("manage.py", "prepara", "--senza-amministratore")
+        self.sql("INSERT INTO processi_elenco (codice, nome, voci) VALUES ('sedi', 'Sedi', '[\"Bari\"]')")
+        self.sql("INSERT INTO auth_user (username, password, is_superuser, is_staff, is_active, first_name, last_name, email, date_joined) "
+                 "VALUES ('capo', '', 1, 1, 1, '', '', '', '2026-01-01')")
+        ambiente = {k: v for k, v in os.environ.items() if not k.startswith(("MPM_", "DJANGO_"))} | {"PYTHONUTF8": "1", "PIP_NO_INDEX": "1"}
+        processo = subprocess.Popen([sys.executable, "pannello.py", "--non-aprire"], cwd=self.qui, env=ambiente, stdout=subprocess.DEVNULL)
+        self.addCleanup(processo.wait)
+        self.addCleanup(processo.terminate)
+        self.addCleanup(lambda: chiama("/ferma", {"ambiente": "effettivo"}) and aspetta())
+
+        def chiama(percorso, dati=None, firma=None):
+            collegamento = http.client.HTTPConnection("127.0.0.1", sua, timeout=60)
+            corpo = dati if dati is None or isinstance(dati, bytes) else json.dumps(dati)
+            try:
+                collegamento.request("GET" if dati is None else "POST", percorso, corpo, {"X-Firma": firma or in_funzione.pannello_aperto(self.qui)["firma"]})
+                risposta = collegamento.getresponse()
+                return risposta.status, json.loads(risposta.read())
+            finally:
+                collegamento.close()
+
+        def aspetta(firma=None):
+            for _ in range(600):
+                try:
+                    stato = chiama("/stato", firma=firma)[1]
+                    if stato["lavoro"]["esito"] and stato["controlli"]:
+                        return stato
+                except (OSError, http.client.HTTPException, TypeError):
+                    pass  # si sta riaprendo
+                time.sleep(0.1)
+            self.fail("Il pannello non ha finito.")
+
+        firma, primo = in_attesa(lambda: in_funzione.pannello_aperto(self.qui)), aspetta()
+        firma = firma["firma"]
+        self.assertIsNone(primo["controlli"]["precedente"])
+        chiama("/avvia", {"ambiente": "effettivo"})
+        self.assertEqual(aspetta()["ambienti"]["effettivo"]["stato"], "avviato")
+
+        # Zip che non vanno bene: lo si sa prima di installarli.
+        self.assertIn("Non riesco a leggere", chiama("/pacchetto", b"non uno zip")[1]["errore"])
+        self.assertIn("copia di sicurezza", chiama("/pacchetto", self.copia_di_sicurezza())[1]["errore"])
+        self.assertEqual(chiama("/pacchetto", self.pacchetto(VERSIONE).read_bytes())[1]["confronto"], 0)
+        self.assertEqual(chiama("/pacchetto", b"x", firma="sbagliata")[0], 403)
+        vecchio = chiama("/pacchetto", self.pacchetto("0.9.0").read_bytes())[1]
+        self.assertIn("contiene la versione 0.9.0", chiama("/aggiorna", {"impronta": vecchio["impronta"]})[1]["errore"])
+
+        # Una versione difettosa: resta quella di prima, riavviata.
+        difettoso = chiama("/pacchetto", self.pacchetto("9.0.0", "migrations.RunSQL('DELETE FROM processi_elenco')").read_bytes())[1]
+        self.assertEqual((difettoso["versione"], difettoso["confronto"]), ("9.0.0", 1))
+        self.assertIn("è cambiato", chiama("/aggiorna", {"impronta": vecchio["impronta"]})[1]["errore"])
+        chiama("/aggiorna", {"impronta": difettoso["impronta"]})
+        stato = aspetta()
+        self.assertEqual(stato["lavoro"]["esito"], "fallito", stato["lavoro"])
+        self.assertIn(f"resta la versione {VERSIONE}", stato["lavoro"]["righe"][-1])
+        self.assertEqual((stato["versione"], stato["ambienti"]["effettivo"]["stato"]), (VERSIONE, "avviato"))
+
+        # Una versione buona: stessa firma e stessa porta, pannello e programma nuovi.
+        buono = chiama("/pacchetto", self.pacchetto("9.0.0", "migrations.AddField('elenco', 'nota', models.TextField(default=''))").read_bytes())[1]
+        self.assertEqual(chiama("/aggiorna", {"impronta": buono["impronta"]})[0], 200)
+        stato = aspetta(firma)
+        self.assertEqual(stato["lavoro"]["esito"], "riuscito", stato["lavoro"])
+        self.assertIn("non manca niente", "".join(stato["lavoro"]["righe"]))
+        self.assertEqual((stato["versione"], stato["ambienti"]["effettivo"]["versione"]), ("9.0.0", "9.0.0"))
+        self.assertEqual(json.loads((self.qui / "dati" / "pannello" / "ripresa.json").read_text()), None)
+
+        # Indietro, con i dati di allora. Quelli inseriti dopo restano in una copia.
+        self.sql("INSERT INTO processi_elenco (codice, nome, voci, nota) VALUES ('nuovo', 'Nuovo', '[]', '')")
+        prima = stato["controlli"]["precedente"]
+        self.assertEqual((prima["versione"], prima["problema"], list(prima["copie"])), (VERSIONE, "", ["effettivo"]))
+        copie = {"effettivo": prima["copie"]["effettivo"]["file"]}
+        self.assertIn("Le copie sono cambiate", chiama("/indietro", {"versione": VERSIONE, "copie": {}})[1]["errore"])
+        rovinata = Path(copie["effettivo"])
+        buona = rovinata.read_bytes()
+        rovinata.write_bytes(b"x")
+        chiama("/indietro", {"versione": VERSIONE, "copie": copie})
+        stato = aspetta(firma)
+        self.assertIn("Resta la versione 9.0.0", stato["lavoro"]["righe"][-1])
+        self.assertEqual((self.versione(), stato["ambienti"]["effettivo"]["versione"]), ("9.0.0", "9.0.0"))
+        self.assertEqual(self.sql("SELECT nome FROM processi_elenco ORDER BY id"), [("Sedi",), ("Nuovo",)])
+        rovinata.write_bytes(buona)
+        chiama("/controlla", {})
+        self.assertEqual(aspetta(firma)["controlli"]["precedente"]["problema"], "")
+        self.assertEqual(chiama("/indietro", {"versione": VERSIONE, "copie": copie})[0], 200)
+        stato = aspetta(firma)
+        self.assertEqual(stato["lavoro"]["esito"], "riuscito", stato["lavoro"])
+        self.assertEqual((stato["versione"], stato["ambienti"]["effettivo"]["versione"]), (VERSIONE, VERSIONE))
+        self.assertEqual(self.sql("SELECT nome FROM processi_elenco"), [("Sedi",)])
+        self.assertIsNone(stato["controlli"]["precedente"])
+        with zipfile.ZipFile(max((self.qui / "backup").glob("*.zip"))) as copia:
+            self.assertIn("Nuovo", copia.read("tabelle/processi.Elenco.jsonl").decode())
+
+        # Verso una versione con un pannello che non sa riprendere: il programma lo riavvia quello di adesso, prima di chiudersi.
+        buono = chiama("/pacchetto", self.pacchetto("9.0.0").read_bytes())[1]
+        chiama("/aggiorna", {"impronta": buono["impronta"]})
+        prima = aspetta(firma)["controlli"]["precedente"]
+        vecchio = max((self.qui / "versioni-precedenti").glob(f"{VERSIONE}-*")) / "pannello.py"
+        vecchio.write_text(vecchio.read_text(encoding="utf-8").replace('"--riaperto"', '"--altro"'), encoding="utf-8")
+        chiama("/indietro", {"versione": VERSIONE, "copie": {"effettivo": prima["copie"]["effettivo"]["file"]}})
+        in_attesa(lambda: (in_funzione.pannello_aperto(self.qui) or {"firma": firma})["firma"] != firma, 60)
+        stato = aspetta()
+        self.assertEqual((stato["versione"], stato["ambienti"]["effettivo"]["stato"], stato["ambienti"]["effettivo"].get("versione")), (VERSIONE, "avviato", VERSIONE))
+
+    def copia_di_sicurezza(self):
+        self.esegui("manage.py", "backup")
+        return max((self.qui / "backup").glob("*.zip")).read_bytes()
+
     def test_pannello(self):
         import aggiorna
         import pannello
-        shutil.copy2(settings.BASE_DIR / "pannello.html", self.qui)
         for modulo, valori in ((aggiorna, {"CARTELLA": self.qui}), (pannello, {
                 "CARTELLA": self.qui, "PYTHON": Path(sys.executable), "MIO": self.qui / "dati" / "pannello.json",
                 "RETE": self.qui / "dati" / "pannello"})):

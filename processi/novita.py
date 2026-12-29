@@ -1,6 +1,12 @@
 """Che cosa cambia in ogni versione, dalla più recente. Si legge nell'aiuto."""
 
 NOVITA = [
+    ("1.11.0", "29 dicembre 2026", [
+        "Una nuova versione si installa dal pannello di controllo: scegli lo zip, leggi che cosa cambia e confermi. Il pannello ferma il programma, lo aggiorna con gli stessi controlli di aggiorna.bat e riavvia ciò che era avviato.",
+        "Dal pannello si torna anche alla versione precedente, con i dati di allora. Prima di confermare vedi che cosa si perde; i dati di adesso restano in una copia.",
+        "Da un altro computer della rete, per installare una versione o tornare indietro, serve di nuovo la password del pannello.",
+        "aggiorna.bat e aggiorna.sh restano, e servono ancora per passare a questa versione.",
+    ]),
     ("1.10.1", "29 dicembre 2026", [
         "Corretto: un documento aggiunto o modificato e poi pubblicato non veniva creato nelle richieste già avviate. Adesso vale anche per loro, dal passaggio successivo.",
         "Se il passaggio era già stato completato, l'amministratore trova il documento in «Documenti che mancano», nella pagina della richiesta, e lo crea con «Crea adesso».",

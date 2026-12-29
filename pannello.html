@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it" data-dove="%DOVE%">
+<html lang="it" data-dove="%DOVE%" data-versione="%VERSIONE%">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,8 +44,10 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.
 form { display: grid; gap: .6rem; } label { display: grid; gap: .2rem; font-size: .9rem; font-weight: 600; }
 input { font: inherit; font-weight: 400; padding: .45rem .6rem; border: 1px solid var(--linea); border-radius: 6px; background: var(--fondo); color: var(--testo); width: 100%; }
 summary { cursor: pointer; color: var(--accento); font-size: .9rem; } details form { margin-top: .6rem; }
+.novita { max-height: 19rem; overflow: auto; border: 1px solid var(--linea); border-radius: 6px; padding: .75rem 1rem; display: grid; gap: .75rem; } .novita ul { margin: .25rem 0 0; padding-left: 1.2rem; }
+#versione form, #versione details > div { max-width: 46rem; display: grid; gap: .75rem; } #versione details > div { margin-top: .6rem; } #versione label { max-width: 26rem; }
 dialog { border: 1px solid var(--linea); border-radius: 10px; background: var(--foglio); color: var(--testo); max-width: 32rem; padding: 1.5rem; }
-dialog::backdrop { background: rgb(0 0 0 / .5); } dialog > div { display: grid; gap: 1rem; } dialog .azioni { justify-content: flex-end; }
+dialog p { white-space: pre-line; } dialog::backdrop { background: rgb(0 0 0 / .5); } dialog > div { display: grid; gap: 1rem; } dialog .azioni { justify-content: flex-end; }
 a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 </style>
 </head>
@@ -58,6 +60,14 @@ a { color: var(--accento); } a.bottone { color: var(--su-accento); }
 <p class="avviso" id="avviso" role="alert" hidden></p>
 <section class="foglio lavoro" id="lavoro" aria-live="polite" hidden><div class="riga"><h2></h2><span class="tenue"></span></div><pre tabindex="0" aria-label="Messaggi dell'operazione"></pre></section>
 <section class="ambienti" id="ambienti"></section>
+<section class="foglio" id="versione"><div class="riga"><h2>Aggiornamento</h2><span class="segno">Versione %VERSIONE%</span></div>
+<form id="aggiorna"><label>Zip della nuova versione<input name="zip" type="file" accept=".zip"></label>
+<p class="tenue esame" role="status">Dopo averlo scelto vedi che cosa cambia, poi decidi se installarlo. Usa solo lo zip ricevuto da chi distribuisce il programma.</p>
+<div class="novita" tabindex="0" aria-label="Che cosa cambia" hidden></div>
+<label class="chiave" hidden>Password del pannello, di nuovo<input name="password" type="password" autocomplete="off"></label>
+<div><button hidden></button></div></form>
+<details id="indietro" hidden><summary></summary><div><p class="tenue"></p><label class="chiave" hidden>Password del pannello, di nuovo<input name="password" type="password" autocomplete="off"></label>
+<div><button class="secondario piccolo">Torna indietro…</button></div></div></details></section>
 <section class="foglio" id="programma"><div class="riga"><h2>Programma</h2><button class="secondario piccolo" id="installa">Installa le librerie</button></div><ul class="voci"></ul><p class="tenue" id="ora"></p></section>
 <section class="foglio" id="certificato"><div class="riga"><h2>Certificato di cifratura</h2><span class="segno"></span></div>
 <p class="tenue descrizione"></p><p class="avviso problema" hidden></p><p class="nota" hidden></p><ul class="voci"></ul>
@@ -107,7 +117,7 @@ const NOMI = { effettivo: ["Ambiente effettivo", "I dati veri dell'ufficio."], p
 const STATI = { avviato: "Avviato", fermo: "Fermo", occupata: "Porta occupata", errore: "Impostazioni errate" }, ICONE = { bene: "✓", nota: "i", attenzione: "!", errore: "✕" };
 const ESITI = { bene: "a posto", nota: "nota", attenzione: "attenzione", errore: "errore" };
 const riquadri = {}, data = new Intl.DateTimeFormat("it", { dateStyle: "medium", timeStyle: "short" });
-let cambiaCertificato = false;
+let cambiaCertificato = false, scelto = null, riapre = 0;
 let stato = null, visti = "", attesa, inCorso = false;
 
 function crea(tipo, testo, classe) { const e = document.createElement(tipo); if (testo) e.textContent = testo; if (classe) e.className = classe; return e; }
@@ -124,7 +134,7 @@ async function chiama(percorso, dati) {
     throw new Error(DA_RETE ? "Il pannello non risponde. Controlla che sul server la sua finestra sia aperta." : "Il pannello è chiuso. Per usarlo riapri pannello.bat o pannello.sh."); }
   const corpo = await risposta.json();
   if (risposta.status === 401) { entrato(""); throw new Error(corpo.errore); }
-  if (!risposta.ok) throw new Error(corpo.errore);
+  if (!risposta.ok) throw Object.assign(new Error(corpo.errore), { definitivo: true });
   return corpo;
 }
 async function comanda(azione, dati = {}) {
@@ -225,6 +235,50 @@ $("#rete form").addEventListener("submit", async evento => {
 $("#ricontrolla").addEventListener("click", () => comanda("controlla"));
 $("#installa").addEventListener("click", () => comanda("installa"));
 
+function piu(chi, uno, tanti) { return `${chi} ${chi === 1 ? uno : tanti}`; }
+function dimentica(testo) {
+  const f = $("#aggiorna"); scelto = null; $(".novita", f).hidden = $(".chiave", f).hidden = $("button", f).hidden = true; if (testo) $(".esame", f).textContent = testo;
+}
+$("#aggiorna").zip.addEventListener("change", async evento => {
+  const f = $("#aggiorna"), file = evento.target.files[0]; dimentica("Controllo il file…"); avviso("");
+  if (!file) { dimentica("Nessun file scelto."); return; }
+  try {
+    const risposta = await fetch("/pacchetto", { method: "POST", headers: { "X-Firma": firma }, body: file }), esito = await risposta.json();
+    if (risposta.status === 401) entrato("");
+    if (!risposta.ok) throw new Error(esito.errore);
+    if (esito.confronto <= 0) { dimentica(esito.confronto ? `Lo zip contiene la versione ${esito.versione}, più vecchia della ${esito.attuale} che stai usando.` : `La versione ${esito.versione} è già installata.`); return; }
+    scelto = esito;
+    $(".esame", f).textContent = `Lo zip è integro e contiene la versione ${esito.versione}. Adesso usi la ${esito.attuale}. Che cosa cambia:`;
+    $(".novita", f).replaceChildren(...esito.novita.map(n => { const d = crea("div"), u = crea("ul"); u.append(...n.voci.map(v => crea("li", v))); d.append(crea("h3", `${n.versione}, ${n.data}`), u); return d; }));
+    $(".novita", f).hidden = !esito.novita.length; $(".chiave", f).hidden = !DA_RETE; f.password.required = DA_RETE;
+    $("button", f).textContent = `Installa la versione ${esito.versione}…`; $("button", f).hidden = false;
+  } catch (e) { dimentica(e instanceof TypeError ? "Il file non è arrivato: riprova." : e.message); }
+});
+function fermati() {
+  const quali = Object.keys(NOMI).filter(q => stato.ambienti[q].stato === "avviato").map(q => "l'" + NOMI[q][0].toLowerCase());
+  return quali.length ? `\nFermo ${quali.join(" e ")}, poi riavvio: chi sta lavorando perde ciò che non ha salvato.` : "";
+}
+$("#aggiorna").addEventListener("submit", async evento => {
+  evento.preventDefault(); const f = evento.target; if (!scelto) return;
+  if (await conferma(`Installare la versione ${scelto.versione}?`, "Prima faccio una copia dei dati, poi controllo che non manchi niente. Se qualcosa non riesce, resta la versione di adesso con i suoi dati."
+    + fermati() + "\nAlla fine il pannello si riapre da solo.", "Installa") && await comanda("aggiorna", { impronta: scelto.impronta, password: f.password.value })) { f.reset(); dimentica("Installazione avviata: i messaggi sono in alto."); scrollTo({ top: 0 }); }
+});
+function cheSiPerde(p) {
+  return Object.entries(p.copie).map(([quale, c]) => `${NOMI[quale][0]}: tornano i dati del ${data.format(new Date(c.creata))}, con ${piu(c.richieste, "richiesta", "richieste")}`
+    + (c.adesso === null ? "" : ` (adesso ${c.adesso === 1 ? "è" : "sono"} ${c.adesso})`) + ".").concat(Object.keys(p.copie).length ? ["Tutto ciò che è stato inserito o modificato dopo non si vedrà più nel programma."] : []).join("\n");
+}
+$("#indietro button").addEventListener("click", async () => {
+  const p = stato.controlli.precedente, chiave = $("#indietro input"), copie = Object.fromEntries(Object.entries(p.copie).map(([q, c]) => [q, c.file]));
+  if (await conferma(`Tornare alla versione ${p.versione}?`, (cheSiPerde(p) + (cheSiPerde(p) ? "\nI dati di adesso non vengono cancellati: ne faccio prima una copia." : "I dati restano quelli di adesso.")) + fermati()
+    + "\nAlla fine il pannello si riapre, se serve in una scheda nuova.", "Torna indietro", true)
+    && await comanda("indietro", { versione: p.versione, copie, password: chiave.value })) { chiave.value = ""; scrollTo({ top: 0 }); }
+});
+function mostraPrecedente(p) {
+  const r = $("#indietro"); r.hidden = !p; if (!p) return;
+  $("summary", r).textContent = `Torna alla versione ${p.versione}`; $(".chiave", r).hidden = !DA_RETE || !!p.problema; $("button", r).hidden = !!p.problema;
+  $("p", r).textContent = p.problema || `Rimette i file della ${p.versione}. ${cheSiPerde(p) ? cheSiPerde(p) + " I dati di adesso restano in una copia di sicurezza." : "I dati restano quelli di adesso."}`;
+}
+
 function mostraRete(rete, occupato) {
   const r = $("#rete"), f = $("form", r); r.hidden = !rete; if (!rete) return;
   $(".segno", r).textContent = rete.attiva ? "Attivo" : "Non attivo"; $(".segno", r).className = "segno " + (rete.attiva ? "avviato" : "");
@@ -267,6 +321,7 @@ function mostra() {
     if (pre.textContent !== testo) { pre.textContent = testo; pre.scrollTop = pre.scrollHeight; }
   }
   mostraRete(stato.rete, occupato);
+  for (const b of document.querySelectorAll("#versione button, #aggiorna input")) b.disabled = occupato || !controlli;
   for (const b of document.querySelectorAll("#certificato button")) b.disabled = occupato || !controlli || !controlli.librerie;
   $("#ricontrolla").disabled = $("#installa").disabled = occupato;
   $("#ricontrolla").textContent = occupato && lavoro.titolo === "Controllo" ? "Controllo…" : "Ricontrolla";
@@ -292,6 +347,7 @@ function mostra() {
     visti = firmaControlli;
     voci($("#programma .voci"), controlli.programma);
     mostraCertificato(controlli.certificato);
+    mostraPrecedente(controlli.precedente);
     $("#installa").hidden = controlli.librerie; $("#ora").textContent = `Ultimo controllo: ${data.format(controlli.ora * 1000)}.`;
     for (const [quale, r] of Object.entries(riquadri)) {
       voci($(".voci", r), controlli[quale].voci);
@@ -310,8 +366,13 @@ async function aggiorna() {
   clearTimeout(attesa);
   if (inCorso) return;
   inCorso = true;
-  try { const chiuso = !stato; stato = await chiama("/stato"); mostra(); if (chiuso || $("#avviso").dataset.chiuso) { avviso(""); delete $("#avviso").dataset.chiuso; } }
-  catch (e) { if (DA_RETE && !firma) return; avviso(e.message); $("#avviso").dataset.chiuso = "1"; for (const b of document.querySelectorAll("main button")) b.disabled = true; }
+  try { const chiuso = !stato; stato = await chiama("/stato");
+    if (stato.versione !== document.documentElement.dataset.versione) { location.reload(); return; }  // il pannello è stato aggiornato: serve la pagina nuova
+    riapre = stato.lavoro && stato.lavoro.riapre && stato.lavoro.esito === null ? Date.now() : 0; mostra(); if (chiuso || $("#avviso").dataset.chiuso) { avviso(""); delete $("#avviso").dataset.chiuso; } }
+  catch (e) {
+    if (DA_RETE && !firma) return;
+    if (riapre && firma && Date.now() - riapre < 180000 && !e.definitivo) { $("#lavoro span").textContent = "Il pannello si sta riaprendo…"; return; }
+    avviso(e.message); $("#avviso").dataset.chiuso = "1"; for (const b of document.querySelectorAll("main button")) b.disabled = true; }
   finally { inCorso = false; clearTimeout(attesa); if (firma || !DA_RETE) attesa = setTimeout(aggiorna, stato && stato.lavoro && stato.lavoro.esito === null ? 700 : 4000); }
 }
 if (DA_RETE) { entrato(firma); if (firma) aggiorna(); } else { $("#tutto").hidden = false; aggiorna(); }

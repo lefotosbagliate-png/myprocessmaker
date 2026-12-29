@@ -9,3 +9,5 @@
 6. `python strumenti/crea_pacchetto.py <sorgenti> versioni`
 7. `python strumenti/prova_aggiornamento.py <python del venv> versioni/<nuovo>.zip versioni/<ogni precedente>.zip`: deve riuscire da tutte.
 8. Copia il pacchetto anche come `myprocessmaker.zip`. Non cancellare i pacchetti in `versioni/`: servono al passo 7.
+
+Dalla 1.11.0 si aggiorna anche dal pannello: quello della versione vecchia installa la nuova e la avvia con `--riaperto`, passandole `dati/pannello/ripresa.json`. Se cambi quel formato o i nomi dei comandi di `manage.py`, prova l'aggiornamento dal pannello partendo dalla 1.11.0 e il ritorno indietro.

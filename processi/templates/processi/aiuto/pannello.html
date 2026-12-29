@@ -4,6 +4,7 @@
 <dt>Avviare e fermare</dt><dd>«Avvia», «Riavvia» e «Ferma» valgono solo per l'ambiente del riquadro, anche se era stato avviato con <code>avvia.bat</code> o <code>prova.bat</code>. Con le impostazioni iniziali i due ambienti usano la stessa porta: per avviarne uno il pannello propone di fermare l'altro. Con porte diverse possono stare avviati insieme.</dd>
 <dt>Primo avvio</dt><dd>«Installa le librerie» prepara ciò che manca; poi il pannello chiede nome e password dell'amministratore.</dd>
 <dt>Copie e ripristini</dt><dd>«Fai una copia adesso» si può usare anche con il programma avviato. «Ripristina» chiede conferma, ferma il programma, mette da parte i dati attuali, rimette quelli della copia e riavvia. Le copie di prova non si ripristinano sull'ambiente effettivo.</dd>
+<dt>Aggiornare</dt><dd>In «Aggiornamento» si installa una nuova versione o si torna alla precedente: vedi <a href="#aggiornare">Aggiornare il programma</a>.</dd>
 <dt>Se un'operazione non riesce</dt><dd>Il motivo compare in alto. I messaggi restano in <code>pannello.log</code> e <code>avvio.log</code>, nella cartella dei dati.</dd>
 </dl>
 <h3>Usarlo da un altro computer</h3>
@@ -12,7 +13,7 @@
 <li>Se il firewall di Windows lo chiede, permetti a Python di ricevere collegamenti dalla rete privata o del dominio, non da quella pubblica. Se non lo chiede e il pannello non si apre, usa il comando scritto in fondo al riquadro.</li>
 <li>Sull'altro computer apri l'indirizzo scritto nel riquadro, per esempio <code>https://server-ufficio:8008/</code>, e scrivi la password. La prima volta il browser può avvisare che non riconosce il certificato.</li>
 </ol>
-<p>Dagli altri computer si fa tutto, tranne cambiare la password e disattivare l'accesso. L'accesso resta attivo ogni volta che riapri il pannello sul server, e scade dopo due ore senza comandi. Dopo cinque password sbagliate quel computer deve aspettare, sempre di più a ogni errore; dal server si entra comunque. Accessi ed errori sono annotati in <code>dati/pannello/accessi.log</code>.</p>
+<p>Dagli altri computer si fa tutto, tranne cambiare la password e disattivare l'accesso. Per installare una versione o tornare alla precedente il pannello chiede di nuovo la password. L'accesso resta attivo ogni volta che riapri il pannello sul server, e scade dopo due ore senza comandi. Dopo cinque password sbagliate quel computer deve aspettare, sempre di più a ogni errore; dal server si entra comunque. Accessi ed errori sono annotati in <code>dati/pannello/accessi.log</code>.</p>
 <p>L'ambiente di prova si avvia anche da lontano, ma si apre solo dal server.</p>
 <h3>Certificato di cifratura</h3>
 <p>Il riquadro «Certificato di cifratura» dice quale certificato si usa, fino a quando vale e per quali nomi del server.</p>
@@ -27,4 +28,4 @@
 <p>All'inizio il programma e l'ambiente di prova usano la porta 8000, il pannello la 8008. Per cambiarle avvia <code>porte.bat</code>, o <code>./porte.sh</code> su Linux, e scrivi i nuovi numeri; in un comando solo: <code>porte.bat 8000 8008</code>. Lo script rifiuta una porta già occupata e due porte uguali per programma e pannello. Il cambio vale dopo aver riavviato il programma e riaperto il pannello. Ricordati di avvisare i colleghi e di aggiornare il firewall.</p>
 <h3>La finestra del pannello</h3>
 <p>Tieni aperta sul server la finestra nera finché usi il pannello, anche da un altro computer. Chiuderla non ferma MyProcessMaker, che però va riavviato dopo aver spento il computer o chiuso la sessione di Windows.</p>
-<p>Prima di aggiornare il programma fermalo dal pannello; dopo l'aggiornamento chiudi e riapri il pannello.</p>
+<p>Durante un aggiornamento il pannello si chiude e si riapre da solo nella stessa finestra: non chiuderla. Se aggiorni con <code>aggiorna.bat</code>, invece, chiudi prima il pannello e riaprilo dopo.</p>

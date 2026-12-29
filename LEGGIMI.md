@@ -80,7 +80,8 @@ Avvia `pannello.bat` o `./pannello.sh`: è un programma a parte, funziona anche 
 
 - controlla librerie, archivio, allegati, email, certificato e copie;
 - avvia, ferma e riavvia, anche ciò che è stato aperto con `avvia.bat` o `prova.bat`;
-- fa le copie di sicurezza e le ripristina, dopo una conferma e mettendo da parte i dati attuali.
+- fa le copie di sicurezza e le ripristina, dopo una conferma e mettendo da parte i dati attuali;
+- installa una nuova versione del programma e torna alla precedente: vedi «Aggiornarlo».
 
 Per usarlo da un altro PC della rete:
 
@@ -166,7 +167,13 @@ Perché i collegamenti nelle email si aprano dagli altri computer, imposta `nomi
 
 ## Aggiornarlo
 
-1. Ferma il programma con Ctrl+C.
+**Dal pannello di controllo:** in «Aggiornamento» scegli lo zip, leggi che cosa cambia e conferma. Il pannello ferma il programma, lo aggiorna,
+riavvia ciò che era avviato e si riapre da solo. Da un altro PC chiede di nuovo la password. Usa solo zip ricevuti da chi distribuisce il
+programma: installarne uno vuol dire eseguire sul server quello che contiene.
+
+**Senza pannello, o da una versione precedente alla 1.11.0:**
+
+1. Ferma il programma e chiudi il pannello.
 2. Trascina lo zip della nuova versione sull'icona di `aggiorna.bat`, nella cartella che contiene i tuoi dati. Su Linux: `./aggiorna.sh nuovo.zip`.
 3. Quando leggi «Versione … installata», avvia il programma come sempre.
 
@@ -181,7 +188,8 @@ Il programma protegge i dati a ogni aggiornamento, dati di prova compresi:
 - se un passaggio non riesce, rimette la versione di prima con i suoi dati;
 - non apre dati già usati con una versione più recente.
 
-I file della versione sostituita restano in `versioni-precedenti`. Per tornare indietro ferma il programma, scrivi `aggiorna.bat indietro` nel
+I file della versione sostituita restano in `versioni-precedenti`. Per tornare indietro usa «Torna alla versione…» nel pannello, che
+rimette anche i dati di allora e tiene una copia di quelli attuali. Senza pannello ferma il programma, scrivi `aggiorna.bat indietro` nel
 Prompt dei comandi, poi avvia `ripristina.bat` e scegli la copia fatta prima dell'aggiornamento.
 
 ## Progettare processi e moduli
@@ -231,7 +239,8 @@ Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le ren
 - `aggiorna.py` sostituisce i file del programma; `processi/aggiornamento.py` aggiorna i dati e li confronta con quelli di prima. Se una versione cambia
   apposta dei valori già inseriti, va dichiarato in `CAMBIATI_APPOSTA`.
 - `pannello.py` e `pannello.html` sono il pannello di controllo, che usa solo la libreria di base di Python; `processi/in_funzione.py` è il modo in
-  cui riconosce e ferma il programma avviato, `manage.py stato` controlla un ambiente.
+  cui riconosce e ferma il programma avviato, `manage.py stato` controlla un ambiente. Dopo un aggiornamento il pannello si riapre
+  con `--riaperto` e legge da `dati/pannello/ripresa.json` come continuare: chi cambia quel formato pensi al pannello della versione precedente.
 - `porte.py` cambia le porte; `processi/impostazioni.py` scrive in `impostazioni.ini` senza perdere commenti e valori; `processi/certificati.py`
   descrive e controlla i certificati.
 - `processi/https.py` è il server web con il certificato; `processi/backup.py` fa copie e ripristini; `processi/scambio.py` esporta e importa.

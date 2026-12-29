@@ -1,10 +1,11 @@
-"""Pannello di controllo: mostra lo stato del programma, lo avvia, lo ferma, fa le copie e le ripristina.
+"""Pannello di controllo: mostra lo stato del programma, lo avvia, lo ferma, lo aggiorna, fa le copie e le ripristina.
 
 È un programma a parte e usa solo la libreria di base di Python, così funziona anche quando il resto è fermo, incompleto
 o non parte. Si apre nel browser. Da questo computer entra chi conosce la firma creata a ogni avvio; dagli altri, solo se
 qui si è scelta una password, chi la conosce, con un collegamento cifrato.
 """
 
+import ast
 import base64
 import configparser
 import hashlib
@@ -36,6 +37,9 @@ WINDOWS = os.name == "nt"
 PYTHON = CARTELLA / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
 MIO = CARTELLA / "dati" / "pannello.json"
 RETE = CARTELLA / "dati" / "pannello"  # impostazioni, certificato e registro degli accessi dalla rete
+RIPRESA = RETE / "ripresa.json"  # quello che il pannello lascia a sé stesso quando si riapre dopo un aggiornamento
+PACCHETTO = RETE / "pacchetto.zip"  # l'ultimo scelto
+PACCHETTO_MAX = 300 * 1024 ** 2
 NOMI = {"effettivo": "ambiente effettivo", "prova": "ambiente di prova"}
 BENE, NOTA, ATTENZIONE, ERRORE = "bene", "nota", "attenzione", "errore"
 ATTESA_AVVIO, ATTESA_ARRESTO = 90, 40  # secondi
@@ -226,12 +230,14 @@ class Lavori:
         self.ultimo = None  # quello in corso o l'ultimo finito
         self.numero = 0
         self.controlli = None
+        self.da_riprendere = None  # quello che servirà al pannello nuovo
+        self.ripresa = None  # lo stesso, a lavoro finito: da qui in poi il pannello si può riaprire
 
-    def avvia(self, titolo, quale, funzione, *argomenti, da=""):
+    def avvia(self, titolo, quale, funzione, *argomenti, da="", righe=()):
         if not self.occupato.acquire(blocking=False):
             raise Errore("Sto ancora finendo l'operazione precedente: aspetta che termini.")
         self.numero += 1
-        self.ultimo = {"numero": self.numero, "titolo": titolo, "ambiente": quale, "da": da, "righe": [], "esito": None}
+        self.ultimo = {"numero": self.numero, "titolo": titolo, "ambiente": quale, "da": da, "righe": list(righe), "esito": None}
         threading.Thread(target=self._esegui, args=[funzione, *argomenti], daemon=True).start()
 
     def _esegui(self, funzione, *argomenti):
@@ -247,6 +253,9 @@ class Lavori:
             except Exception as errore:
                 self.scrivi(f"Errore imprevisto: {type(errore).__name__}: {errore}")
                 esito = "fallito"
+            if self.da_riprendere:
+                self.ripresa = self.da_riprendere
+                return  # finisce il pannello che si riapre: fino ad allora l'operazione è in corso
             if funzione not in (self.controlla, self.inizia):
                 try:
                     self.controlla()
@@ -254,7 +263,8 @@ class Lavori:
                     self.scrivi(f"Controllo non riuscito: {errore}")
             lavoro["esito"] = esito
         finally:
-            self.occupato.release()
+            if not self.ripresa:
+                self.occupato.release()
 
     def scrivi(self, testo):
         self.ultimo["righe"] += [r for r in testo.splitlines() if r.strip()]
@@ -299,15 +309,19 @@ class Lavori:
 
     # --- controlli
 
-    def inizia(self, rete):
-        """All'apertura del pannello: se era raggiungibile dalla rete, torna a esserlo."""
+    def inizia(self, rete, da_avviare=()):
+        """All'apertura del pannello: se era raggiungibile dalla rete, torna a esserlo. Dopo un aggiornamento riavvia ciò che era avviato."""
         rete.cifra()
-        self.controlla()
+        try:
+            for quale in da_avviare:
+                self.parti(quale)
+        finally:
+            self.controlla()
 
     def controlla(self):
         generali, librerie = self._programma()
         self.controlli = {"ora": time.time(), "librerie": librerie, "programma": generali, "certificato": self._certificato(librerie),
-                          **{quale: self._ambiente(quale, librerie) for quale in NOMI}}
+                          **(ambienti := {quale: self._ambiente(quale, librerie) for quale in NOMI}), "precedente": precedente(ambienti)}
 
     def _programma(self):
         voci = []
@@ -342,7 +356,7 @@ class Lavori:
             return {"errore": str(errore), "scelti": scelti}
 
     def _ambiente(self, quale, librerie):
-        voci, amministratore, vuoto = [], None, False
+        voci, amministratore, vuoto, esito = [], None, False, {}
         try:
             vuoto = mai_usato(quale)
             if vuoto:
@@ -366,7 +380,8 @@ class Lavori:
                          if giorni >= 1 else "L'ultima ha meno di un giorno."))
         else:
             voci.append(("Copie di sicurezza", NOTA if vuoto or quale == "prova" else ATTENZIONE, "Ancora nessuna."))
-        return {"voci": voci, "manca_amministratore": quale == "effettivo" and amministratore is False, "vuoto": vuoto, "copie": copie}
+        return {"voci": voci, "manca_amministratore": quale == "effettivo" and amministratore is False, "vuoto": vuoto, "copie": copie,
+                "versione": esito.get("versione"), "richieste": esito.get("richieste")}
 
     # --- operazioni
 
@@ -480,6 +495,50 @@ class Lavori:
         if era_avviato:
             self.parti(quale)
 
+    def aggiorna(self, sigla):
+        if impronta_del_file(PACCHETTO) != sigla:
+            raise Errore("Lo zip è cambiato: sceglilo di nuovo.")
+        self._cambia_versione([PACCHETTO])
+
+    def torna_indietro(self, copie):
+        self._cambia_versione(["indietro", "--copie", *(f"{'1' if quale == 'prova' else '0'}={file}" for quale, file in copie.items())])
+
+    def _cambia_versione(self, argomenti):
+        """Fa lavorare aggiorna.py a programma fermo. Poi si riapre anche il pannello, che riavvia ciò che era avviato."""
+        self.ultimo["riapre"] = True
+        avviati, problema = [], None
+        try:
+            for quale in [q for q in NOMI if risponde(q)]:
+                self.ferma(quale)
+                avviati.append(quale)
+            self.esegui(["aggiorna.py", *argomenti], "effettivo")
+            self._prepara_ripresa(avviati)
+        except Errore as errore:
+            problema = errore
+        if self.da_riprendere and self.da_riprendere["riprende"]:
+            return
+        for quale in avviati:
+            try:
+                self.parti(quale)
+            except Errore as errore:
+                if problema:
+                    self.scrivi(f"Non riesco a riavviare l'{NOMI[quale]}. {errore}")
+                problema = problema or errore
+        if problema:
+            raise Errore(str(problema)) from problema  # ripetuto alla fine, dopo i messaggi dell'avvio
+
+    def _prepara_ripresa(self, avviati):
+        if aggiorna.versione((CARTELLA / aggiorna.FILE_VERSIONE).read_text(encoding="utf-8")) == VERSIONE:
+            return
+        try:
+            chiedi_json(["-c", "import pannello; print(1)"])
+        except Errore as errore:
+            self.scrivi(f"Il pannello non si riapre da solo: chiudilo e riaprilo. {errore}")
+            return
+        self.scrivi("Riapro il pannello...")
+        # Le versioni fino alla 1.10.1 non sanno riprendere: si aprono da capo, in una scheda nuova.
+        self.da_riprendere = {"riprende": '"--riaperto"' in (CARTELLA / "pannello.py").read_text(encoding="utf-8"), "avvia": avviati}
+
     def amministratore(self, dati):
         self._librerie_pronte()
         self.scrivi("Preparo i dati...")
@@ -513,6 +572,60 @@ def elenco_copie(quale):
     return copie, ""
 
 
+# --- versioni
+
+def impronta_del_file(file):
+    try:
+        with open(file, "rb") as f:
+            calcolo = hashlib.sha256()
+            while pezzo := f.read(1 << 20):
+                calcolo.update(pezzo)
+            return calcolo.hexdigest()
+    except OSError:
+        return ""
+
+
+def esamina(file):
+    """Che versione c'è nello zip e che cosa cambia. Il pacchetto si legge soltanto: niente di quello che contiene viene eseguito."""
+    try:
+        nuova, _ = aggiorna.leggi(file)
+    except aggiorna.Errore as errore:
+        raise Errore(str(errore)) from errore
+    confronto = (aggiorna.numeri(nuova) > aggiorna.numeri(VERSIONE)) - (aggiorna.numeri(nuova) < aggiorna.numeri(VERSIONE))
+    novita = []
+    try:
+        with zipfile.ZipFile(file) as z:
+            albero = ast.parse(z.read(f"{aggiorna.RADICE}/processi/novita.py"))
+        elenco = next(ast.literal_eval(n.value) for n in albero.body if isinstance(n, ast.Assign) and n.targets[0].id == "NOVITA")
+        novita = [{"versione": str(v), "data": str(d), "voci": [str(x) for x in voci]} for v, d, voci in elenco
+                  if aggiorna.numeri(VERSIONE) < aggiorna.numeri(v) <= aggiorna.numeri(nuova)]
+    except (KeyError, ValueError, TypeError, SyntaxError, AttributeError, StopIteration):
+        pass  # si installa comunque: manca solo l'elenco
+    return {"versione": nuova, "attuale": VERSIONE, "confronto": confronto, "novita": novita, "impronta": impronta_del_file(file)}
+
+
+def precedente(ambienti):
+    """La versione a cui si può tornare, con le copie da ripristinare. Senza `file` i dati di quell'ambiente vanno già bene."""
+    try:
+        _, vecchia, cartella_vecchia = aggiorna.precedente()
+    except (aggiorna.Errore, OSError):
+        return None
+    esito = {"versione": vecchia, "problema": "", "copie": {}}
+    if not (cartella_vecchia / "pannello.py").is_file():
+        esito["problema"] = f"La versione {vecchia} non ha il pannello: per tornarci chiudi il pannello e usa «aggiorna.bat indietro»."
+    for quale, ambiente in ambienti.items():
+        dati = ambiente["versione"]
+        if ambiente["vuoto"] or (dati and aggiorna.numeri(dati) <= aggiorna.numeri(vecchia)):
+            continue
+        copia = next((c for c in ambiente["copie"] if c.get("versione") == vecchia), None)
+        if copia:
+            esito["copie"][quale] = {**copia, "adesso": ambiente["richieste"]}
+        elif not esito["problema"]:
+            esito["problema"] = (f"Per tornare alla versione {vecchia} serve una copia dei dati fatta con quella versione, ma per l'{NOMI[quale]} "
+                                 "non c'è nella cartella delle copie.")
+    return esito
+
+
 # --- uso dalla rete
 
 class Guardia:
@@ -525,7 +638,7 @@ class Guardia:
         self.blocco = threading.Lock()  # un tentativo alla volta: provarne tanti insieme non aiuta
         self.falliti, self.recenti, self.entrati = {}, [], {}
 
-    def accesso(self, chi, password, scelte):
+    def verifica(self, chi, password, scelte):
         with self.blocco:
             adesso = time.time()
             self.recenti = [q for q in self.recenti if q > adesso - 3600]
@@ -541,6 +654,11 @@ class Guardia:
                 annota(chi, "password sbagliata")
                 raise Errore("Password sbagliata.")
             self.falliti.pop(chi, None)
+
+    def accesso(self, chi, password, scelte):
+        self.verifica(chi, password, scelte)
+        with self.blocco:
+            adesso = time.time()
             self.entrati = {f: q for f, q in self.entrati.items() if q > adesso}
             firma = secrets.token_urlsafe(24)
             self.entrati[firma] = adesso + self.DURATA
@@ -586,9 +704,12 @@ def nomi_del_server():
 class Rete:
     """La porta del pannello. Da questo computer si entra con la firma; dagli altri, se qui si è scelta una password, con quella."""
 
-    def __init__(self, lavori):
-        self.lavori, self.firma = lavori, secrets.token_urlsafe(24)
+    def __init__(self, lavori, ripresa=None):
+        # Dopo un aggiornamento restano validi la firma, la porta e chi era entrato: le pagine aperte si ricollegano da sole.
+        ripresa = ripresa or {"firma": secrets.token_urlsafe(24), "porta": 0, "entrati": {}}
+        self.lavori, self.firma, self.riserva = lavori, ripresa["firma"], ripresa["porta"]
         self.server, self.problema, self.guardia = None, "", Guardia()
+        self.guardia.entrati = ripresa["entrati"]
         try:
             self.scelte = json.loads((RETE / "rete.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -625,7 +746,10 @@ class Rete:
                     break
                 time.sleep(0.5)
         if not self.server:
-            self.server = Server("127.0.0.1", 0, self)
+            try:
+                self.server = Server("127.0.0.1", self.riserva, self)
+            except OSError:
+                self.server = Server("127.0.0.1", 0, self)
         MIO.parent.mkdir(exist_ok=True)
         in_funzione.scrivi(MIO, json.dumps({"porta": self.server.server_address[1], "firma": self.firma}))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -791,7 +915,7 @@ class Risposte(BaseHTTPRequestHandler):
         if self.path == "/":
             sigla = secrets.token_urlsafe(12)
             pagina = (CARTELLA / "pannello.html").read_text(encoding="utf-8").replace("%SIGLA%", sigla).replace(
-                "%DOVE%", "rete" if self.remoto else "server")
+                "%DOVE%", "rete" if self.remoto else "server").replace("%VERSIONE%", VERSIONE)
             self.rispondi(200, pagina.encode(), "text/html", **{"Content-Security-Policy": f"default-src 'none'; img-src data:; connect-src 'self'; "
                           f"script-src 'nonce-{sigla}'; style-src 'nonce-{sigla}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
         elif self.path == "/stato":
@@ -801,12 +925,14 @@ class Risposte(BaseHTTPRequestHandler):
             usato, scelto = ambienti["effettivo"].get("certificato"), ((controlli or {}).get("certificato") or {}).get("impronta")
             if usato and scelto and usato != scelto:
                 ambienti["effettivo"]["riavviare"] += " Il certificato è cambiato: riavvia per usare quello nuovo."
-            self.rispondi(200, {"programma": "pannello", "lavoro": lavoro, "controlli": controlli, "cartella": str(CARTELLA),
+            self.rispondi(200, {"programma": "pannello", "versione": VERSIONE, "lavoro": lavoro, "controlli": controlli, "cartella": str(CARTELLA),
                                 "rete": None if self.remoto else self.server.rete.stato(), "ambienti": ambienti})
         else:
             self.rispondi(404, {"errore": "Pagina inesistente."})
 
     def do_POST(self):
+        if self.path == "/pacchetto":
+            return self.ricevi_pacchetto()
         # Si legge sempre tutto prima di rispondere: altrimenti chi viene rifiutato vede solo un collegamento interrotto.
         lunghezza = self.headers.get("Content-Length") or "0"
         corpo = self.rfile.read(min(int(lunghezza), 1_000_000)) if lunghezza.isdecimal() else b""
@@ -819,6 +945,43 @@ class Risposte(BaseHTTPRequestHandler):
             self.rispondi(409, {"errore": str(errore)})
         except (ValueError, KeyError, TypeError, AttributeError):
             self.rispondi(400, {"errore": "Richiesta non valida."})
+
+    def ricevi_pacchetto(self):
+        """Lo zip arriva così com'è, e va su disco a pezzi. Qui viene solo esaminato: per installarlo serve un altro comando."""
+        lunghezza = self.headers.get("Content-Length") or ""
+        manca = int(lunghezza) if lunghezza.isdecimal() else 0
+        self.close_connection = True
+        if not self.ammesso():
+            for _ in range(20):  # chi viene rifiutato legge il motivo solo se prima si riceve quello che sta mandando
+                if manca <= 0 or not (pezzo := self.rfile.read(min(manca, 1 << 20))):
+                    break
+                manca -= len(pezzo)
+            return
+        try:
+            if not 0 < manca <= PACCHETTO_MAX:
+                raise Errore("Il file è vuoto o troppo grande per essere una versione del programma.")
+            if self.server.lavori.occupato.locked():
+                raise Errore("Sto ancora finendo l'operazione precedente: aspetta che termini.")
+            RETE.mkdir(parents=True, exist_ok=True)
+            descrittore, provvisorio = tempfile.mkstemp(dir=RETE, suffix=".in-arrivo")
+            try:
+                with os.fdopen(descrittore, "wb") as f:
+                    while manca and (pezzo := self.rfile.read(min(manca, 1 << 20))):
+                        manca -= len(pezzo)
+                        f.write(pezzo)
+                if manca:
+                    raise Errore("Il file non è arrivato per intero: riprova.")
+                esito = esamina(provvisorio)
+                if self.server.lavori.occupato.locked():
+                    raise Errore("Nel frattempo è iniziata un'altra operazione: aspetta che termini e riprova.")
+                os.replace(provvisorio, PACCHETTO)
+            finally:
+                Path(provvisorio).unlink(missing_ok=True)
+            self.rispondi(200, esito)
+        except Errore as errore:
+            self.rispondi(409, {"errore": str(errore)})
+        except OSError as errore:
+            self.rispondi(409, {"errore": f"Non riesco a salvare il file. {errore}"})
 
     def comanda(self, azione, dati):
         lavori, rete = self.server.lavori, self.server.rete
@@ -844,6 +1007,8 @@ class Risposte(BaseHTTPRequestHandler):
             return lavori.avvia("Creazione dell'amministratore", "effettivo", lavori.amministratore, campi, da=chi)
         if azione == "certificato":
             return self.certificato(dati, chi)
+        if azione in ("aggiorna", "indietro"):
+            return self.cambia_versione(azione, dati, chi)
         quale = dati["ambiente"]
         if quale not in NOMI:
             raise ValueError
@@ -863,6 +1028,34 @@ class Risposte(BaseHTTPRequestHandler):
             lavori.avvia(f"Ripristino: {nome}", quale, lavori.ripristina, quale, file, da=chi)
         else:
             raise ValueError
+
+    def cambia_versione(self, azione, dati, chi):
+        """Dagli altri computer serve di nuovo la password: installare uno zip vuol dire eseguire sul server quello che contiene."""
+        lavori, rete = self.server.lavori, self.server.rete
+        if self.remoto:
+            rete.guardia.verifica(chi, str(dati["password"]), rete.scelte)
+        if not PYTHON.exists():
+            raise Errore("Prima installa le librerie.")
+        if azione == "aggiorna":
+            esito = esamina(PACCHETTO)
+            if esito["impronta"] != dati["impronta"]:
+                raise Errore("Lo zip è cambiato: sceglilo di nuovo.")
+            if esito["confronto"] <= 0:
+                raise Errore(f"Lo zip contiene la versione {esito['versione']}, e adesso c'è la {VERSIONE}.")
+            if chi:
+                annota(chi, f"installa la versione {esito['versione']}, impronta {esito['impronta']}")
+            return lavori.avvia(f"Aggiornamento alla versione {esito['versione']}", "", lavori.aggiorna, esito["impronta"], da=chi)
+        prima = (lavori.controlli or {}).get("precedente")
+        if not prima or prima["versione"] != dati["versione"]:
+            raise Errore("Non trovo la versione precedente: premi «Ricontrolla» e riprova.")
+        if prima["problema"]:
+            raise Errore(prima["problema"])
+        copie = {quale: copia["file"] for quale, copia in prima["copie"].items()}
+        if copie != dati["copie"]:
+            raise Errore("Le copie sono cambiate: ricontrolla che cosa si perde e riprova.")
+        if chi:
+            annota(chi, f"torna alla versione {prima['versione']}")
+        lavori.avvia(f"Ritorno alla versione {prima['versione']}", "", lavori.torna_indietro, copie, da=chi)
 
     def certificato(self, dati, chi):
         rete, azione = self.server.rete, dati["azione"]
@@ -956,16 +1149,22 @@ except (OSError, aggiorna.Errore):
 
 
 def principale():
-    apri = "--non-aprire" not in sys.argv
-    if pronto := in_funzione.pannello_aperto(CARTELLA):
+    ripresa = leggi_ripresa() if "--riaperto" in sys.argv else None
+    apri = "--non-aprire" not in sys.argv and not ripresa
+    if not ripresa and (pronto := in_funzione.pannello_aperto(CARTELLA)):
         print("Il pannello è già aperto in un'altra finestra: lo mostro nel browser.")
         if apri:
             webbrowser.open(f"http://127.0.0.1:{pronto['porta']}/#{pronto['firma']}")
         return
     lavori = Lavori()
-    rete = Rete(lavori)
-    rete.apri()
-    lavori.avvia("Controllo", "", lavori.inizia, rete)
+    rete = Rete(lavori, ripresa)
+    rete.apri(tentativi=20 if ripresa else 2)
+    if ripresa:
+        vecchio = ripresa["lavoro"]
+        lavori.numero = vecchio["numero"]
+        lavori.avvia(vecchio["titolo"], "", lavori.inizia, rete, ripresa["avvia"], da=vecchio["da"], righe=vecchio["righe"])
+    else:
+        lavori.avvia("Controllo", "", lavori.inizia, rete)
     print(f"Pannello di controllo di MyProcessMaker {VERSIONE}\n\nSe il browser non si apre, copia questo indirizzo:\n{rete.indirizzo}\n")
     if rete.problema:
         print(f"{rete.problema}\n")
@@ -974,12 +1173,49 @@ def principale():
     if apri:
         threading.Timer(0.5, webbrowser.open, [rete.indirizzo]).start()
     try:
-        while True:
-            time.sleep(1)
+        while not lavori.ripresa:
+            time.sleep(0.3)
     except KeyboardInterrupt:
         if lavori.occupato.locked():
             print("Finisco l'operazione in corso, poi chiudo...")
-        lavori.occupato.acquire()
+        while not lavori.occupato.acquire(timeout=0.3):
+            if lavori.ripresa:
+                break
+        else:
+            return
+    riparti(lavori, rete)
+
+
+def leggi_ripresa():
+    """Quello che ha lasciato il pannello di prima. Vale una volta sola."""
+    try:
+        ripresa = json.loads(RIPRESA.read_text(encoding="utf-8"))
+        in_funzione.scrivi(RIPRESA, "null")
+        return ripresa if ripresa and ripresa["quando"] > time.time() - 300 else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def riparti(lavori, rete):
+    """Dopo un cambio di versione il pannello si riapre con i file nuovi, nella stessa finestra."""
+    comando = [sys.executable, str(CARTELLA / "pannello.py")]
+    if lavori.ripresa["riprende"]:
+        in_funzione.scrivi(RIPRESA, json.dumps({**lavori.ripresa, "quando": time.time(), "firma": rete.firma, "entrati": rete.guardia.entrati,
+                                                "porta": rete.server.server_address[1], "lavoro": lavori.ultimo}))
+        comando.append("--riaperto")
+    elif "--non-aprire" in sys.argv:
+        comando.append("--non-aprire")
+    rete.chiudi()
+    print("\nRiapro il pannello con la versione installata...\n", flush=True)
+    if not WINDOWS:
+        os.execv(comando[0], comando)
+    # Su Windows un programma non può prendere il posto di un altro: questo resta ad aspettare, così la finestra non si chiude.
+    nuovo = subprocess.Popen(comando, cwd=CARTELLA)
+    while True:
+        try:
+            sys.exit(nuovo.wait())
+        except KeyboardInterrupt:
+            pass  # arriva anche al pannello nuovo, che finisce e si chiude da sé
 
 
 if __name__ == "__main__":

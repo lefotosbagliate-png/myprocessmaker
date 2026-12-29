@@ -1,9 +1,11 @@
 <p>Adesso usi la versione <strong>{{ versione }}</strong>.</p>
 <ol>
-<li>Ferma il programma dal <a href="#pannello">pannello di controllo</a>, o con Ctrl+C nella sua finestra.</li>
-<li>Trascina lo zip della nuova versione sull'icona di <code>aggiorna.bat</code>, nella cartella che contiene i tuoi dati. Su Linux scrivi <code>./aggiorna.sh nuovo.zip</code>.</li>
-<li>Quando leggi «Versione … installata», avvia il programma come sempre.</li>
+<li>Apri il <a href="#pannello">pannello di controllo</a> e, in «Aggiornamento», scegli lo zip della nuova versione. Il pannello controlla che sia integro e mostra che cosa cambia.</li>
+<li>Premi «Installa la versione…» e conferma. Il pannello ferma il programma, lo aggiorna e riavvia ciò che era avviato: avvisa prima chi sta lavorando.</li>
+<li>Alla fine il pannello si riapre da solo. Il risultato è scritto in alto.</li>
 </ol>
+<p>Si può fare anche da un altro computer, riscrivendo la password del pannello. Usa solo lo zip ricevuto da chi distribuisce il programma: installarlo vuol dire eseguire sul server quello che contiene.</p>
+<p>Senza pannello: ferma il programma e trascina lo zip sull'icona di <code>aggiorna.bat</code>, nella cartella che contiene i tuoi dati. Su Linux scrivi <code>./aggiorna.sh nuovo.zip</code>.</p>
 <p>Non serve copiare a mano i dati. Il programma:</p>
 <ul>
 <li>fa da solo una copia di sicurezza nella cartella <code>backup</code>; se non ci riesce, non aggiorna niente;</li>
@@ -12,4 +14,5 @@
 <li>conserva i file della versione precedente in <code>versioni-precedenti</code>.</li>
 </ul>
 <h3>Tornare alla versione precedente</h3>
-<p>I dati già aggiornati non si aprono con una versione più vecchia. Ferma il programma, apri il Prompt dei comandi nella sua cartella e scrivi <code>aggiorna.bat indietro</code>; poi avvia <code>ripristina.bat</code> e scegli la copia fatta prima dell'aggiornamento. Quello che è stato inserito dopo resta da parte, ma non si vede più nel programma.</p>
+<p>Nel pannello, in «Aggiornamento», apri «Torna alla versione…». I dati già aggiornati non si aprono con una versione più vecchia, quindi tornano anche i dati della copia fatta prima dell'aggiornamento: il pannello dice di quando è e quante richieste contiene. Quello che è stato inserito dopo non si vede più nel programma, ma resta in una copia di sicurezza, leggibile solo dopo aver installato di nuovo la versione che l'ha fatta.</p>
+<p>Senza pannello: ferma il programma, apri il Prompt dei comandi nella sua cartella e scrivi <code>aggiorna.bat indietro</code>; poi avvia <code>ripristina.bat</code> e scegli la copia fatta prima dell'aggiornamento.</p>

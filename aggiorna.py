@@ -1,6 +1,6 @@
 """Aggiorna il programma da un pacchetto zip: aggiorna.py myprocessmaker-1.1.0.zip
 
-Con «aggiorna.py indietro» rimette i file della versione precedente.
+Con «aggiorna.py indietro» rimette i file della versione precedente. Il pannello di controllo indica anche le copie da ripristinare.
 
 Mette da parte i file del programma attuale, copia quelli nuovi, installa le librerie e aggiorna i dati. Se un passaggio
 non riesce rimette la versione di prima. Non tocca mai dati, copie e impostazioni.
@@ -176,13 +176,12 @@ def aggiorna(pacchetto):
             raise Errore(f"Aggiornamento annullato, resta la versione {attuale} con i suoi dati. {errore}") from errore
         raise
     print(f"\nVersione {nuova} installata. I file della {attuale} sono in {da_parte}")
-    print("Ora puoi avviare il programma come sempre.")
+    if sys.stdout.isatty():
+        print("Ora puoi avviare il programma come sempre.")
 
 
-def indietro():
-    """Rimette il programma com'era prima dell'ultimo aggiornamento. I dati non si toccano: poi va ripristinata la copia."""
-    if in_uso():
-        raise Errore("Il programma è avviato: fermalo con Ctrl+C e riprova.")
+def precedente():
+    """La versione a cui si può tornare e la cartella con i suoi file."""
     precedenti = CARTELLA / "versioni-precedenti"
     attuale = versione((CARTELLA / FILE_VERSIONE).read_text(encoding="utf-8"))
     possibili = [d for d in precedenti.iterdir() if (d / CAMBIATI).is_file() and (d / FILE_VERSIONE).is_file()] if precedenti.is_dir() else []
@@ -191,20 +190,66 @@ def indietro():
     if not possibili:
         raise Errore("Non c'è una versione precedente a cui tornare.")
     _, _, vecchia, da_parte = max(possibili)
-    rimetti(da_parte, (da_parte / CAMBIATI).read_text(encoding="utf-8").splitlines())
+    return attuale, vecchia, da_parte
+
+
+def indietro(copie=None):
+    """Rimette il programma com'era prima dell'ultimo aggiornamento.
+
+    `copie` dice quale copia ripristinare per ogni ambiente, «0» quello effettivo e «1» quello di prova. Senza, i dati non
+    si toccano e la copia va ripristinata dopo.
+    """
+    attuale, vecchia, da_parte = precedente()
+    if in_uso():
+        raise Errore("Il programma è avviato: fermalo con Ctrl+C e riprova.")
+    file = (da_parte / CAMBIATI).read_text(encoding="utf-8").splitlines()
+    tolta = da_parte.parent / f"tolta-{attuale}-{datetime.now():%Y-%m-%d-%H%M%S}"  # senza CAMBIATI: non è una versione a cui tornare
+    for percorso in [f for f in file if (CARTELLA / f).exists()]:
+        (tolta / percorso).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(CARTELLA / percorso, tolta / percorso)
+    if copie is not None:
+        return _indietro_con_i_dati(attuale, vecchia, da_parte, tolta, file, copie)
+    rimetti(da_parte, file)
     if not librerie():
         print("Non sono riuscito a controllare le librerie: lo farà il prossimo avvio, serve internet.")
     print(f"\nHo rimesso la versione {vecchia}. I dati sono ancora quelli usati con la {attuale}, che la {vecchia} non apre:")
     print("avvia ripristina.bat e scegli la copia fatta prima dell'aggiornamento.")
 
 
+def _indietro_con_i_dati(attuale, vecchia, da_parte, tolta, file, copie):
+    """File e dati tornano insieme, oppure resta tutto com'è."""
+    for prova in copie:  # con questa copia si può tornare ai dati di adesso, dopo aver installato di nuovo la versione attuale
+        print("Copio i dati attuali...", flush=True)
+        if not esegui("manage.py", "backup", prova=prova):
+            print("Copia non riuscita: i dati attuali restano comunque da parte, nella loro cartella.")
+    print(f"Rimetto la versione {vecchia}.", flush=True)
+    try:
+        rimetti(da_parte, file)
+        if not librerie():
+            raise Errore("Non riesco a installare le librerie: serve internet.")
+        for numero, (prova, copia) in enumerate(sorted(copie.items())):
+            if esegui("manage.py", "ripristina", "--si", copia, prova=prova):
+                continue
+            if numero == 0:
+                raise Errore("Non riesco a ripristinare la copia.")
+            print("I dati di prova non si sono ripristinati. Quelli veri sono a posto.")
+    except BaseException as errore:
+        print(f"\nQualcosa non è riuscito: rimetto la versione {attuale}...")
+        rimetti(tolta, file)
+        librerie()
+        if isinstance(errore, (Errore, OSError)):
+            raise Errore(f"Resta la versione {attuale} con i suoi dati. {errore}") from errore
+        raise
+    print(f"\nHo rimesso la versione {vecchia}. I file della {attuale} sono in {tolta}")
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not sys.argv[1].strip():
+    if len(sys.argv) < 2 or not sys.argv[1].strip():
         sys.exit("Trascina lo zip della nuova versione sull'icona di aggiorna.bat, oppure scrivi: ./aggiorna.sh pacchetto.zip")
     try:
         scelto = Path(sys.argv[1]).resolve()
         if scelto.name == "indietro" and not scelto.exists():
-            indietro()
+            indietro(dict(a.split("=", 1) for a in sys.argv[3:]) if sys.argv[2:3] == ["--copie"] else None)
         else:
             aggiorna(scelto)
     except Errore as errore:

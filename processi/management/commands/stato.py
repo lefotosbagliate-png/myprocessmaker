@@ -21,14 +21,15 @@ class Command(BaseCommand):
     help = "Controlla un ambiente senza cambiare niente. Lo usa il pannello di controllo, che ne legge il JSON."
 
     def handle(self, *args, **opzioni):
-        self.voci, self.amministratore = [], None
+        self.voci, self.amministratore, self.versione, self.richieste = [], None, None, None
         try:
             if self.archivio():
                 self.contenuto()
         except DatabaseError as errore:
             self.voce("Dati", ERRORE, f"Non riesco a leggere l'archivio. {str(errore).strip()}")
         self.certificato()
-        self.stdout.write(json.dumps({"voci": self.voci, "amministratore": self.amministratore}))
+        self.stdout.write(json.dumps({"voci": self.voci, "amministratore": self.amministratore,
+                                      "versione": self.versione, "richieste": self.richieste}))
 
     def voce(self, nome, esito, testo):
         self.voci.append({"nome": nome, "esito": esito, "testo": testo})
@@ -44,7 +45,7 @@ class Command(BaseCommand):
                     return False
             else:
                 cursore.execute("SELECT 1")
-        versione = aggiornamento.versione_dei_dati()
+        versione = self.versione = aggiornamento.versione_dei_dati()
         if versione and numeri(versione) > numeri(VERSIONE):
             self.voce("Dati", ERRORE, f"Sono della versione {versione}, più recente del programma: aggiorna il programma.")
             return False
@@ -64,8 +65,9 @@ class Command(BaseCommand):
             self.voce("Amministratore", ERRORE, "Manca: crealo qui sotto, poi avvia il programma.")
         attivi = Processo.objects.filter(attivo=True).count()
         self.voce("Processi", BENE if attivi else NOTA, f"{attivi} attivi." if attivi else "Nessuno: si importano o si disegnano in Progettazione.")
+        self.richieste = Richiesta.objects.count()
         utenti = get_user_model().objects.filter(is_active=True).count()
-        self.voce("Contenuto", BENE, f"Richieste: {Richiesta.objects.count()}. Utenti attivi: {utenti}.")
+        self.voce("Contenuto", BENE, f"Richieste: {self.richieste}. Utenti attivi: {utenti}.")
         attesi = [nome for modello, campo in ((Allegato, "file"), (Documento, "file"), (Documento, "word"), (ImmagineDocumento, "file"))
                   for nome in modello.objects.exclude(**{campo: ""}).values_list(campo, flat=True)]
         mancano = sum(not os.path.isfile(Path(settings.MEDIA_ROOT) / nome) for nome in attesi)
