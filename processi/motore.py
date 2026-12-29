@@ -21,7 +21,7 @@ from SpiffWorkflow.specs.ExclusiveChoice import ExclusiveChoice
 from SpiffWorkflow.util.task import TaskState
 
 from .definizione import ALLEGATI, TIPI_DATO, leggi_bpmn, totali
-from .models import Allegato, Attivita, Documento, Intervento, Richiesta, usa_dati
+from .models import Allegato, Attivita, Documento, Intervento, Richiesta, usa_dati, va_creato
 from .posta import prepara_email
 from .stampa import crea_pdf, valori_richiesta
 from .word import crea_docx
@@ -239,13 +239,13 @@ def completa(attivita, utente, dati, allegati=()):
     return richiesta
 
 
-def _crea_documenti(attivita, dati, chiavi=None):
+def _crea_documenti(attivita, dati, chiavi=None, nome=None):
     """Crea i documenti previsti dopo questa attività, in PDF e in Word con gli stessi dati.
 
-    `dati` comprende anche i valori impostati all'avvio. Con `chiavi` crea solo i documenti che usano quei dati.
+    `dati` comprende anche i valori impostati all'avvio. Con `chiavi` crea solo i documenti che usano quei dati, con `nome` solo quello.
     """
-    previsti = [d for d in attivita.richiesta.moduli.get("documenti", []) if d["dopo"] == attivita.codice and (
-        "solo_se" not in d or dati.get(d["solo_se"]["campo"]) in d["solo_se"]["valori"]) and (chiavi is None or usa_dati(d, chiavi))]
+    previsti = [d for d in attivita.richiesta.documenti_previsti if d["dopo"] == attivita.codice and va_creato(d, dati)
+                and (chiavi is None or usa_dati(d, chiavi)) and nome in (None, d["nome"])]
     if not previsti:
         return 0
     valori = valori_richiesta(attivita.richiesta, dati, attivita.completata_il)
@@ -410,6 +410,18 @@ def correggi(attivita, utente, dati, allegati=(), motivo="", rifai_documenti=Tru
             intervento.documenti_rifatti += _crea_documenti(
                 fatta, flusso.get_task_from_id(fatta.compito).data, intervento.chiavi)
     return intervento
+
+
+@transaction.atomic
+def crea_mancante(richiesta, nome):
+    """Crea un documento che non esisteva ancora quando la sua attività è stata completata, con i dati di quel passaggio."""
+    richiesta = Richiesta.objects.select_for_update().get(pk=richiesta.pk)
+    attivita = next((a for a, d in richiesta.documenti_mancanti if d["nome"] == nome), None)
+    if attivita is None:
+        raise OperazioneNonValida("Questo documento non è più da creare.")
+    attivita.richiesta = richiesta
+    flusso = serializzatore.deserialize_json(richiesta.flusso)
+    _crea_documenti(attivita, flusso.get_task_from_id(attivita.compito).data, nome=nome)
 
 
 @transaction.atomic

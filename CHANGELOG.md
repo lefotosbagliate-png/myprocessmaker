@@ -1,5 +1,11 @@
 # Novità di ogni versione
 
+## 1.10.1 (29 dicembre 2026)
+
+- Corretto: un documento aggiunto o modificato e poi pubblicato non veniva creato nelle richieste già avviate. Adesso vale anche per loro, dal passaggio successivo.
+- Se il passaggio era già stato completato, l'amministratore trova il documento in «Documenti che mancano», nella pagina della richiesta, e lo crea con «Crea adesso».
+- Nell'editor si legge «Bozza salvata, da pubblicare», per ricordare che le modifiche valgono solo dopo «Pubblica».
+
 ## 1.10.0 (29 dicembre 2026)
 
 - L'amministratore riassegna un'attività direttamente dalla pagina della richiesta, con il pulsante «Riassegna». Le regole sono le stesse di Amministrazione, «Attività».

@@ -279,7 +279,8 @@ def pubblica(request, pk):
     processo.bpmn, processo.moduli, processo.autore = bozza.bpmn, moduli, request.user
     processo.save()
     bozza.delete()
-    messages.success(request, f"«{processo.nome}» pubblicato. Vale per le richieste avviate da ora in poi.")
+    messages.success(request, f"«{processo.nome}» pubblicato. Vale per le richieste avviate da ora in poi. "
+                              "Per quelle già in corso cambiano solo i documenti da creare e la larghezza dei moduli.")
     return JsonResponse({"vai": "/progettazione/"})
 
 

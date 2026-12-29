@@ -1066,6 +1066,64 @@ class DocumentiTest(ProcessoTestBase):
         self.assertEqual([(d.codice, ultimo) for d, ultimo in richiesta.documenti],
                          [("prova", True), ("altro", True), ("prova", False)])
 
+    def test_un_documento_pubblicato_dopo_vale_anche_per_le_richieste_in_corso(self):
+        """L'ordine è spostato dopo «Compila e invia» e la richiesta è riportata a quel passaggio."""
+        richiesta = self.nuova()
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        moduli = copy.deepcopy(MODULI)
+        moduli["documenti"][0]["dopo"] = "compila"
+        self.processo.moduli = moduli
+        self.processo.save()
+        self.entra("anna")
+        self.assertNotContains(self.client.get(richiesta.get_absolute_url()), "Documenti che mancano")
+        self.assertEqual(self.client.post(f"/richieste/{richiesta.pk}/documento/", {"documento": "ordine"}).status_code, 403)
+        self.entra("admin")
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), "Documenti che mancano")
+        self.client.post(f"/attivita/{richiesta.attivita.get(codice='compila').pk}/riporta/")
+        self.assertNotContains(self.client.get(richiesta.get_absolute_url()), "Documenti che mancano")
+        self.passo(richiesta, "anna", "compila", **ACQUISTO)
+        documento = Documento.objects.get()
+        self.assertEqual((documento.codice, documento.attivita.codice), ("ordine", "compila"))
+        self.assertContains(self.client.get(richiesta.get_absolute_url()), f"/documenti/{documento.pk}/pdf/")
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        self.passo(richiesta, "carla", "decisione", esito="approva")
+        self.chiudi(richiesta)
+        self.assertEqual(Documento.objects.count(), 1)  # non più dopo «Registra l'ordine»
+
+    def test_l_amministratore_crea_un_documento_che_manca(self):
+        richiesta = self.nuova()
+        regola = {"campo": "copertura", "valori": ["presente"]}
+        testo = {"type": "paragraph", "content": [{"type": "campo", "attrs": {"chiave": "campo:oggetto"}}]}
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")
+        self.pubblica(self.documento(testo), self.documento(nome="si", titolo="Sì", dopo="verifica_copertura", solo_se=regola),
+                      self.documento(nome="no", titolo="No", dopo="verifica_copertura", solo_se={**regola, "valori": ["assente"]}),
+                      self.documento(nome="poi", dopo="decisione"))
+        richiesta = Richiesta.objects.get(pk=richiesta.pk)
+        self.assertEqual([d["nome"] for _, d in richiesta.documenti_mancanti], ["prova", "si"])
+        self.entra("admin")
+        indirizzo = f"/richieste/{richiesta.pk}/documento/"
+        for nome in ("prova", "si"):
+            self.assertContains(self.client.post(indirizzo, {"documento": nome}, follow=True), "Documento creato.")
+        for nome in ("prova", "no", "poi", ""):
+            self.assertContains(self.client.post(indirizzo, {"documento": nome}, follow=True), "non è più da creare")
+        self.assertEqual(sorted(Documento.objects.values_list("codice", "attivita__codice")), [("prova", "compila"), ("si", "verifica_copertura")])
+        with Documento.objects.get(codice="prova").word.open("rb") as file:
+            self.assertEqual(Document(BytesIO(file.read())).paragraphs[0].text, "Sedie")
+
+    def test_documenti_legati_ad_attivita_che_la_richiesta_non_ha(self):
+        self.pubblica(self.documento(), self.documento(nome="altro", dopo="verifica_copertura"), self.documento(nome="tolto"))
+        richiesta = self.nuova()
+        self.assertEqual(Documento.objects.count(), 2)
+        nuovo = {"type": "paragraph", "content": [{"type": "campo", "attrs": {"chiave": "campo:aggiunto"}}]}
+        moduli = self.moduli(self.documento(dopo="nuova_attivita"), self.documento(nuovo, nome="extra", dopo="verifica_copertura"))
+        # Nella nuova versione «Verifica la copertura» si chiama in un altro modo: per questa richiesta vale ancora il documento di partenza.
+        Processo.objects.filter(pk=self.processo.pk).update(moduli=moduli, bpmn=BPMN.replace("verifica_copertura", "verifica_nuova"))
+        richiesta = Richiesta.objects.get(pk=richiesta.pk)
+        self.assertEqual({(d["nome"], d["dopo"]) for d in richiesta.documenti_previsti},
+                         {("prova", "compila"), ("extra", "verifica_copertura"), ("altro", "verifica_copertura")})
+        self.passo(richiesta, "bruno", "verifica_copertura", copertura="presente")  # il campo che non esisteva resta vuoto
+        self.assertEqual(sorted(Documento.objects.values_list("codice", flat=True)), ["altro", "extra", "prova", "tolto"])
+
     def test_se_il_pdf_non_riesce_non_si_salva_niente(self):
         self.pubblica(self.documento())
         self.entra("anna")

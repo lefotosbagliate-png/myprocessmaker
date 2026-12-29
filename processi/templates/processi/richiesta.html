@@ -16,6 +16,9 @@
 <section aria-labelledby="punto"><h2 id="punto">A che punto è</h2>
 {% include "processi/_disegno.html" %}</section>
 {% include "processi/_documenti.html" %}
+{% if mancanti %}<section class="documenti"><h2>Documenti che mancano</h2><ul class="elenco">{% for a, d in mancanti %}
+<li><div><strong>{{ d.titolo }}</strong><p class="tenue">Va creato al termine di «{{ a.nome }}», ma quel passaggio è stato completato prima che il documento fosse pubblicato.</p></div>
+<form method="post" action="{% url 'crea_documento' richiesta.pk %}">{% csrf_token %}<input type="hidden" name="documento" value="{{ d.nome }}"><button class="secondario" aria-label="Crea adesso {{ d.titolo }}">Crea adesso</button></form></li>{% endfor %}</ul></section>{% endif %}
 {% righe_dati richiesta.moduli richiesta.dati as righe %}
 {% if righe %}<h2>Dati</h2><dl>{% for etichetta, valore in righe %}<dt>{{ etichetta }}</dt><dd>{{ valore|mostra }}</dd>{% endfor %}</dl>{% endif %}
 {% include "processi/_storico.html" with interventi=perms.processi.change_richiesta %}

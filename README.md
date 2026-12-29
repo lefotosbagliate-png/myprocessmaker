@@ -54,7 +54,7 @@ La guida completa è in [LEGGIMI.md](LEGGIMI.md): uso in rete, copie, posta, agg
 
 ## Stato del progetto
 
-La versione attuale è la 1.10.0. Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
+La versione attuale è la 1.10.1. Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite.
 
 ## Sviluppo
 

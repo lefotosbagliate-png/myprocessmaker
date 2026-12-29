@@ -51,7 +51,7 @@ function manda(indirizzo) {
     if (risposta.vai) salvate = modifiche;
     if (risposta.conflitto) bloccata = true;
     if (risposta.guasto || risposta.conflitto) { avvisa(risposta.errore, true); stato("Non salvata"); }
-    else if (salvate === modifiche) stato("Bozza salvata");
+    else if (salvate === modifiche) stato("Bozza salvata, da pubblicare");
     return risposta;
   });
   return coda;

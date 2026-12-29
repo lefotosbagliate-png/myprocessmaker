@@ -104,6 +104,7 @@ def richiesta(request, pk):
         "attive": [(a, motore.motivo_blocco(a, request.user)) for a in trovata.attive]
         if trovata.stato == Richiesta.Stato.IN_CORSO else [],
         "storico": trovata.storico,
+        "mancanti": trovata.documenti_mancanti if request.user.has_perm("processi.change_richiesta") else [],
         "si_puo_annullare": trovata.richiedente_id == request.user.pk and trovata.annullabile,
     })
 
@@ -131,6 +132,19 @@ def disegno(request, pk):
     descrizione = f"Disegno del processo. Passaggi completati: {', '.join(fatte) or 'nessuno'}. " + (
         f"{'Annullata mentre era a' if ferma else 'Adesso è a'}: {', '.join(adesso)}." if adesso else f"Richiesta conclusa: {trovata.stato_leggibile}.")
     return JsonResponse({"bpmn": trovato["bpmn"], "passi": passi, "frecce": trovato["frecce"], "descrizione": descrizione})
+
+
+@require_POST
+@permission_required("processi.change_richiesta", raise_exception=True)
+def crea_documento(request, pk):
+    """L'amministratore crea un documento pubblicato dopo che la sua attività era già stata completata."""
+    trovata = _richiesta_visibile(request.user, pk)
+    try:
+        motore.crea_mancante(trovata, request.POST.get("documento", ""))
+        messages.success(request, "Documento creato.")
+    except motore.OperazioneNonValida as errore:
+        messages.error(request, str(errore))
+    return redirect(trovata)
 
 
 @require_POST

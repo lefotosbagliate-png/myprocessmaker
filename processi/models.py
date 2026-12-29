@@ -9,9 +9,12 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import cached_property
 from django.utils.text import get_valid_filename, slugify
 
-from .definizione import CORREGGIBILI, DefinizioneNonValida, elenchi_usati, esamina, immagini_usate, totali
+from .definizione import (
+    CORREGGIBILI, DefinizioneNonValida, attivita_del_disegno, elenchi_usati, esamina, immagini_usate, totali,
+)
 from .formati import leggi_importo, scrivi_importo
 from .formule import nomi as nomi_formula
 
@@ -382,11 +385,35 @@ class Richiesta(models.Model):
         fatte = [(a.completata_il, 0, a.pk, a) for a in self.attivita.all() if a.completata_il]
         return [voce for *_, voce in sorted(fatte + [(i.quando, 1, i.pk, i) for i in self.interventi.all()], key=lambda v: v[:3])]
 
+    @cached_property
+    def documenti_previsti(self):
+        """I documenti da creare: quelli pubblicati più di recente, anche se la richiesta è partita prima.
+
+        Il percorso resta quello dell'avvio. Se la nuova versione lega un documento a un'attività che questa richiesta non ha,
+        o non ha più l'attività a cui era legato, vale la definizione di partenza.
+        """
+        nuovi, vecchi = self.processo.moduli.get("documenti", []), {d["nome"]: d for d in self.moduli.get("documenti", [])}
+        if nuovi == list(vecchi.values()):
+            return nuovi
+        sue = {s.get("bpmn_id") for s in json.loads(self.flusso)["spec"]["task_specs"].values()}
+        previsti = [d if d["dopo"] in sue else vecchi.get(d["nome"]) for d in nuovi]
+        nomi, attuali = {d["nome"] for d in nuovi}, attivita_del_disegno(self.processo.bpmn)
+        return [d for d in previsti if d] + [d for n, d in vecchi.items() if n not in nomi and d["dopo"] not in attuali]
+
+    @property
+    def documenti_mancanti(self):
+        """Coppie (attività completata, documento) per ciò che andava creato e non c'è: di solito è stato pubblicato dopo."""
+        valide = sorted((a for a in self.attivita.all() if a.completata_il and not a.superata_da_id), key=lambda a: (a.completata_il, a.pk))
+        ultime = {a.codice: a for a in valide}
+        creati = {d.codice for a in valide for d in a.documenti.all()}
+        return [(ultime[d["dopo"]], d) for d in self.documenti_previsti
+                if d["dopo"] in ultime and d["nome"] not in creati and va_creato(d, ultime[d["dopo"]].dati)]
+
     @property
     def documenti(self):
         """Coppie (documento, è l'ultimo creato con quel nome), dal più recente."""
         visti, elenco = set(), []
-        previsti = {d["nome"]: d for d in self.moduli.get("documenti", [])}
+        previsti = {d["nome"]: d for d in self.documenti_previsti}
         correzioni = [i for i in self.interventi.all() if i.tipo == Intervento.Tipo.CORREZIONE]
         for documento in sorted((d for a in self.attivita.all() for d in a.documenti.all()), key=lambda d: -d.pk):
             ultimo = documento.codice not in visti
@@ -405,6 +432,11 @@ class Richiesta(models.Model):
         attive = self.attive
         return self.stato == self.Stato.IN_CORSO and bool(attive) and all(
             self.scheda(a.codice).get("annullabile") for a in attive)
+
+
+def va_creato(documento, dati):
+    regola = documento.get("solo_se")
+    return regola is None or dati.get(regola["campo"]) in regola["valori"]
 
 
 def usa_dati(documento, chiavi):

@@ -215,7 +215,7 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
 - **Valori da impostare:** valori come una soglia di spesa, che poi si cambiano dall'amministrazione.
 - **File e versioni:** scarica o carica il BPMN e riprende una versione precedente.
 
-Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive per le nuove richieste; quelle già avviate proseguono con la versione di partenza.
+Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive per le nuove richieste; quelle già avviate proseguono con il disegno e i campi di partenza. Per loro cambiano solo i documenti da creare e la larghezza dei moduli.
 **Elimina bozza**, in Progettazione, toglie una bozza dopo una conferma: il processo pubblicato resta com'è.
 
 ## Per chi sviluppa

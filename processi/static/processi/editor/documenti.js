@@ -339,7 +339,7 @@ export class Documenti {
     const pezzi = [el("button", { type: "button", id: "anteprima-pdf", onclick: (e) => this.anteprima(e.target) }, "Anteprima"),
       el("h2", {}, "Impostazioni"), testo("titolo", "Titolo", "Dà il nome ai file e compare nella richiesta."),
       riga("Crealo quando si completa", menu([...(attivita.some((a) => a.id === d.dopo) ? [] : [[d.dopo ?? "", "Scegli un'attività"]]), ...attivita.map((a) => [a.id, a.nome])], d.dopo ?? "",
-        (v) => cambia(() => { d.dopo = v; delete d.solo_se; })), "I dati inseriti dopo quel momento non ci saranno.")];
+        (v) => cambia(() => { d.dopo = v; delete d.solo_se; })), "I dati inseriti dopo quel momento non ci saranno. Dopo la pubblicazione vale anche per le richieste già in corso.")];
     pezzi.push(...this.casi(d, d.dopo, cambia));
     const opzioni = (chiave, etichetta, valori, normale) => riga(etichetta, menu(valori, String(d[chiave] ?? normale), (v) =>
       this.imposta(chiave, typeof normale === "number" ? Number(v) : v, normale)));
