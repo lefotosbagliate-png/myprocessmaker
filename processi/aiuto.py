@@ -22,6 +22,7 @@ SEZIONI = [  # (codice, titolo, gruppo)
     ("compilare", tl("Avviare e compilare"), tl("Usare il programma")),
     ("richieste", tl("Seguire una richiesta"), tl("Usare il programma")),
     ("tabelle", tl("Tabelle ed Excel"), tl("Usare il programma")),
+    ("report", tl("Report e stampe"), tl("Usare il programma")),
     ("problemi", tl("Se qualcosa non va"), tl("Usare il programma")),
     ("progettazione", tl("Disegnare un processo"), PROGETTA),
     ("moduli", tl("Moduli e campi"), PROGETTA),
@@ -40,7 +41,7 @@ SEZIONI = [  # (codice, titolo, gruppo)
 # La parte da aprire da ogni pagina.
 PAGINE = {
     "home": "da_fare", "nuova": "compilare", "attivita": "compilare", "richieste": "richieste", "richiesta": "richieste",
-    "documento": "richieste", "riporta": "interventi", "riassegna": "interventi", "correggi": "interventi", "allegati": "interventi", "tabelle": "tabelle", "progettazione": "progettazione", "editor": "progettazione",
+    "documento": "richieste", "riporta": "interventi", "riassegna": "interventi", "correggi": "interventi", "allegati": "interventi", "tabelle": "tabelle", "report": "report", "report_scelta": "report", "progettazione": "progettazione", "editor": "progettazione",
     "elimina_bozza": "progettazione", "password_change": "primi_passi", "password_change_done": "primi_passi",
 }
 

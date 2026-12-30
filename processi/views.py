@@ -142,7 +142,7 @@ def disegno(request, pk):
     descrizione = (t("Disegno del processo. Passaggi completati: {fatte}.", fatte=", ".join(fatte) or t("nessuno")) + " ") + (
         (t("Annullata mentre era a: {passaggi}.", passaggi=", ".join(adesso)) if ferma else t("Adesso è a: {passaggi}.", passaggi=", ".join(adesso)))
         if adesso else t("Richiesta conclusa: {stato_leggibile}.", stato_leggibile=trovata.stato_leggibile))
-    return JsonResponse({"bpmn": trovato["bpmn"], "passi": passi, "frecce": trovato["frecce"], "descrizione": descrizione})
+    return JsonResponse({"bpmn": trovato["bpmn"], "passi": passi, "chi": motore.a_chi_vanno(trovata, trovato["attuali"]), "frecce": trovato["frecce"], "descrizione": descrizione})
 
 
 @require_POST
@@ -184,19 +184,29 @@ def attivita(request, pk):
         elif aperta and trovata.assegnata_a_id == request.user.pk:
             messages.error(request, motore.motivo_blocco(trovata, request.user))
         return redirect(trovata.richiesta)
+    if motore.allinea(trovata):
+        trovata = _attivita_visibile(request.user, pk)
     dati, scheda = trovata.richiesta.dati, trovata.scheda
     iniziali = dati if scheda.get("ripropone") else {n: dati[n] for n in scheda.get("modificabili", []) if n in dati}
     ritorno = trovata.riportata_da
+    immagini = trovata.richiesta.immagini(trovata.codice) if ritorno or scheda.get("ripropone") else {}
     if ritorno:  # si riparte da ciò che era scritto, compresi i file già allegati
         iniziali = {**iniziali, **ritorno.attivita.dati}
         gia = {f.campo for f in ritorno.attivita.allegati_validi}
         scheda = {**scheda, "campi": [
             {**{k: v for k, v in c.items() if k != "obbligatorio_se"}, "obbligatorio": False, "aiuto": t("Il file di prima resta nello storico: scegline uno solo se va sostituito.")}
             if c["tipo"] in ALLEGATI and c["nome"] in gia else c for c in scheda.get("campi", [])]}
+    if immagini:
+        scheda = {**scheda, "campi": [
+            {**{k: v for k, v in c.items() if k != "obbligatorio_se"}, "obbligatorio": False, "aiuto": t("Se ne scegli un'altra, prende il posto di quella di prima.")}
+            if c["tipo"] == "immagine" and c["nome"] in immagini else c for c in scheda.get("campi", [])]}
     noti = _per_calcolare(trovata.richiesta, scheda)
     if request.method == "POST":
-        modulo = ModuloAttivita(request.POST, request.FILES, scheda=scheda, initial=iniziali, **noti)
-        if modulo.is_valid():
+        modulo = ModuloAttivita(request.POST, request.FILES, scheda=scheda, initial=iniziali, immagini=immagini, **noti)
+        if request.POST.get("_modulo", trovata.impronta_modulo) != trovata.impronta_modulo:
+            messages.warning(request, t("Il modulo è cambiato mentre lo compilavi. Quello che hai scritto è ancora qui: controlla i campi, scegli di nuovo "
+                                        "gli eventuali file e premi ancora il pulsante. Per adesso non è stato salvato niente."))
+        elif modulo.is_valid():
             try:
                 aggiornata = motore.completa(trovata, request.user, modulo.dati(), modulo.allegati())
             except motore.OperazioneNonValida as errore:
@@ -205,7 +215,7 @@ def attivita(request, pk):
                 messages.success(request, t("«{nome}» completata.", nome=trovata.nome))
                 return redirect(aggiornata)
     else:
-        modulo = ModuloAttivita(scheda=scheda, initial=iniziali, **noti)
+        modulo = ModuloAttivita(scheda=scheda, initial=iniziali, immagini=immagini, **noti)
     return render(request, "processi/attivita.html", {
         "attivita": trovata, "richiesta": trovata.richiesta, "modulo": modulo, "scheda": scheda,
         "storico": trovata.richiesta.storico, "ritorno": ritorno, "limiti": _limiti()})
@@ -219,7 +229,8 @@ def _per_calcolare(richiesta, scheda):
     """Ciò che serve al modulo se ha campi calcolati."""
     if not any("formula" in c for c in scheda.get("campi", [])):
         return {}
-    return {"altre": voci_dati(richiesta.moduli), "noti": motore.dati_noti(richiesta)}
+    # Una formula aggiunta dopo l'avvio può citare campi che questa richiesta non ha: contano come non compilati.
+    return {"altre": voci_dati(richiesta.processo.moduli) | voci_dati(richiesta.moduli), "noti": motore.dati_noti(richiesta)}
 
 
 @permission_required("processi.change_richiesta", raise_exception=True)
@@ -236,7 +247,7 @@ def riporta(request, pk):
         messages.error(request, str(errore))
         return redirect(trovata.richiesta)
     return render(request, "processi/riporta.html", {
-        "attivita": trovata, "richiesta": trovata.richiesta, "da_rifare": [a for a in effetti if a.completata_il and a.pk != trovata.pk],
+        "attivita": trovata, "richiesta": trovata.richiesta, "a_chi": motore.a_chi_torna(trovata), "da_rifare": [a for a in effetti if a.completata_il and a.pk != trovata.pk],
         "da_togliere": [a for a in effetti if not a.completata_il] if trovata.richiesta.stato == Richiesta.Stato.IN_CORSO else []})
 
 
@@ -249,7 +260,7 @@ def correggi(request, pk):
         messages.error(request, t("Si correggono solo i dati dei passi completati che valgono ancora."))
         return redirect(sua)
     scheda, altrove = motore.scheda_correzione(trovata)
-    opzioni = {"scheda": scheda, "initial": sua.dati | trovata.dati, **_per_calcolare(sua, scheda)}
+    opzioni = {"scheda": scheda, "initial": sua.dati | trovata.dati, "immagini": sua.immagini(trovata.codice), **_per_calcolare(sua, scheda)}
     if request.method == "POST":
         modulo = ModuloAttivita(request.POST, request.FILES, **opzioni)
         if modulo.is_valid():
@@ -285,7 +296,8 @@ def allegati(request, pk):
         messages.error(request, t("Gli allegati si cambiano nei passi completati."))
         return redirect(trovata.richiesta)
     campi = [(v["nome"], v["etichetta"]) for v in trovata.scheda.get("campi", []) if v["tipo"] in ALLEGATI]
-    modulo = ModuloAllegati(request.POST or None, request.FILES or None, campi=campi)
+    immagini = {v["nome"] for v in trovata.scheda.get("campi", []) if v["tipo"] == "immagine"}
+    modulo = ModuloAllegati(request.POST or None, request.FILES or None, campi=campi, immagini=immagini)
     if request.method == "POST" and modulo.is_valid():
         scelti = {n: [int(v) for v in request.POST.getlist(n) if v.isascii() and v.isdigit() and len(v) < 18] for n in ("togli", "rimetti")}
         try:
@@ -354,6 +366,11 @@ def allegato(request, pk):
     _richiesta_visibile(request.user, trovato.attivita.richiesta_id)
     if trovato.tolto_da_id and not request.user.has_perm("processi.change_richiesta"):
         raise Http404(t("Questo allegato è stato tolto."))
+    formato = next((f for f, estensioni in settings.IMMAGINE_FORMATI.items() if trovato.file.name.lower().endswith(estensioni)), None)
+    if "mostra" in request.GET and formato and trovato.da_mostrare:
+        risposta = FileResponse(trovato.file.open("rb"), filename=trovato.nome, content_type=f"image/{formato.lower()}")
+        risposta["Cache-Control"] = "private, no-store"  # può essere un documento di identità: non resta nel computer di chi guarda
+        return risposta
     return FileResponse(trovato.file.open("rb"), as_attachment=True, filename=trovato.nome)
 
 

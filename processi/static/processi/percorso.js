@@ -28,7 +28,7 @@ async function mostra(riquadro) {
   }
 }
 
-async function disegna(riquadro, { bpmn, passi, frecce, descrizione }) {
+async function disegna(riquadro, { bpmn, passi, chi, frecce, descrizione }) {
   const tela = crea("div", { className: "tela", tabIndex: 0 });
   tela.setAttribute("role", "img");
   tela.setAttribute("aria-label", descrizione);
@@ -47,10 +47,11 @@ async function disegna(riquadro, { bpmn, passi, frecce, descrizione }) {
   const nome = (figura) => figura.businessObject.name || t("Passaggio automatico");
   const racconta = (figura) => {
     const passo = passi[figura.businessObject.id];
-    return `${nome(figura)}. ${passo ? passo.testo.join(". ") || t("Superato") : t("Non fa parte della strada percorsa finora")}.`;
+    return `${nome(figura)}. ${passo ? passo.testo.join(". ") || t("Superato") : t("Non fa parte della strada percorsa finora")}.${chi[figura.businessObject.id] ? ` ${t("Assegnata a: {chi}", { chi: chi[figura.businessObject.id] })}.` : ""}`;
   };
   for (const figura of figure.filter((f) => f.businessObject.$instanceOf("bpmn:FlowNode") && f.type !== "label")) {
     const passo = passi[figura.id];
+    if (chi[figura.id]) etichette.add(figura.id, { position: { bottom: 9, left: 4 }, html: crea("span", { className: "a-chi", title: chi[figura.id], style: `max-width:${figura.width + 20}px` }, chi[figura.id]), show: { minZoom: 0 } });
     canvas.addMarker(figura.id, passo ? `passo-${passo.stato}` : "passo-futuro");
     const titolo = document.createElementNS("http://www.w3.org/2000/svg", "title");
     titolo.textContent = racconta(figura);

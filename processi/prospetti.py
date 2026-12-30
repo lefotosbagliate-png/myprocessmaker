@@ -89,7 +89,7 @@ def _colonne_fisse(vista):
             ("titolo", t("Oggetto"), "testo", lambda a: a.richiesta.titolo),
             ("nome", t("Attività"), "testo", lambda a: a.nome),
             ("richiedente", t("Richiedente"), "testo", lambda a: _persona(a.richiesta.richiedente)),
-            ("ruolo", t("Funzione"), "testo", lambda a: a.ruolo.name if a.ruolo else t("Variabile «{nome}»", nome=a.variabile) if a.variabile else t("Richiedente")),
+            ("ruolo", t("Funzione"), "testo", lambda a: a.ruolo.name if a.ruolo else t("Variabile «{nome}»", nome=a.variabile) if a.variabile else a.scelto or t("Richiedente")),
             ("persona", t("Svolta da / affidata a"), "testo", lambda a: _persona(a.completata_da or a.assegnata_a)),
             ("stato", t("Stato"), "testo", _stato_attivita),
             ("esito", t("Esito"), "testo", lambda a: a.esito),
@@ -255,7 +255,7 @@ class Prospetto:
         if self.vista != RICHIESTE:
             fisse |= {"r:persona", "r:completata"} | ({"r:nome"} if self.vista == TUTTE else set())
         principali = [c.chiave for c in self.colonne if c.chiave.startswith("c:") and c.chiave != "c:oggetto" and not c.variabile
-                      and c.tipo not in ("testo_lungo", "tabella", "allegato", "allegati", "casella")
+                      and c.tipo not in ("testo_lungo", "tabella", *ALLEGATI, "casella")
                       and (self.vista not in self.definizioni.passi or c.gruppo == self.definizioni.passi[self.vista])]
         return fisse | set([] if self.vista == TUTTE else principali[:CAMPI_INIZIALI])
 

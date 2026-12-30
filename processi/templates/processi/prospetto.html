@@ -21,7 +21,7 @@
   <div class="azioni"><button>Mostra</button></div>
 </form>
 <div class="sopra-tabella"><p>{% if pagina.paginator.count == 1 %}1 riga{% else %}{{ pagina.paginator.count }} righe{% endif %}{% if filtrato %}, <a href="{{ prospetto.senza_filtri }}">togli i filtri</a>{% endif %}</p>
-{% if righe %}<a class="bottone secondario" href="{% url 'esporta_tabella' %}{{ indirizzo }}">Esporta in Excel</a>{% endif %}</div>
+{% if righe %}<div class="azioni"><a class="bottone secondario" href="{% url 'esporta_tabella' %}{{ indirizzo }}">Esporta in Excel</a><a class="bottone secondario" href="{% url 'tabella_pdf' %}{{ indirizzo }}" target="_blank">Esporta in PDF</a></div>{% endif %}</div>
 {% if righe %}
 <div class="scorri"><table class="dati">
 <thead><tr>{% for c, ordina, verso in intestazioni %}<th scope="col"{% if verso %} aria-sort="{{ verso }}"{% endif %}{% if c.tipo in a_destra %} class="destra"{% endif %}><a href="{{ ordina }}" title="Ordina per {{ c.etichetta }}">{{ c.etichetta|truncatechars:40 }}{% if verso == "ascending" %} ▲{% elif verso %} ▼{% endif %}</a></th>{% endfor %}</tr></thead>

@@ -65,19 +65,21 @@ def mostra(valore):
 
 
 @register.simple_tag
-def righe_dati(moduli, dati, scheda=None, visibili=None):
+def righe_dati(moduli, dati, scheda=None, visibili=None, immagini=None):
     """Coppie (etichetta, valore leggibile) dei campi compilati.
 
-    Con `visibili`, un elenco di nomi, mostra solo quelli.
+    Con `visibili`, un elenco di nomi, mostra solo quelli. `immagini` contiene i file dei campi «immagine».
     """
     schede = [scheda] if scheda is not None else moduli.get("attivita", {}).values()
     righe, visti = [], set()
     for voce in (v for s in schede for v in s.get("campi", [])):
-        valore = dati.get(voce["nome"])
+        figura = voce["tipo"] == "immagine"
+        valore = (immagini or {}).get(voce["nome"]) if figura else dati.get(voce["nome"])
         if voce["nome"] in visti or valore in (None, "", []) or (isinstance(visibili, list) and voce["nome"] not in visibili):
             continue
         visti.add(voce["nome"])
-        righe.append((voce["etichetta"], _tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore)))
+        righe.append((voce["etichetta"], render_to_string("processi/_immagini.html", {"file": valore, "etichetta": voce["etichetta"]}) if figura
+                      else _tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore)))
     return righe
 
 
@@ -95,7 +97,7 @@ def righe_variabili(moduli, dati, scheda=None):
 @register.filter
 def cambi(intervento, richiesta):
     """Terne (etichetta, prima, dopo) dei dati corretti; `prima` è None per un file aggiunto."""
-    voci, righe = voci_dati(richiesta.moduli), []
+    voci, righe = voci_dati(richiesta.moduli) | voci_dati({"attivita": {"": intervento.attivita.scheda}}), []
     for modifica in intervento.modifiche:
         voce = voci.get(modifica["campo"], {"etichetta": modifica["campo"] or t("Altri allegati"), "tipo": "testo"})
         if "file" in modifica:

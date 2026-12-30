@@ -1,7 +1,7 @@
 """Pagine per disegnare i processi e i loro moduli.
 
 Si lavora su una bozza, che si salva anche incompleta. Solo la pubblicazione
-la controlla e la rende attiva; le richieste già avviate tengono disegno e campi con cui sono partite.
+la controlla e la rende attiva; le richieste già avviate tengono il disegno con cui sono partite, ma prendono i moduli nuovi nei passi da completare.
 """
 
 import json
@@ -9,6 +9,7 @@ from functools import wraps
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -24,6 +25,7 @@ from .definizione import (
     MAX_COLONNE, DefinizioneNonValida, attivita_del_disegno, controlla_documento, controlla_formule, controlla_scheda,
     controlla_testo_email, esamina,
 )
+from .destinatari import controlla_destinatari, nome_di
 from .forms import ModuloAttivita
 from .lingue import in_lingua, t, tutte_le_unita
 from .models import (
@@ -184,6 +186,9 @@ def editor(request, pk):
         "bozza": bozza,
         "versioni": bozza.processo.versioni.select_related("pubblicata_da") if bozza.processo else [],
         "ruoli": list(Group.objects.exclude(name=PROGETTISTI).order_by("name").values_list("name", flat=True)),
+        "gruppi": [{"id": g.pk, "nome": g.name} for g in Group.objects.order_by("name")],
+        "utenti": [{"id": u.pk, "nome": u.username, "persona": nome_di(u)}
+                   for u in get_user_model().objects.filter(is_active=True).order_by("first_name", "last_name", "username")],
         "mittenti": [{"id": a.pk, "nome": str(a), "predefinito": a.predefinito}
                      for a in AccountPosta.objects.filter(attivo=True)],
         "unita": tutte_le_unita(),
@@ -253,6 +258,7 @@ def controlla(request, pk):
         controlla_immagini(moduli)
         controlla_mittenti(moduli)
         controlla_elenchi(moduli)
+        controlla_destinatari(moduli)
     except DefinizioneNonValida as errore:
         return _errore_definizione(errore, bozza)
     return JsonResponse({"revisione": bozza.revisione})
@@ -273,6 +279,7 @@ def pubblica(request, pk):
         controlla_immagini(moduli)
         controlla_mittenti(moduli)
         controlla_elenchi(moduli)
+        controlla_destinatari(moduli)
         if esame.codice != bozza.codice:
             raise DefinizioneNonValida(t("L'id del processo nel disegno deve essere «{codice}».", codice=bozza.codice))
     except DefinizioneNonValida as errore:
@@ -281,8 +288,8 @@ def pubblica(request, pk):
     processo.bpmn, processo.moduli, processo.autore = bozza.bpmn, moduli, request.user
     processo.save()
     bozza.delete()
-    messages.success(request, t("«{nome}» pubblicato. Vale per le richieste avviate da ora in poi. Per quelle già in corso cambiano solo "
-                                "i documenti da creare, la larghezza dei moduli, le variabili e chi svolge le prossime attività.", nome=processo.nome))
+    messages.success(request, t("«{nome}» pubblicato. Le richieste già in corso usano i moduli nuovi nei passaggi ancora da completare, "
+                                "e proseguono con il disegno e le email con cui sono partite.", nome=processo.nome))
     return JsonResponse({"vai": "/progettazione/"})
 
 

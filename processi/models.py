@@ -1,3 +1,4 @@
+import hashlib
 import json
 import uuid
 from pathlib import Path
@@ -322,8 +323,8 @@ class Richiesta(models.Model):
     titolo = models.CharField(max_length=200, blank=True)
     stato = models.CharField(max_length=20, choices=Stato.choices, default=Stato.IN_CORSO)
     esito = models.CharField(max_length=200, blank=True)
-    # La definizione resta quella in vigore all'avvio, anche se il processo cambia. Il motore ne aggiorna solo le variabili e chi svolge
-    # le attività non ancora raggiunte.
+    # Parte dalla definizione in vigore all'avvio. Se poi il processo cambia, il motore aggiorna i passi non completati: vedi unione.py.
+    # Il disegno invece non cambia mai: è dentro `flusso`.
     moduli = models.JSONField(editable=False)
     versione = models.ForeignKey(  # il disegno da mostrare; manca nelle richieste nate prima della 1.9.0
         VersioneProcesso, on_delete=models.PROTECT, null=True, editable=False, related_name="+")
@@ -386,6 +387,22 @@ class Richiesta(models.Model):
         """Attività completate e interventi dell'amministratore, in ordine di tempo."""
         fatte = [(a.completata_il, 0, a.pk, a) for a in self.attivita.all() if a.completata_il]
         return [voce for *_, voce in sorted(fatte + [(i.quando, 1, i.pk, i) for i in self.interventi.all()], key=lambda v: v[:3])]
+
+    def immagini(self, codice=None):
+        """Per ogni campo «immagine», quelle che valgono adesso; con `codice`, le ultime caricate in quell'attività.
+
+        Se un'attività viene rifatta senza scegliere un'altra immagine, resta quella di prima.
+        """
+        valide, ultime = {}, {}
+        for fatta in sorted((a for a in self.attivita.all() if a.completata_il), key=lambda a: (a.completata_il, a.pk)):
+            for nome in (c["nome"] for c in fatta.scheda.get("campi", []) if c["tipo"] == "immagine"):
+                sue = [f for f in fatta.allegati.all() if f.campo == nome]
+                if sue:
+                    ultime[fatta.codice, nome] = [f for f in sue if f.tolto_da_id is None]
+                if fatta.superata_da_id is None and (fatta.codice, nome) in ultime:
+                    valide[nome] = ultime[fatta.codice, nome]
+        trovate = valide if codice is None else {nome: file for (passo, nome), file in ultime.items() if passo == codice}
+        return {nome: file for nome, file in trovate.items() if file}
 
     @cached_property
     def documenti_previsti(self):
@@ -454,7 +471,8 @@ class AttivitaQuerySet(models.QuerySet):
 
     def senza_persona(self):
         """Quelle che nessuno può svolgere finché l'amministratore non le assegna."""
-        return self.aperte().filter(Q(assegnata_a=None, ruolo=None) | Q(assegnata_a__is_active=False))
+        piene = Group.objects.filter(user__is_active=True).values("pk")
+        return self.aperte().filter(Q(assegnata_a=None, ruolo=None) | Q(assegnata_a=None) & ~Q(ruolo__in=piene) | Q(assegnata_a__is_active=False))
 
 
 class Attivita(models.Model):
@@ -473,7 +491,10 @@ class Attivita(models.Model):
         max_length=300, blank=True, editable=False)
     variabile = models.CharField(  # il nome che si legge della variabile da cui viene la persona: in quel caso non c'è un ruolo
         max_length=300, blank=True, editable=False)
-    da_assegnare = models.CharField(  # perché la variabile non ha dato una persona: la sceglie l'amministratore
+    scheda_compilata = models.JSONField("modulo compilato", null=True, editable=False)  # solo se dopo il completamento quel modulo è cambiato
+    scelto = models.CharField(  # il nome dell'utente scelto nel processo, o del gruppo se non esiste più: in quel caso non c'è un ruolo
+        "scelto nel processo", max_length=300, blank=True, editable=False)
+    da_assegnare = models.CharField(  # perché non c'è una persona: la sceglie l'amministratore
         max_length=300, blank=True, editable=False)
     creata = models.DateTimeField(auto_now_add=True)
     completata_da = models.ForeignKey(
@@ -498,7 +519,17 @@ class Attivita(models.Model):
 
     @property
     def scheda(self):
+        """Il modulo di questo passaggio: se è completato, quello che è stato compilato, anche se poi è cambiato."""
+        adesso = self.richiesta.moduli.get("attivita", {}).get(self.codice, {})
+        if self.scheda_compilata is not None:
+            return {**self.scheda_compilata, "variabili": adesso.get("variabili", [])}
         return self.richiesta.scheda(self.codice)
+
+    @property
+    def impronta_modulo(self):
+        """Cambia quando cambiano i campi: serve a chi ha il modulo aperto mentre se ne pubblica un altro."""
+        campi = self.richiesta.moduli.get("attivita", {}).get(self.codice, {}).get("campi", [])
+        return hashlib.sha256(json.dumps(campi, sort_keys=True).encode()).hexdigest()[:16]
 
     @property
     def a_tutto_schermo(self):
@@ -533,7 +564,14 @@ class Attivita(models.Model):
         """Vuoto se qualcuno può svolgerla."""
         if self.assegnata_a:
             return "" if self.assegnata_a.is_active else t("{persona} non è più un utente attivo.", persona=self.in_attesa_di())
+        if self.ruolo_vuoto:
+            return t("Nel gruppo «{ruolo}» non c'è nessuna persona attiva.", ruolo=self.ruolo)
         return "" if self.ruolo_id else self.da_assegnare
+
+    @property
+    def ruolo_vuoto(self):
+        """Il ruolo c'è ma nessuno può svolgerla: appena una persona vi entra, l'attività torna da prendere in carico."""
+        return self.ruolo_id is not None and not self.ruolo.user_set.filter(is_active=True).exists()
 
 
 class Intervento(models.Model):
@@ -587,6 +625,11 @@ class Allegato(models.Model):
 
     def __str__(self):
         return self.nome
+
+    @property
+    def da_mostrare(self):
+        """Vero se sta in un campo «immagine»: si vede nella pagina, invece di scaricarlo."""
+        return any(c["nome"] == self.campo and c["tipo"] == "immagine" for c in self.attivita.scheda.get("campi", []))
 
 
 def percorso_documento(documento, nome):

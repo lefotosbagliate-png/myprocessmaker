@@ -39,16 +39,17 @@ NODI_AMMESSI = (
     ast.Eq, ast.NotEq, *ORDINE, ast.In, ast.NotIn,
     ast.Name, ast.Load, ast.Constant, ast.Tuple, ast.List,
 )
-TIPI_DATO = {"testo", "testo_lungo", "numero", "importo", "data", "scelta", "casella", "allegato", "allegati", "tabella", "email", "lista"}
-ALLEGATI = {"allegato", "allegati"}  # non sono dati: i file stanno a parte
+TIPI_DATO = {"testo", "testo_lungo", "numero", "importo", "data", "scelta", "casella", "allegato", "allegati", "immagine", "tabella", "email", "lista"}
+ALLEGATI = {"allegato", "allegati", "immagine"}  # non sono dati: i file stanno a parte
 TIPI_COLONNA = {"testo", "numero", "importo", "data", "scelta", "casella", "lista"}
 TIPI_CAMPO = TIPI_DATO | {"titolo", "testo_fisso"}
 TIPI_PARAMETRO = {"testo", "numero", "importo"}
 CHIAVI_ATTIVITA = {
     "campi", "al_richiedente", "non_richiedente", "diverso_da", "annullabile", "ripropone", "campo_esito",
     "istruzioni", "pulsante", "dati_visibili", "modificabili", "larghezza",
-    "variabili", "assegnata_a_variabile",
+    "variabili", "assegnata_a_variabile", "assegnata_a_gruppo", "assegnata_a_utente",
 }
+SCELTI = ("assegnata_a_gruppo", "assegnata_a_utente")  # {"id", "nome"}: vedi destinatari.py
 CORREGGIBILI = set(TIPI_DATO) - ALLEGATI  # un allegato si aggiunge, non si corregge
 DATI_FISSI = {
     "richiesta:numero", "richiesta:titolo", "richiesta:processo", "richiesta:data", "richiedente:nome",
@@ -172,6 +173,12 @@ def attivita_del_disegno(xml):
     return {c.get("id") for tipo in COMPITI for c in radice.iter(BPMN + tipo)}
 
 
+def condizioni_del_disegno(xml):
+    """I testi delle condizioni sulle frecce."""
+    _, radice = _apri(xml)
+    return {(c.text or "").strip() for c in radice.iter(BPMN + "conditionExpression")}
+
+
 def esamina(xml, moduli):
     """Controlla che disegno e moduli formino un processo eseguibile."""
     codice, radice = _apri(xml)
@@ -214,6 +221,8 @@ def esamina(xml, moduli):
     prima = prime[0].task_spec.bpmn_id
     if "assegnata_a_variabile" in moduli.get("attivita", {}).get(prima, {}):
         _errore(t("La prima attività non può essere assegnata a una variabile: nessuna ha ancora un valore."), prima)
+    if any(chiave in moduli.get("attivita", {}).get(prima, {}) for chiave in SCELTI):
+        _errore(t("La prima attività la svolge chi avvia la richiesta: per decidere chi può avviarla cambia il ruolo della sua corsia."), prima)
     return Esame(codice, list(dict.fromkeys(corsie[c.get("id")] for c in compiti)), prime[0].task_spec.lane)
 
 
@@ -495,6 +504,10 @@ def _controlla_assegnazioni(flussi, moduli):
     for flusso in flussi:
         precedenti.setdefault(flusso.get("targetRef"), []).append(flusso.get("sourceRef"))
     for codice, scheda in schede.items():
+        if "assegnata_a_gruppo" in scheda and scheda["assegnata_a_gruppo"]["id"] is None:
+            _errore(t("Scegli il gruppo a cui assegnare l'attività."), codice)
+        if "assegnata_a_utente" in scheda and scheda["assegnata_a_utente"]["id"] is None:
+            _errore(t("Scegli l'utente a cui assegnare l'attività."), codice)
         if "assegnata_a_variabile" not in scheda:
             continue
         nome = scheda["assegnata_a_variabile"]
@@ -538,6 +551,13 @@ def controlla_scheda(scheda, codice=None):
     _controlla_variabili(scheda.get("variabili", []), codice)
     if "assegnata_a_variabile" in scheda and (not isinstance(scheda["assegnata_a_variabile"], str) or scheda.get("al_richiedente")):
         _errore(t("Scegli la variabile con la persona a cui assegnare l'attività."), codice)
+    for chiave in SCELTI:
+        scelta = scheda.get(chiave, {"id": None, "nome": ""})
+        if not isinstance(scelta, dict) or set(scelta) != {"id", "nome"} or type(scelta["id"]) not in (int, type(None)) or (
+                not isinstance(scelta["nome"], str) or len(scelta["nome"]) > 150):
+            _errore(t("Il gruppo o l'utente a cui è assegnata l'attività non è scritto bene: sceglilo di nuovo."), codice)
+    if sum(chiave in scheda for chiave in ("assegnata_a_variabile", *SCELTI)) + bool(scheda.get("al_richiedente")) > 1:
+        _errore(t("L'attività può essere assegnata in un modo solo: scegli di nuovo «Assegnata a»."), codice)
     return {n: c for n, c in propri.items() if c.tipo not in ALLEGATI}
 
 

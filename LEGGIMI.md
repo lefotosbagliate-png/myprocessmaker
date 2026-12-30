@@ -135,9 +135,20 @@ La pagina **Tabelle** elenca in una sola tabella tutte le richieste di un proces
 - **Filtri e ordine:** filtra per stato, periodo e testo; per ordinare fai clic sul nome di una colonna.
 - **Esporta in Excel:** scarica un file `.xlsx` con tutte le righe trovate, gli stessi campi e lo stesso ordine. Date e importi sono valori veri,
   pronti per somme e filtri.
+- **Esporta in PDF:** la stessa tabella, pronta da stampare.
 
 Ognuno vede ed esporta solo le richieste che può già consultare; l'amministratore le vede tutte. Le tabelle compilate nei moduli occupano una
 cella, una riga di testo per voce; i loro totali sono campi a parte.
+
+## Report e stampe
+
+La pagina **Report** prepara stampe in PDF, con filtri e anteprima.
+
+- **Per tutti:** fascicolo di una richiesta (dati, immagini, storico, disegno con il punto raggiunto e, in fondo, i documenti e gli allegati in PDF),
+  elenco delle richieste, attività di una persona, riepilogo con grafici.
+- **Per chi amministra:** tempi delle procedure, attività ferme, carico di lavoro, scheda di una procedura, registro degli interventi, persone e gruppi.
+
+Ognuno stampa solo ciò che può già consultare. Ogni foglio riporta i filtri usati, chi l'ha stampato e quando.
 
 ## Usarlo in rete
 
@@ -225,7 +236,7 @@ Prompt dei comandi, poi avvia `ripristina.bat` e scegli la copia fatta prima del
 
 Da **Progettazione** si creano e si modificano i processi. La vedono l'amministratore e chi è nel gruppo «Progettazione dei processi».
 
-- **Disegno:** le corsie sono i ruoli, i rettangoli le attività, i rombi i bivi. Seleziona un elemento per vederne le proprietà a destra.
+- **Disegno:** le corsie sono i ruoli, i rettangoli le attività, i rombi i bivi. Un'attività va a chi ha il ruolo della corsia, oppure a un altro gruppo o a un utente preciso scelto in «Moduli», «Chi la svolge». Seleziona un elemento per vederne le proprietà a destra.
 - **Moduli:** campi, testi e pulsante di ogni attività, e chi può svolgerla. Si aggiungono con un clic o trascinandoli. Ogni attività può
   anche correggere i dati inseriti in quelle precedenti, se li scegli nelle sue impostazioni.
 - **Larghezza del modulo:** nelle impostazioni di ogni attività, normale oppure tutto lo schermo, con i dati già inseriti e lo storico sotto il modulo.
@@ -243,6 +254,8 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
   l'amministratore, in Amministrazione, «Elenchi», un valore per riga. Le modifiche valgono subito in tutti i moduli, senza ripubblicare i processi, e non
   toccano i valori già scelti. Lo stesso elenco serve più moduli; si può eliminare solo se non lo usa nessuno.
 - **Allegati multipli:** più file nello stesso campo, scelti anche in più volte: fino a 20, ognuno di 10 MB al massimo e 50 MB in tutto il modulo.
+- **Immagine:** chi compila carica la propria immagine (PNG, JPEG, GIF o WebP, fino a 10 MB), per esempio un documento di identità. Si vede ridotta nel modulo,
+  nella pagina della richiesta e nei passaggi successivi, e con un clic si apre a dimensione reale. La apre solo chi può leggere quella richiesta.
 - **Documenti:** testi di stampa unione, con parti fisse e dati presi dalla richiesta. Per ognuno si sceglie dopo quale
   attività crearlo. Il documento si apre dalla pagina della richiesta e da
   quella di ogni attività successiva, insieme a tutti quelli generati prima. Si scarica in PDF o in Word e non cambia più, anche se i dati vengono corretti.
@@ -256,7 +269,7 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
 - **Valori da impostare:** valori come una soglia di spesa, che poi si cambiano dall'amministrazione.
 - **File e versioni:** scarica o carica il BPMN e riprende una versione precedente.
 
-Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive per le nuove richieste; quelle già avviate proseguono con il disegno e i campi di partenza. Per loro cambiano solo i documenti da creare, la larghezza dei moduli, le variabili e chi svolge le prossime attività; quelle già aperte restano a chi le ha.
+Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive. Le richieste già avviate proseguono con il disegno e le email di partenza, ma usano i moduli nuovi nei passaggi non ancora completati; un campo tolto resta solo se serve ancora o se contiene già un dato. Valgono anche per loro i documenti da creare, la larghezza dei moduli, le variabili e chi svolge le prossime attività; quelle già aperte restano a chi le ha.
 **Elimina bozza**, in Progettazione, toglie una bozza dopo una conferma: il processo pubblicato resta com'è.
 
 ## Per chi sviluppa
@@ -264,11 +277,14 @@ Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le ren
 - `processi/progettazione.py` e `processi/static/processi/editor/` contengono gli editor.
 - `processi/motore.py` collega SpiffWorkflow al database; `processi/definizione.py` controlla i file caricati.
 - `processi/percorso.py` ricava dal motore il punto in cui si trova una richiesta; `static/processi/percorso.js` lo mostra sul disegno.
+- `processi/destinatari.py` gestisce gruppi e utenti a cui un processo assegna un'attività.
+- `processi/unione.py` aggiorna i moduli delle richieste già avviate dopo una pubblicazione.
 - `processi/variabili.py` calcola le variabili dei moduli; le stesse voci sono in `static/processi/editor/variabili.js`.
 - `processi/formule.py` calcola i campi calcolati; `static/processi/calcoli.js` fa lo stesso mentre si compila.
 - `processi/stampa.py` crea i PDF e `processi/word.py` i file Word; i caratteri dei PDF sono in `processi/caratteri/`.
 - `processi/posta.py` prepara e invia le email.
 - `processi/prospetti.py` prepara le tabelle e i file Excel.
+- `processi/report.py` ha il catalogo delle stampe, con i filtri e i dati di ognuna; `processi/foglio.py` ne cura l'aspetto, i grafici e il disegno BPMN.
 - `processi/versione.py` ha il numero di versione, `processi/novita.py` le novità e `processi/templates/processi/aiuto/` i testi dell'aiuto: vanno aggiornati a ogni versione.
 - `aggiorna.py` sostituisce i file del programma; `processi/aggiornamento.py` aggiorna i dati e li confronta con quelli di prima. Se una versione cambia
   apposta dei valori già inseriti, va dichiarato in `CAMBIATI_APPOSTA`.

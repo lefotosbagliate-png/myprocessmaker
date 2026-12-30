@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from django import forms
 from django.conf import settings
@@ -187,6 +188,26 @@ class CampoAllegati(forms.FileField):
         return puliti
 
 
+class CampoImmagine(forms.ImageField):
+    """Un'immagine che i browser sanno mostrare. L'estensione è sempre quella del suo vero formato."""
+
+    default_validators = [_allegato_non_troppo_grande]
+
+    def widget_attrs(self, widget):
+        return {"accept": ",".join(f"image/{f.lower()}" for f in settings.IMMAGINE_FORMATI)}
+
+    def to_python(self, file):
+        self.error_messages["invalid_image"] = non_valida = t("Scegli un'immagine PNG, JPEG, GIF o WebP.")
+        pulito = super().to_python(file)
+        if pulito is not None:
+            estensioni = settings.IMMAGINE_FORMATI.get(pulito.image.format)
+            if not estensioni:
+                raise forms.ValidationError(non_valida)
+            if not pulito.name.lower().endswith(estensioni):
+                pulito.name = Path(pulito.name).stem + estensioni[0]
+        return pulito
+
+
 def _con_valori(voci, iniziali):
     """Aggiunge ai campi «lista» i valori del loro elenco, letti una volta sola.
 
@@ -246,6 +267,8 @@ def _crea_campo(voce, voci=None, noti=None):
         case "allegato":
             return forms.FileField(
                 validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande], **comuni)
+        case "immagine":
+            return CampoImmagine(widget=forms.FileInput, **comuni)
         case "allegati":
             return CampoAllegati(
                 validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande], **comuni)
@@ -311,22 +334,34 @@ class ModuloAllegati(forms.Form):
         validators=[FileExtensionValidator(settings.ALLEGATO_ESTENSIONI), _allegato_non_troppo_grande])
     motivo = forms.CharField(label=tl("Motivo"), required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2}))
 
-    def __init__(self, *args, campi, **kwargs):
+    def __init__(self, *args, campi, immagini=(), **kwargs):
         super().__init__(*args, **kwargs)
+        self.immagini = immagini  # i campi che accettano solo immagini
         self.fields["campo"].choices = [*campi, ("", t("Altri allegati"))]
         self.fields["campo"].initial = campi[0][0] if campi else ""
+
+    def clean(self):
+        puliti = super().clean()
+        if puliti.get("campo") in self.immagini:
+            try:
+                puliti["file"] = [CampoImmagine().clean(f) for f in puliti.get("file", [])]
+            except forms.ValidationError as errore:
+                self.add_error("file", errore)
+        return puliti
 
 
 class ModuloAttivita(forms.Form):
     """Modulo costruito dalla scheda dell'attività.
 
     Per i campi calcolati servono anche i dati degli altri moduli: `altre` li descrive e `noti` ne ha i valori.
+    `immagini` contiene quelle già caricate, da mostrare accanto al loro campo.
     """
 
     use_required_attribute = False
 
-    def __init__(self, *args, scheda, altre=None, noti=None, **kwargs):
+    def __init__(self, *args, scheda, altre=None, noti=None, immagini=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.immagini = immagini or {}
         self.elementi_scheda = _con_valori(scheda.get("campi", []), self.initial)
         self.voci = [v for v in self.elementi_scheda if v["tipo"] in TIPI_DATO]
         proprie = {v["nome"]: v for c in self.voci for v in (c, *totali(c))}
@@ -346,7 +381,8 @@ class ModuloAttivita(forms.Form):
 
     def elementi(self):
         """Campi, titoli e testi nell'ordine in cui vanno mostrati."""
-        return [(v, self[v["nome"]] if v["tipo"] in TIPI_DATO else None) for v in self.elementi_scheda]
+        return [({**v, "immagini": self.immagini.get(v["nome"])} if v["tipo"] == "immagine" else v, self[v["nome"]] if v["tipo"] in TIPI_DATO else None)
+                for v in self.elementi_scheda]
 
     def clean(self):
         puliti = super().clean()

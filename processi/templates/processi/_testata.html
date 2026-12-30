@@ -8,6 +8,7 @@
       <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>Dashboard{% if numero_da_fare %} <span class="numero">{{ numero_da_fare }}</span>{% endif %}</a>
       <a href="{% url 'richieste' %}" {% if request.resolver_match.url_name == 'richieste' %}aria-current="page"{% endif %}>Richieste</a>
       <a href="{% url 'tabelle' %}" {% if request.resolver_match.url_name == 'tabelle' %}aria-current="page"{% endif %}>Tabelle</a>
+      <a href="{% url 'report' %}" {% if request.resolver_match.url_name in 'report report_scelta' %}aria-current="page"{% endif %}>Report</a>
       {% if perms.processi.change_processo %}<a href="{% url 'progettazione' %}" {% if request.resolver_match.url_name == 'progettazione' %}aria-current="page"{% endif %}>Progettazione</a>{% endif %}
       {% if user.is_staff %}<a href="{% url 'admin:index' %}"{% if request.resolver_match.app_name == 'admin' or in_amministrazione %} aria-current="page"{% endif %}>Amministrazione</a>{% endif %}
     </nav>

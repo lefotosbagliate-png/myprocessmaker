@@ -165,5 +165,6 @@ ALLEGATI_MAX_BYTE = 50 * 1024 * 1024  # tutti i file di un modulo
 ALLEGATI_MAX_FILE = 20  # in un campo che ne accetta più di uno
 ALLEGATO_ESTENSIONI = [
     "pdf", "p7m", "doc", "docx", "odt", "xls", "xlsx", "ods", "csv", "txt", "eml", "msg", "zip",
-    "png", "jpg", "jpeg",
+    "png", "jpg", "jpeg", "gif", "webp",
 ]
+IMMAGINE_FORMATI = {"PNG": (".png",), "JPEG": (".jpg", ".jpeg"), "GIF": (".gif",), "WEBP": (".webp",)}  # quelli che ogni browser sa mostrare

@@ -6,7 +6,6 @@ avanzare e salva tutto insieme: se qualcosa fallisce, non cambia nulla.
 
 import json
 import logging
-import re
 import uuid
 
 from django.contrib.auth import get_user_model
@@ -23,12 +22,14 @@ from SpiffWorkflow.specs.ExclusiveChoice import ExclusiveChoice
 from SpiffWorkflow.util.task import TaskState
 
 from . import variabili
-from .definizione import ALLEGATI, TIPI_DATO, leggi_bpmn, totali, variabili_di_persone, voci_dati
+from .definizione import ALLEGATI, TIPI_DATO, condizioni_del_disegno, leggi_bpmn, totali, variabili_di_persone, voci_dati
+from .destinatari import descrivi, nome_di, scelto
 from .formule import cambia_nomi, nomi as nomi_formula
 from .lingue import in_lingua, t
 from .models import Allegato, Attivita, Documento, Intervento, Richiesta, usa_dati, va_creato
 from .posta import prepara_email
 from .stampa import crea_pdf, valori_richiesta
+from .unione import Unione
 from .word import crea_docx
 
 log = logging.getLogger(__name__)
@@ -81,6 +82,8 @@ def _avanza(richiesta, flusso):
             nuova.assegnata_a = richiesta.richiedente
         elif "assegnata_a_variabile" in scheda:
             _assegna_alla_variabile(nuova, scheda["assegnata_a_variabile"], compito.data)
+        elif scelta := scelto(scheda):
+            _assegna_a_chi_e_scelto(nuova, *scelta)
         else:
             nuova.ruolo = Group.objects.get_or_create(name=compito.task_spec.lane)[0]
         nuova.save()
@@ -101,56 +104,87 @@ def _assegna_alla_variabile(attivita, nome, dati):
     elif persona is None:
         motivo = t("La persona memorizzata in «{etichetta}» non esiste più.", etichetta=etichetta)
     elif not persona.is_active:
-        motivo = t("{persona}, la persona memorizzata in «{etichetta}», non è più un utente attivo.", persona=persona.get_full_name() or persona.username, etichetta=etichetta)
+        motivo = t("{persona}, la persona memorizzata in «{etichetta}», non è più un utente attivo.", persona=nome_di(persona), etichetta=etichetta)
     elif incompatibilita(attivita, persona):
-        motivo = t("Le regole del processo non permettono di affidarla a {persona}, la persona memorizzata in «{etichetta}».", persona=persona.get_full_name() or persona.username, etichetta=etichetta)
+        motivo = t("Le regole del processo non permettono di affidarla a {persona}, la persona memorizzata in «{etichetta}».", persona=nome_di(persona), etichetta=etichetta)
     else:
         attivita.assegnata_a = persona
         return
     attivita.da_assegnare = motivo[:300]
 
 
-# --- variabili e assegnazioni pubblicate dopo l'avvio
-
-CHI_LA_SVOLGE = ("al_richiedente", "assegnata_a_variabile", "non_richiedente", "diverso_da", "annullabile", "ripropone")
-
-
-def _aggiorna_assegnazioni(richiesta, tranne):
-    """Porta nella richiesta le variabili e «Chi la svolge» dell'ultima pubblicazione; disegno e campi restano quelli dell'avvio.
-
-    Le attività aperte restano a chi le ha, tranne quella con il codice `tranne`. Le variabili nuove dei passaggi già completati
-    prendono il valore da ciò che la richiesta ha registrato. Va chiamata nella transazione che cambia la richiesta.
-    """
-    vecchie, nuove = richiesta.moduli.get("attivita", {}), richiesta.processo.moduli.get("attivita", {})
-    sue = {s.get("bpmn_id") for s in json.loads(richiesta.flusso)["spec"]["task_specs"].values()}
-    aperte = {a.codice for a in richiesta.attive} - {tranne}
-    definite = _variabili_unite(richiesta, vecchie, nuove)
-    schede = {}
-    for codice in [*vecchie, *(c for c in nuove if c in sue and c not in vecchie)]:
-        scheda = {k: v for k, v in vecchie.get(codice, {}).items() if k != "variabili"}
-        if codice in nuove and codice not in aperte:
-            scheda = {k: v for k, v in scheda.items() if k not in CHI_LA_SVOLGE} | {
-                k: v for k, v in nuove[codice].items() if k in CHI_LA_SVOLGE}
-        schede[codice] = scheda | ({"variabili": definite[codice]} if definite.get(codice) else {})
-    if schede == vecchie:
+@in_lingua()
+def _assegna_a_chi_e_scelto(attivita, chiave, trovato, nome):
+    """Affida l'attività al gruppo o all'utente scelto nel processo. Se non si può, la assegna l'amministratore."""
+    if chiave == "assegnata_a_gruppo" and trovato:
+        attivita.ruolo = trovato  # se è vuoto si vede fra quelle da assegnare finché qualcuno non vi entra
         return
-    richiesta.moduli = {**richiesta.moduli, "attivita": schede}
+    attivita.scelto = nome[:300]
+    if chiave == "assegnata_a_gruppo":
+        motivo = t("Il gruppo «{nome}», scelto nel processo, non esiste più.", nome=nome)
+    elif trovato is None:
+        motivo = t("L'utente «{nome}», scelto nel processo, non esiste più.", nome=nome)
+    elif not trovato.is_active:
+        motivo = t("{persona}, la persona scelta nel processo, non è più un utente attivo.", persona=nome)
+    elif incompatibilita(attivita, trovato):
+        motivo = t("Le regole del processo non permettono di affidarla a {persona}, la persona scelta nel processo.", persona=nome)
+    else:
+        attivita.assegnata_a = trovato
+        return
+    attivita.da_assegnare = motivo[:300]
+
+
+# --- moduli, variabili e assegnazioni pubblicati dopo l'avvio
+
+def _unione(richiesta, tranne):
+    specifiche = json.loads(richiesta.flusso)["spec"]["task_specs"].values()
+    condizioni = [c["condition"] for s in specifiche for c in s.get("cond_task_specs") or [] if c["condition"]]
+    aperte, valide = {a.codice for a in richiesta.attive}, _valide(richiesta)
+    return Unione(
+        richiesta.moduli, richiesta.processo.moduli, disegno={s.get("bpmn_id") for s in specifiche},
+        ferme={a.codice for a in valide} - aperte, aperte=aperte - {tranne}, condizioni=condizioni,
+        condizioni_nuove=condizioni_del_disegno(richiesta.processo.bpmn), con_valore=set(richiesta.dati),
+        inseriti={c: {n for a in valide if a.codice == c for n, v in a.dati.items() if v not in (None, "", []) and v is not False} for c in aperte})
+
+
+def allinea(attivita):
+    """Prima di mostrare il modulo di un'attività aperta: le dà i campi pubblicati più di recente. Dice se è cambiato qualcosa."""
+    if _unione(attivita.richiesta, None).moduli() == attivita.richiesta.moduli:
+        return False
+    with transaction.atomic():
+        _aggiorna(Richiesta.objects.select_for_update().get(pk=attivita.richiesta_id), None)
+    return True
+
+
+def _aggiorna(richiesta, tranne):
+    """Porta nella richiesta l'ultima pubblicazione: i moduli dei passi non completati, le variabili e «Chi la svolge».
+
+    Il disegno resta quello dell'avvio, e i passi completati tengono i loro campi. Le attività aperte restano a chi le ha, tranne quella
+    con il codice `tranne`. Le variabili nuove dei passi già completati prendono il valore da ciò che la richiesta ha registrato.
+    Va chiamata nella transazione che cambia la richiesta.
+    """
+    vecchi, moduli = richiesta.moduli, _unione(richiesta, tranne).moduli()
+    if moduli == vecchi:
+        return
+    vecchie, schede = vecchi.get("attivita", {}), moduli["attivita"]
+    if richiesta.versione_id is None:  # finché i moduli sono quelli dell'avvio si può ancora riconoscere il disegno
+        from .percorso import versione_dell_avvio
+        richiesta.versione = versione_dell_avvio(richiesta)
+    # Chi ha già compilato un modulo che adesso cambia, per esempio prima di un ritorno indietro, nello storico lo ritrova com'era.
+    for fatta in richiesta.attivita.exclude(completata_il=None).filter(scheda_compilata__isnull=True):
+        if vecchie.get(fatta.codice, {}).get("campi", []) != schede.get(fatta.codice, {}).get("campi", []):
+            fatta.scheda_compilata = richiesta.scheda(fatta.codice)
+            fatta.save(update_fields=["scheda_compilata"])
+    richiesta.moduli = moduli
+    aggiunti = {p["nome"] for p in moduli["parametri"]} - {p["nome"] for p in vecchi.get("parametri", [])}
+    if aggiunti:
+        valori = {n: v for n, v in richiesta.processo.valori_parametri().items() if n in aggiunti}
+        flusso = serializzatore.deserialize_json(richiesta.flusso)
+        for passo in flusso.get_tasks():
+            passo.data.update(valori)
+        richiesta.flusso = serializzatore.serialize_json(flusso)
     _ricava_variabili(richiesta, vecchie)
-    richiesta.save(update_fields=["moduli", "dati", "flusso", "aggiornata"])
-
-
-def _variabili_unite(richiesta, vecchie, nuove):
-    """Le variabili di ogni attività: quelle pubblicate adesso, più quelle dell'avvio che servono ancora o che nessuno ha ridefinito."""
-    specifiche = json.dumps(json.loads(richiesta.flusso)["spec"])
-    formule = [c.get("formula", "") for s in vecchie.values() for v in s.get("campi", []) for c in (v, *(v.get("colonne") or []))]
-    usati = set(re.findall(r"[A-Za-z_]\w*", specifiche)).union(*map(nomi_formula, formule))  # il disegno e i campi dell'avvio contano su questi
-    di_prima = {v["nome"] for s in vecchie.values() for v in s.get("variabili", [])}
-    di_adesso = {v["nome"] for s in nuove.values() for v in s.get("variabili", [])}
-    tenute = {n for n in di_prima if n in usati or n not in di_adesso}
-    campi = {n for n, v in voci_dati({**richiesta.moduli, "attivita": vecchie}).items() if not v.get("variabile")}
-    return {codice: [v for v in vecchie.get(codice, {}).get("variabili", []) if v["nome"] in tenute]
-            + [v for v in nuove.get(codice, {}).get("variabili", []) if v["nome"] not in tenute | campi]
-            for codice in {*vecchie, *nuove}}
+    richiesta.save(update_fields=["moduli", "versione", "dati", "flusso"])
 
 
 def _ricava_variabili(richiesta, vecchie):
@@ -205,7 +239,7 @@ def incaricati(attivita, utente=None):
     """Chi può svolgere un'attività aperta, o chi amministra se è da assegnare. Non comprende `utente` se è già sua: sa di averla."""
     if attivita.assegnata_a_id:
         return [] if utente and attivita.assegnata_a_id == utente.pk else [attivita.assegnata_a]
-    if attivita.ruolo_id is None:
+    if attivita.ruolo_id is None or attivita.ruolo_vuoto:
         return [p for p in get_user_model().objects.with_perm("processi.change_richiesta") if p != utente]
     persone = get_user_model().objects.filter(is_active=True, groups=attivita.ruolo).prefetch_related("groups")
     return [p for p in persone if motivo_blocco(attivita, p) is None]
@@ -277,6 +311,43 @@ def da_assegnare():
     return list(_aperte().filter(pk__in=Attivita.objects.senza_persona().values("pk")).select_related("assegnata_a"))
 
 
+def a_chi_vanno(richiesta, attuali):
+    """Per il disegno: a chi va ogni passo che non spetta a chi ha il ruolo della sua corsia.
+
+    I passi ancora da raggiungere seguono la definizione pubblicata, come farà `_aggiorna`; quelli aperti restano a chi li ha.
+    """
+    vecchie, nuove = (m.get("attivita", {}) for m in (richiesta.moduli, richiesta.processo.moduli))
+    voci = voci_dati(richiesta.processo.moduli) | voci_dati(richiesta.moduli)
+    raggiunti = {a.codice for a in _valide(richiesta)} | set(attuali)
+    corsie = {s["bpmn_id"]: s.get("lane") for s in json.loads(richiesta.flusso)["spec"]["task_specs"].values() if s.get("bpmn_id")}
+    chi = {}
+    for codice, corsia in corsie.items():
+        scheda = vecchie.get(codice, {}) if codice in raggiunti else nuove.get(codice, vecchie.get(codice, {}))
+        if scheda.get("al_richiedente") and richiesta.processo.ruolo_avvio.name == corsia:
+            continue  # la corsia è già quella di chi avvia
+        aperta = attuali.get(codice)
+        if aperta and (aperta.assegnata_da_id or aperta.perche_da_assegnare):
+            chi[codice] = aperta.in_attesa_di() if not aperta.perche_da_assegnare else t("Da assegnare")
+        elif (testo := descrivi(scheda, richiesta, lambda nome: voci.get(nome, {"etichetta": nome})["etichetta"])) and testo != corsia:
+            chi[codice] = testo
+    return chi
+
+
+def a_chi_torna(attivita):
+    """Chi rifarà questo passo se la richiesta viene riportata qui, secondo la definizione pubblicata."""
+    richiesta = attivita.richiesta
+    scheda = richiesta.processo.moduli.get("attivita", {}).get(attivita.codice, richiesta.scheda(attivita.codice))
+    voci = voci_dati(richiesta.processo.moduli) | voci_dati(richiesta.moduli)
+    if "assegnata_a_variabile" in scheda:
+        nome = scheda["assegnata_a_variabile"]
+        return t("per la persona memorizzata in «{nome}»", nome=voci.get(nome, {"etichetta": nome})["etichetta"])
+    if "assegnata_a_gruppo" not in scheda and (testo := descrivi(scheda, richiesta, str)):
+        return t("per {persona}", persona=testo)
+    passi = json.loads(richiesta.flusso)["spec"]["task_specs"].values()
+    corsia = next((s.get("lane") for s in passi if s.get("bpmn_id") == attivita.codice), "")
+    return t("per il ruolo {ruolo}", ruolo=descrivi(scheda, richiesta, str) or corsia)
+
+
 def _blocca(attivita):
     """Blocca la richiesta e rilegge l'attività, che deve essere ancora aperta."""
     Richiesta.objects.select_for_update().get(pk=attivita.richiesta_id)
@@ -338,7 +409,10 @@ def completa(attivita, utente, dati, allegati=()):
     if motivo:
         raise OperazioneNonValida(motivo)
     richiesta = attivita.richiesta
-    _aggiorna_assegnazioni(richiesta, attivita.codice)
+    compilati = attivita.impronta_modulo
+    _aggiorna(richiesta, attivita.codice)
+    if attivita.impronta_modulo != compilati:  # pubblicato proprio adesso: i dati sono stati controllati con il modulo di prima
+        raise OperazioneNonValida(t("Il modulo è appena cambiato: ricarica la pagina e controlla i campi."))
     flusso = serializzatore.deserialize_json(richiesta.flusso)
     compito = flusso.get_task_from_id(attivita.compito)
     attivita.completata_da, attivita.completata_il = utente, timezone.now()
@@ -441,7 +515,7 @@ def effetti_del_ritorno(attivita):
 def riporta(attivita, utente, motivo=""):
     """Riporta la richiesta a un'attività già completata, che torna da svolgere. Lo storico resta."""
     richiesta = Richiesta.objects.select_for_update().get(pk=attivita.richiesta_id)
-    _aggiorna_assegnazioni(richiesta, attivita.codice)
+    _aggiorna(richiesta, attivita.codice)
     attivita = richiesta.attivita.get(pk=attivita.pk)
     flusso, compito, superate = _da_rifare(richiesta, attivita)
     # Il passo da rifare è una nuova attività: quella di prima, con il suo codice, resta nello storico.
@@ -477,8 +551,8 @@ def scheda_correzione(attivita):
         ultima = _proprietarie(richiesta).get(voce["nome"], attivita)
         (nomi if ultima.pk == attivita.pk else altrove).append(voce)
     cambiabili = {n for v in nomi for n in (v["nome"], *(t["nome"] for t in totali(v)))}
-    campi = [{**v, "obbligatorio": False, "aiuto": t("Il file scelto si aggiunge a quelli già presenti.")} if v["tipo"] in ALLEGATI else v
-             for v in nomi] + _da_ricalcolare(attivita, cambiabili)
+    campi = [{**v, "obbligatorio": False, "aiuto": t("Se ne scegli un'altra, prende il posto di quella di prima.") if v["tipo"] == "immagine"
+              else t("Il file scelto si aggiunge a quelli già presenti.")} if v["tipo"] in ALLEGATI else v for v in nomi] + _da_ricalcolare(attivita, cambiabili)
     return {"campi": [{k: v for k, v in c.items() if c["tipo"] not in ALLEGATI or k != "obbligatorio_se"} for c in campi]}, altrove
 
 
@@ -524,7 +598,7 @@ def correggi(attivita, utente, dati, allegati=(), motivo="", rifai_documenti=Tru
     attivita = richiesta.attivita.get(pk=attivita.pk)
     if attivita.completata_il is None or attivita.superata_da_id:
         raise OperazioneNonValida(t("Questi dati non si possono più correggere: il passo è da rifare."))
-    _aggiorna_assegnazioni(richiesta, None)
+    _aggiorna(richiesta, None)
     attivita.refresh_from_db()
     attivita.richiesta = richiesta
     proprietarie, modifiche, cambiate = _proprietarie(richiesta), [], {}
@@ -543,6 +617,9 @@ def correggi(attivita, utente, dati, allegati=(), motivo="", rifai_documenti=Tru
         sua = cambiate.setdefault(sua.pk, sua)
         sua.dati[nome] = valore
         modifiche.append({"campo": nome, "prima": prima, "dopo": valore})
+    immagini = {c["nome"] for c in attivita.scheda.get("campi", []) if c["tipo"] == "immagine"}
+    sostituite = list(attivita.allegati.filter(campo__in=immagini & {campo for campo, _ in allegati}, tolto_da=None))
+    modifiche += [{"campo": f.campo, "file": f.nome, "azione": "Tolto"} for f in sostituite]
     modifiche += [{"campo": campo, "file": file.name[-255:], "azione": "Aggiunto"} for campo, file in allegati]
     if not modifiche:
         return None
@@ -562,6 +639,7 @@ def correggi(attivita, utente, dati, allegati=(), motivo="", rifai_documenti=Tru
     intervento = Intervento.objects.create(
         richiesta=richiesta, attivita=attivita, tipo=Intervento.Tipo.CORREZIONE, autore=utente, motivo=motivo,
         modifiche=modifiche, avviso=avviso)
+    Allegato.objects.filter(pk__in=[f.pk for f in sostituite]).update(tolto_da=intervento)
     intervento.documenti_rifatti = 0
     if rifai_documenti:
         for fatta in richiesta.attivita.exclude(completata_il=None).filter(superata_da=None).order_by("completata_il", "pk"):
@@ -575,7 +653,7 @@ def correggi(attivita, utente, dati, allegati=(), motivo="", rifai_documenti=Tru
 def crea_mancante(richiesta, nome):
     """Crea un documento che non esisteva ancora quando la sua attività è stata completata, con i dati di quel passaggio."""
     richiesta = Richiesta.objects.select_for_update().get(pk=richiesta.pk)
-    _aggiorna_assegnazioni(richiesta, None)
+    _aggiorna(richiesta, None)
     attivita = next((a for a, d in richiesta.documenti_mancanti if d["nome"] == nome), None)
     if attivita is None:
         raise OperazioneNonValida(t("Questo documento non è più da creare."))

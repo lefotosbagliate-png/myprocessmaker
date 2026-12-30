@@ -98,7 +98,8 @@ def collegamenti(utente):
     puo = utente.has_perm
     tutti = [(t("Le mie richieste"), reverse("richieste"), None),
              (t("Tutte quelle in corso"), _elenco(stato="in_corso"), None),
-             (t("Tabelle ed Excel"), reverse("tabelle"), None)]
+             (t("Tabelle ed Excel"), reverse("tabelle"), None),
+             (t("Report e stampe"), reverse("report"), None)]
     gestione = []
     if puo("processi.view_richiesta"):
         gestione.append((t("Richieste ferme da oltre 7 giorni"), _elenco(ferme=1), _ferme().values("richiesta").distinct().count()))

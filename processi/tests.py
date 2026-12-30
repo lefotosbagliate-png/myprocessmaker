@@ -534,11 +534,11 @@ class ProcessoTest(ProcessoTestBase):
         self.assertEqual([v.numero for v in self.processo.versioni.all()], [2, 1])
         nuova = self.nuova()
         self.entra("bruno")
-        for richiesta, presente in ((vecchia, False), (nuova, True)):
+        for richiesta in (vecchia, nuova):  # vale anche per quella avviata prima
             attivita = self.aperta(richiesta)
             self.client.post(f"/attivita/{attivita.pk}/prendi/")
             pagina = self.client.get(f"/attivita/{attivita.pk}/")
-            self.assertEqual("Guarda il capitolo" in pagina.content.decode(), presente)
+            self.assertContains(pagina, "Guarda il capitolo")
         bozza, _ = self.bozza()
         prima = self.processo.versioni.get(numero=1)
         self.client.post(f"/progettazione/{bozza.pk}/riprendi/{prima.pk}/")

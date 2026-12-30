@@ -2,6 +2,35 @@
 
 Italiano: [CHANGELOG.it.md](CHANGELOG.it.md)
 
+## 1.20.0 (30 December 2026)
+
+- New «Reports» page: PDF prints with filters and preview. For everyone there are the dossier of a request, the list of requests, the tasks of a person and a summary with charts. Everyone prints only the requests they can already open.
+- Administrators also get procedure times, stalled tasks, workload, the sheet of a procedure, the register of interventions and the list of people and groups.
+- The dossier can merge into a single PDF the data, the images, the history, the diagram with the point reached, the documents created and the PDF attachments. It can also be opened from the request's page, with «Print the dossier».
+- In «Tables» there is «Export to PDF», with the fields, filters and order chosen on the page.
+
+## 1.19.0 (30 December 2026)
+
+- A task can also be assigned to another group or to a specific user, instead of the lane's role. You choose it in Design, «Forms», in the «Who does it» section, among all the groups and all the active users.
+- In the diagram, below each task that does not go to the lane's role, you can read who it goes to: both in Design and in the requests.
+- If the chosen user is no longer active, or if there is no active person in the group, the task appears to administrators among those to assign. This also applies to lane roles left without people.
+- Groups and users can be renamed without changing the process. Those a published process assigns a task to cannot be deleted.
+- When importing a process, groups and users are looked up by name. Those missing are reported and must be chosen before publishing.
+
+## 1.18.1 (30 December 2026)
+
+- Fields added to or changed in a form also appear in requests already started, in all the steps not yet completed. This applies right after publishing, even to tasks already open.
+- Completed steps stay as they were, with their data. If the request is sent back, the step to redo uses the new form; in the history the previous one can still be read as it was.
+- A removed field stays in the requests in progress only if it is still needed by a gateway, a formula or an email of that request, or if it already holds a value.
+- If the form changes while someone is filling it in, a message says so when they send it, and what they wrote stays on the page.
+
+## 1.18.0 (30 December 2026)
+
+- Forms have the «Image» field: whoever fills it in uploads their own image, for example an identity document, and sees it straight away, reduced to fit the form. A click opens it at full size.
+- The image belongs to the request: it appears on its page, in the history and in the following steps. Only those who can already read that request can open it.
+- The field is added in Design, «Forms». Like the other fields, it appears in the requests started after publishing.
+- Attachments can now also be GIF and WebP files.
+
 ## 1.17.1 (30 December 2026)
 
 - Variables and «Who does it» also apply to requests already started, from the next task that opens after publishing. Before, a request in progress went on assigning tasks as it did when it started.

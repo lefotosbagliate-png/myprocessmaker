@@ -13,6 +13,7 @@ from pathlib import Path
 from lxml import etree
 
 from .definizione import BPMN, DISEGNO, ELEMENTI, DefinizioneNonValida, elenchi_usati
+from .destinatari import aggiorna_nomi, ritrova
 from .lingue import t
 from .models import AccountPosta, Elenco, ImmagineDocumento
 
@@ -42,6 +43,7 @@ def _immagini(moduli):
 # --- esportazione
 
 def esporta(nome, descrizione, bpmn, moduli):
+    moduli = aggiorna_nomi(moduli)
     usate = {a.get("id") for a in _immagini(moduli)}
     account = {e["da"] for e in moduli.get("email", []) if "da" in e}
     file = io.BytesIO()
@@ -178,6 +180,13 @@ def _leggi_moduli(contenuto):
 
 def _adatta(letto):
     """Toglie i riferimenti che valgono solo dove il processo è stato esportato."""
+    trovati, mancano = ritrova(letto.moduli)
+    if trovati:
+        letto.avvisi.append(t("Alcune attività sono assegnate a gruppi o utenti scelti per nome: {trovati}. Controlla in «Chi la svolge» che "
+                              "qui siano le persone giuste.", trovati=", ".join(trovati)))
+    if mancano:
+        letto.avvisi.append(t("Alcune attività erano assegnate a gruppi o utenti che qui non ci sono: {mancano}. Scegline altri in «Chi la "
+                              "svolge» prima di pubblicare.", mancano=", ".join(mancano)))
     senza = 0
     for email in letto.moduli.get("email", []):
         if "da" in email:

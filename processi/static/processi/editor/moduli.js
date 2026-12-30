@@ -2,11 +2,12 @@
 import { ALLEGATI, el, leggiImporto, menu, nomeInterno, riga, scriviImporto, spunta, tipoDi, totali } from "./comuni.js";
 import { FORMATI, t } from "../lingua.js";
 import { aggiungiVariabile, pannelloVariabili, sceltaAssegnazione, variabiliDiPersone, voceVariabile } from "./variabili.js";
+import { aggiornaNomi, assegnata, MODI, ritrova, sceltaDestinatario } from "./destinatari.js";
 
 const TIPI = {
   testo: t("Testo breve"), testo_lungo: t("Testo lungo"), numero: t("Numero"), importo: t("Importo ({valuta})", { valuta: FORMATI.valuta }), data: t("Data"),
   scelta: t("Scelta"), lista: t("Lista da un elenco"), casella: t("Casella sì/no"), calcolato: t("Campo calcolato"), email: t("Indirizzo email"), allegato: t("Allegato"),
-  allegati: t("Allegati multipli"), tabella: t("Tabella con righe"), titolo: t("Titolo di sezione"), testo_fisso: t("Testo informativo"),
+  allegati: t("Allegati multipli"), immagine: t("Immagine"), tabella: t("Tabella con righe"), titolo: t("Titolo di sezione"), testo_fisso: t("Testo informativo"),
 };
 const SENZA_DATO = new Set(["titolo", "testo_fisso"]);
 const COLONNE = Object.fromEntries(["testo", "numero", "importo", "data", "scelta", "lista", "casella", "calcolato"].map((t) => [t, TIPI[t]]));
@@ -15,9 +16,10 @@ const IN_FORMULA = new Set(["numero", "importo", "data", "testo", "testo_lungo",
 const TIPI_VALORE = { importo: t("Importo ({valuta})", { valuta: FORMATI.valuta }), numero: t("Numero"), testo: t("Testo") };
 
 export class Moduli {
-  constructor({ elenco, foglio, pannello, valori, moduli, disegno, elenchi, unita, amministraElenchi, anteprima, cambiato }) {
-    Object.assign(this, { elenco, foglio, pannello, valori, disegno, elenchi, unita, amministraElenchi, anteprima, cambiato });
+  constructor({ elenco, foglio, pannello, valori, moduli, disegno, elenchi, unita, gruppi, utenti, amministraElenchi, anteprima, cambiato }) {
+    Object.assign(this, { elenco, foglio, pannello, valori, disegno, elenchi, unita, gruppi, utenti, amministraElenchi, anteprima, cambiato });
     this.moduli = { parametri: moduli.parametri ?? [], attivita: moduli.attivita ?? {}, documenti: moduli.documenti ?? [], email: moduli.email ?? [] };
+    aggiornaNomi(this);
     this.storia = [];
     this.nuovi = new Set(); // campi appena creati: il nome interno segue ancora l'etichetta
     this.richiesta = 0;
@@ -83,6 +85,7 @@ export class Moduli {
       || !Object.values(nuovi.attivita).every((s) => oggetto(s) && elenco(s.campi) && elenco(s.variabili))
       || ![...(nuovi.documenti ?? []), ...(nuovi.email ?? [])].every((d) => oggetto(d.contenuto))) return false;
     this.moduli = { parametri: nuovi.parametri ?? [], attivita: nuovi.attivita, documenti: nuovi.documenti ?? [], email: nuovi.email ?? [] };
+    ritrova(this);
     this.storia = [];
     this.ultimaChiave = null;
     this.nuovi.clear();
@@ -113,12 +116,10 @@ export class Moduli {
     this.disegnaPannello();
   }
 
-  // Sotto il nome di ogni attività: il ruolo della corsia o la variabile a cui è assegnata.
-  chi(attivita) {
-    const nome = this.moduli.attivita[attivita.id]?.assegnata_a_variabile;
-    if (nome === undefined) return attivita.ruolo || t("nessun ruolo");
-    return t("Variabile: {nome}", { nome: variabiliDiPersone(this.moduli).find(([n]) => n === nome)?.[1] ?? t("da scegliere") });
-  }
+  assegnata(id, breve) { return assegnata(this, id, breve); }
+
+  // Sotto il nome di ogni attività: a chi va.
+  chi(attivita) { return assegnata(this, attivita.id) ?? (attivita.ruolo || t("nessun ruolo")); }
 
   aggiungi(tipo, posizione = null) {
     const etichetta = TIPI[tipo] === t("Titolo di sezione") ? t("Nuova sezione") : tipo === "testo_fisso" ? t("Scrivi qui le informazioni") : t("Nuovo campo: {tipo}", { tipo: TIPI[tipo].toLowerCase() });
@@ -320,6 +321,7 @@ export class Moduli {
       if (campo.tipo === "numero") pezzi.push(this.sceltaUnita(campo));
       if (campo.tipo === "lista") pezzi.push(this.sceltaElenco(campo));
       if (campo.tipo === "allegati") pezzi.push(el("p", { className: "tenue" }, t("Chi compila può scegliere fino a 20 file, anche in più volte.")));
+      if (campo.tipo === "immagine") pezzi.push(el("p", { className: "tenue" }, t("Chi compila carica la sua immagine: si vede ridotta nel modulo e nei passaggi successivi, e con un clic si apre a dimensione reale.")));
       if (campo.tipo === "scelta") pezzi.push(...this.scelte(campo));
       if (campo.tipo === "tabella") pezzi.push(this.colonne(campo));
     }
@@ -502,13 +504,13 @@ export class Moduli {
         if (v === "alcuni") s.dati_visibili = []; else delete s.dati_visibili;
       })), t("Lo storico completo resta comunque consultabile."))];
     const propri = new Set(s.campi.map((c) => c.nome));
-    const altri = altre.flatMap((a) => (this.moduli.attivita[a.id]?.campi ?? []).filter((c) => !SENZA_DATO.has(c.tipo) && !ALLEGATI.has(c.tipo) && !propri.has(c.nome)));
+    const altri = altre.flatMap((a) => (this.moduli.attivita[a.id]?.campi ?? []).filter((c) => !SENZA_DATO.has(c.tipo) && (c.tipo === "immagine" || !ALLEGATI.has(c.tipo)) && !propri.has(c.nome)));
     if (s.dati_visibili) {
       pezzi.push(...altri.map((c) => spunta(c.etichetta, s.dati_visibili.includes(c.nome), (v) => this.modifica(() => {
         s.dati_visibili = v ? [...s.dati_visibili, c.nome] : s.dati_visibili.filter((n) => n !== c.nome);
       }))));
     }
-    const correggibili = altri.filter((c) => c.formula === undefined);
+    const correggibili = altri.filter((c) => c.formula === undefined && !ALLEGATI.has(c.tipo));
     if (correggibili.length) {
       const scelti = s.modificabili ?? [];
       pezzi.push(el("fieldset", { className: "campo" }, el("legend", {}, t("Dati già inseriti che qui si possono correggere")),
@@ -517,13 +519,16 @@ export class Moduli {
           if (nuovi.length) s.modificabili = nuovi; else delete s.modificabili;
         }))), el("p", { className: "tenue" }, t("Compaiono nel modulo già compilati. Lo storico conserva anche il valore precedente. I campi calcolati che ne dipendono si aggiornano da soli."))));
     }
-    pezzi.push(...pannelloVariabili(this), el("h2", {}, t("Chi la svolge")), riga(t("Assegnata a"), menu([["ruolo", t("Una persona con il ruolo {ruolo}", { ruolo: ruolo || t("(manca la corsia)") })], ["richiedente", t("Chi ha avviato la richiesta")], ["variabile", t("La persona in una variabile")]],
-      s.al_richiedente ? "richiedente" : s.assegnata_a_variabile !== undefined ? "variabile" : "ruolo", (v) => this.modifica(() => {
-        delete s.al_richiedente; delete s.assegnata_a_variabile;
+    pezzi.push(...pannelloVariabili(this), el("h2", {}, t("Chi la svolge")), riga(t("Assegnata a"), menu([["ruolo", t("Una persona con il ruolo {ruolo}", { ruolo: ruolo || t("(manca la corsia)") })], ["richiedente", t("Chi ha avviato la richiesta")], ["gruppo", t("Una persona di un altro gruppo")], ["utente", t("Un utente preciso")], ["variabile", t("La persona in una variabile")]],
+      s.al_richiedente ? "richiedente" : MODI.find((m) => s[`assegnata_a_${m}`] !== undefined) ?? "ruolo", (v) => this.modifica(() => {
+        delete s.al_richiedente; for (const m of MODI) delete s[`assegnata_a_${m}`];
         if (v === "richiedente") { s.al_richiedente = true; delete s.non_richiedente; delete s.diverso_da; }
         else { delete s.annullabile; delete s.ripropone; }
         if (v === "variabile") s.assegnata_a_variabile = variabiliDiPersone(this.moduli)[0]?.[0] ?? "";
+        if (v === "gruppo" || v === "utente") s[`assegnata_a_${v}`] = { id: null, nome: "" };
       }))));
+    if (s.assegnata_a_gruppo) pezzi.push(sceltaDestinatario(this, "gruppo"));
+    if (s.assegnata_a_utente) pezzi.push(sceltaDestinatario(this, "utente"));
     if (s.assegnata_a_variabile !== undefined) pezzi.push(sceltaAssegnazione(this),
       this.segnala(s, "ripropone", t("Ripropone i dati già inseriti"), t("Utile se la richiesta può tornare indietro per correzioni.")));
     if (s.al_richiedente) {

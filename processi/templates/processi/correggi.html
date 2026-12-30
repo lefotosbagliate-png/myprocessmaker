@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% load static processi_tag %}
 {% block titolo %}Correggi i dati di «{{ attivita.nome }}»{% endblock %}
-{% block testa %}<script type="module" src="{% static 'processi/tabelle.js' %}"></script>{% endblock %}
+{% block testa %}<script type="module" src="{% static 'processi/immagini.js' %}"></script><script type="module" src="{% static 'processi/tabelle.js' %}"></script>{% endblock %}
 {% block classe %}{% if attivita.a_tutto_schermo %}largo{% endif %}{% endblock %}
 {% block contenuto %}
 <p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>

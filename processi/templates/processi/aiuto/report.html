@@ -1,0 +1,27 @@
+<p>In «Report» scegli che cosa stampare. Ogni stampa ha i suoi filtri: impostali e premi «Prepara la stampa». Il PDF si vede nella pagina; poi lo scarichi, oppure lo apri a tutta pagina per stamparlo.</p>
+<h3>Per tutti</h3>
+<ul>
+<li><strong>Fascicolo di una richiesta:</strong> dati, immagini, storico, allegati e il disegno con il punto raggiunto. In fondo si possono unire i documenti creati e gli allegati in PDF. Scegli tu che cosa comprende. Si apre anche dalla pagina della richiesta, con «Stampa il fascicolo».</li>
+<li><strong>Elenco delle richieste:</strong> una riga per richiesta, con stato, chi deve agire e durata.</li>
+<li><strong>Attività di una persona:</strong> che cosa hai in carico, che cosa puoi prendere e che cosa hai svolto nel periodo. Un amministratore può scegliere la persona.</li>
+<li><strong>Riepilogo con grafici:</strong> richieste avviate e concluse, per mese, per stato e per procedura.</li>
+</ul>
+<p>In «Tabelle» trovi anche «Esporta in PDF», con i campi, i filtri e l'ordine che hai scelto lì.</p>
+{% if perms.processi.change_richiesta %}<h3>Per chi amministra</h3>
+<ul>
+<li><strong>Tempi delle procedure:</strong> quanto durano le richieste e quanto tempo prende ogni passaggio, con il più lento in evidenza.</li>
+<li><strong>Attività ferme:</strong> che cosa aspetta da più giorni di quelli che indichi, e che cosa nessuno può svolgere.</li>
+<li><strong>Carico di lavoro:</strong> attività in carico, da prendere e svolte, per persona e per gruppo.</li>
+<li><strong>Scheda di una procedura:</strong> disegno, chi svolge ogni passaggio, campi, documenti ed email. La può stampare anche chi progetta le procedure.</li>
+<li><strong>Registro degli interventi:</strong> ritorni, correzioni, cambi agli allegati e attività affidate, con chi, quando e perché.</li>
+<li><strong>Persone e gruppi:</strong> gli utenti, i loro gruppi e l'ultimo accesso.</li>
+</ul>{% endif %}
+<h3>Che cosa contengono</h3>
+<ul>
+<li>Ognuno stampa solo le richieste che può già aprire. Chi amministra le stampa tutte.</li>
+<li>Su ogni foglio ci sono i filtri usati, chi l'ha stampato, quando e il numero di pagina.</li>
+<li>La <strong>mediana</strong> è il valore di mezzo: metà dei tempi è più breve, metà più lunga. I tempi contano tutti i giorni, anche i festivi.</li>
+<li>Una stampa ha al massimo 2000 righe per tabella. Se sono di più lo dice: restringi il periodo o usa Excel.</li>
+<li>Un PDF protetto da password o rovinato non si può unire al fascicolo. Nel fascicolo risulta «Non unito» e resta scaricabile dalla richiesta.</li>
+<li>I filtri stanno nell'indirizzo della pagina: una stampa che ti serve spesso si può salvare tra i preferiti.</li>
+</ul>

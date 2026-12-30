@@ -114,8 +114,18 @@ The **Tables** page lists in a single table all the requests of a process, or it
 - **Fields to show:** choose among the general data and the fields of each form. The program remembers the last choice made for each list.
 - **Filters and order:** filter by status, period and text; to sort, click the name of a column.
 - **Export to Excel:** downloads an `.xlsx` file with all the rows found, the same fields and the same order. Dates and amounts are real values, ready for sums and filters.
+- **Export to PDF:** the same table, ready to print.
 
 Everyone sees and exports only the requests they can already read; the administrator sees them all. Tables filled in inside forms take up one cell, with one line of text per entry; their totals are separate fields.
+
+## Reports and prints
+
+The **Reports** page prepares PDF prints, with filters and a preview.
+
+- **For everyone:** the dossier of a request (data, images, history, the diagram with the point reached and, at the end, the documents created and the PDF attachments), the list of requests, the tasks of a person, and a summary with charts.
+- **For administrators:** procedure times, stalled tasks, workload, the sheet of a procedure, the register of interventions, and people and groups.
+
+Everyone prints only what they can already read. Every sheet shows the filters used, who printed it and when.
 
 ## Using it on a network
 
@@ -185,15 +195,17 @@ Processes are created and changed in **Design**. The administrator and the peopl
 - **Calculated field:** worked out from other fields and updated while the form is filled in; people cannot change it. The formula uses the field names, chosen from a menu, with `+ - * /` and brackets: `quantity * price`, `net * 22%`, `to - from + 1` for days, `delivery + 7` for a date, `name + " " + surname` for text. It can use the data of earlier tasks, table totals and adjustable values. In a table column it uses the other columns of the same row. Empty numbers count as zero; if a date is missing the result stays empty.
 - **List from a stored list:** people choose a value from a list, such as suppliers or offices. Only the administrator creates and changes the lists, in Administration, «Lists», one value per line. Changes apply immediately in every form, without publishing the processes again, and do not touch the values already chosen. The same list serves several forms; it can be deleted only if nobody uses it.
 - **Multiple attachments:** several files in the same field, also chosen in several goes: up to 20, each 10 MB at most, and 50 MB in the whole form.
+- **Image:** a picture uploaded by whoever fills in the form, such as an identity document. It is shown resized inside the form; a click opens it at its real size. Only people who can read the request can open it.
 - **Variables:** data stored on its own when a form is submitted: a fixed value, a field, who filled it in (person, id, username, first name, last name, email), the date and time. They can then be used in gateways, documents, emails, calculated fields and Tables.
 - **Task assigned to a variable:** in «Who does it» choose «The person in a variable», to give a step back to whoever carried out an earlier one. If the variable is empty or the user is no longer active, the task goes to the administrator, who finds it on the Dashboard under «To assign». The same happens if a rule of the task excludes that person, for example «Whoever started the request cannot do it».
+- **Task assigned to another group or to a user:** in «Who does it» you can also choose any group or any active user instead of the lane's role. If the user is no longer active, or nobody active is in the group, the administrator finds the task under «To assign».
 - **Documents:** mail-merge texts, with fixed parts and data taken from the request. For each one you choose after which task to create it. The document opens from the request page and from that of every following task, together with all those generated earlier. It is downloaded as PDF or Word and does not change any more, even if the data is corrected. «New from HTML» and «HTML» import a file or some code; you can also paste from Word or from a web page. In the file, fields are written `{{oggetto}}` or `{{Importo stimato}}`. Text, headings, lists, tables and included images are kept, colours are not.
 - **Email:** notices that go out when a task is due or completed, or when the request concludes or is cancelled. For each one you choose who sends it, to whom, the text, fixed or with the request data, and the PDFs to attach.
 - **Exporting and importing:** «Export» downloads the diagram, forms, documents, emails, images and lists used in a single zip. «Import a process» accepts that zip or a BPMN file, from another program too, on its own or with its forms file. The result is a draft, to check and publish. The BPMN and the forms can also be downloaded and uploaded separately, in «File and versions».
 - **Adjustable values:** values such as a spending threshold, later changed in the administration.
 - **File and versions:** downloads or uploads the BPMN and takes up an earlier version again.
 
-Changes are saved by themselves in a draft. **Publish** checks them and activates them for new requests; those already started go on with their original diagram and fields. For them only the documents to create, the form width, the variables and who does the next tasks change; tasks already open stay with whoever has them.
+Changes are saved by themselves in a draft. **Publish** checks them and activates them for new requests; those already started keep their original diagram and emails. For them the forms of the steps not completed yet, the documents to create, the form width, the variables and who does the next tasks change; tasks already open stay with whoever has them.
 **Delete draft**, in Design, removes a draft after a confirmation: the published process stays as it is.
 
 ## For developers
@@ -207,7 +219,9 @@ The code, its comments and its names are in Italian.
 - `processi/variabili.py` works out the form variables; the same entries are in `static/processi/editor/variabili.js`.
 - `processi/stampa.py` creates the PDFs and `processi/word.py` the Word files; the PDF fonts are in `processi/caratteri/`.
 - `processi/posta.py` prepares and sends emails.
+- `processi/destinatari.py` handles the groups and users a process assigns a task to; `processi/unione.py` updates the forms of requests already started after a process is published.
 - `processi/prospetti.py` prepares the tables and the Excel files.
+- `processi/report.py` has the catalogue of prints, with the filters and data of each; `processi/foglio.py` takes care of their look, the charts and the BPMN drawing.
 - `processi/versione.py` has the version number, `processi/novita.py` the news and `processi/templates/processi/aiuto/` the help texts: update them for every version.
 - `aggiorna.py` replaces the program files; `processi/aggiornamento.py` updates the data and compares it with the earlier data. If a version changes values already entered on purpose, declare it in `CAMBIATI_APPOSTA`.
 - `pannello.py` and `pannello.html` are the control panel, which uses only the Python standard library; `processi/in_funzione.py` is how it recognises and stops the running program, and `manage.py stato` checks an environment. After an update the panel reopens with `--riaperto` and reads how to continue from `dati/pannello/ripresa.json`: if you change that format, think of the previous version's panel.

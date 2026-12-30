@@ -9,6 +9,7 @@
 <dt data-tipo="lista">Lista da un elenco</dt><dd>Valori che cambiano nel tempo, come i fornitori. Gli elenchi li crea e li modifica solo l'amministratore; qui si sceglie quale usare. Le modifiche a un elenco valgono subito, senza ripubblicare.</dd>
 <dt data-tipo="calcolato">Campo calcolato</dt><dd>Si ricava da altri campi con una formula, vedi sotto.</dd>
 <dt data-tipo="allegato allegati">Allegato e allegati multipli</dt><dd>Uno o più file nello stesso campo.</dd>
+<dt data-tipo="immagine">Immagine</dt><dd>Chi compila carica la propria immagine, in formato PNG, JPEG, GIF o WebP, fino a 10 MB. Si vede ridotta nel modulo, nella pagina della richiesta e nei passaggi successivi; con un clic si apre a dimensione reale. Nelle impostazioni di un'attività, «Dati già inseriti da mostrare» sceglie se farla vedere accanto al modulo. Non si può usare nei bivi, nei documenti e nelle email.</dd>
 <dt data-tipo="tabella">Tabella con righe</dt><dd>Scegli fino a 10 colonne; chi compila aggiunge fino a 200 righe. Il totale di una colonna si può usare nelle condizioni, nelle formule e nei documenti.</dd>
 <dt data-tipo="titolo testo_fisso">Titolo di sezione e testo informativo</dt><dd>Aiutano a leggere il modulo e non contengono dati.</dd>
 </dl>
@@ -31,10 +32,25 @@
 </ol>
 <p>Le variabili si trovano poi nelle condizioni dei bivi, tra i dati di documenti ed email, nelle formule delle attività successive e tra i campi delle Tabelle. La stessa variabile può essere impostata in più attività: vale l'ultimo valore. Nella pagina di ogni richiesta, «Variabili memorizzate» mostra quelle che ha.</p>
 <p>Se l'amministratore corregge un campo, la variabile che lo ricopia si aggiorna. Se riporta indietro la richiesta, tornano i valori di prima.</p>
+<h3>Assegnare un'attività a un altro gruppo o a un utente</h3>
+<p>Di solito un'attività va a chi ha il ruolo della sua corsia. Per cambiare, scegli l'attività a sinistra e vai a «Chi la svolge», in fondo alle proprietà. In «Assegnata a» scegli:</p>
+<dl>
+<dt>Una persona di un altro gruppo</dt><dd>Poi scegli il gruppo. La può prendere in carico solo chi è in quel gruppo, non chi ha il ruolo della corsia.</dd>
+<dt>Un utente preciso</dt><dd>Poi scegli la persona. L'attività arriva direttamente a lei, anche se non ha il ruolo della corsia.</dd>
+</dl>
+<p>Nel disegno, sotto l'attività, si legge a chi va. La prima attività fa eccezione: la svolge chi avvia la richiesta, e chi può avviarla lo decide la sua corsia.</p>
+<p>Se l'utente non è più attivo, se le regole del processo lo escludono o se il gruppo è vuoto, l'attività va agli amministratori, nella Dashboard, sotto «Da assegnare». Quando una persona entra nel gruppo, può prenderla in carico.</p>
 <h3>Assegnare un'attività a una variabile</h3>
 <p>Serve per ridare un passaggio a chi ne ha svolto uno precedente. Nella prima attività aggiungi una variabile con valore «La persona (utente)». Nell'attività da assegnare, in «Chi la svolge», scegli «La persona in una variabile» e poi la variabile. L'attività arriva direttamente a quella persona, anche se non ha il ruolo della corsia. La persona si riconosce dal suo id, quindi può anche cambiare nome.</p>
 <p>Se la variabile è vuota, se l'utente non è più attivo o se le regole del processo lo escludono, l'attività va agli amministratori: la trovano nella Dashboard, sotto «Da assegnare», e scelgono loro la persona.</p>
 <h3>Se la richiesta è già avviata</h3>
-<p>Dopo la pubblicazione, variabili e «Chi la svolge» valgono anche per le richieste in corso, dalla prossima attività che si apre. Se il passaggio che imposta la variabile era già stato completato, il valore si ricava da ciò che la richiesta ha registrato: chi l'ha compilato, quando e con quali dati. Le attività già aperte restano a chi le ha: per spostarle c'è «Riassegna», oppure «Riporta qui» sul passaggio precedente.</p>
+<p>Dopo la pubblicazione anche le richieste in corso usano i moduli nuovi, in tutti i passaggi non ancora completati, compresi quelli già aperti.</p>
+<ul>
+<li>I passaggi completati restano com'erano. Per compilare un campo aggiunto a uno di questi, l'amministratore riporta lì la richiesta con «Riporta qui».</li>
+<li>Un campo tolto resta nelle richieste in corso se serve ancora a un bivio, a una formula o a un'email, oppure se contiene già un dato.</li>
+<li>Se un campo ha lo stesso nome interno di un dato già inserito, ma è di un altro tipo, in quella richiesta vale quello di prima.</li>
+<li>Se qualcuno ha il modulo aperto mentre pubblichi, quando lo invia un avviso gli dice che è cambiato. Quello che ha scritto resta, tranne i file, da scegliere di nuovo.</li>
+</ul>
+<p>Anche variabili e «Chi la svolge» valgono per le richieste in corso, dalla prossima attività che si apre. Se il passaggio che imposta la variabile era già stato completato, il valore si ricava da ciò che la richiesta ha registrato: chi l'ha compilato, quando e con quali dati. Le attività già aperte restano a chi le ha: per spostarle c'è «Riassegna», oppure «Riporta qui» sul passaggio precedente.</p>
 <h3>Chi svolge l'attività</h3>
 <p>Nelle impostazioni dell'attività scegli se spetta a chi ha il ruolo della corsia, a chi ha avviato la richiesta o alla persona in una variabile, chi non può svolgerla, quali dati già inseriti mostrare e quali si possono correggere. Se si corregge un dato, i campi calcolati che ne dipendono si aggiornano da soli.</p>

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% load static %}
+{% block titolo %}{{ voce.nome }}{% endblock %}
+{% block classe %}largo{% endblock %}
+{% block testa %}<script type="module" src="{% static 'processi/report.js' %}"></script>{% endblock %}
+{% block contenuto %}
+<p><a href="{% url 'report' %}">Report e stampe</a></p>
+<h1>{{ voce.nome }}</h1>
+<p class="tenue">{{ voce.descrizione }}</p>
+<div class="stampa">
+<form method="get" class="modulo" id="filtri-stampa">
+  <input type="hidden" name="f" value="1">
+  {{ modulo.non_field_errors }}
+  {% for campo in campi %}<div class="campo">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>{% endfor %}
+  {% if modulo.suggerimenti %}<datalist id="richieste">{% for r in modulo.suggerimenti %}<option value="{{ r.pk }}">{{ r }}</option>{% endfor %}</datalist>{% endif %}
+  {% if con_periodo %}<div class="campo periodi" hidden><span class="tenue">Periodo</span>
+    <button type="button" class="link" data-periodo="mese">Questo mese</button><button type="button" class="link" data-periodo="scorso">Mese scorso</button><button type="button" class="link" data-periodo="12">Ultimi 12 mesi</button><button type="button" class="link" data-periodo="anno">Quest'anno</button><button type="button" class="link" data-periodo="anno-scorso">Anno scorso</button><button type="button" class="link" data-periodo="tutto">Tutto</button></div>{% endif %}
+  {% if caselle %}<fieldset class="campo comprende">{% if voce.codice == "fascicolo" or voce.codice == "procedura" %}<legend>Che cosa comprende</legend>{% endif %}{% for campo in caselle %}<label class="scelta">{{ campo }} {{ campo.label }}</label>{{ campo.errors }}{% endfor %}</fieldset>{% endif %}
+  <button>Prepara la stampa</button>
+</form>
+<section aria-label="Anteprima">
+{% if pronto %}<div class="azioni"><a class="bottone" href="{% url 'report_pdf' voce.codice %}?{{ indirizzo }}&amp;scarica">Scarica PDF</a><a class="bottone secondario" href="{% url 'report_pdf' voce.codice %}?{{ indirizzo }}" target="_blank">Apri a tutta pagina</a></div>
+<iframe class="pdf" src="{% url 'report_pdf' voce.codice %}?{{ indirizzo }}" title="Anteprima di {{ voce.nome }}"></iframe>
+{% else %}<p class="vuoto">{% if modulo.errors %}Correggi i filtri segnati in rosso.{% else %}Completa le scelte e premi «Prepara la stampa»: qui vedrai il PDF.{% endif %}</p>{% endif %}
+</section></div>
+{% endblock %}

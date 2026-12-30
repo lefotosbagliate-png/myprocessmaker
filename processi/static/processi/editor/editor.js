@@ -78,7 +78,7 @@ function vaiA(nome) {
     $(`tab-${l}`).tabIndex = l === nome ? 0 : -1;
   }
   $("apri-aiuto").hash = { moduli: "moduli", documenti: "documenti", email: "email" }[nome] ?? "progettazione";
-  if (nome === "disegno") disegno.mostra();
+  if (nome === "disegno") { disegno.scriviChi(); disegno.mostra(); }
   if (nome === "moduli") moduli.mostra();
   if (nome === "documenti") documenti.mostra();
   if (nome === "email") email.mostra();
@@ -86,9 +86,9 @@ function vaiA(nome) {
 }
 
 const disegno = new Disegno({ tela: $("tela"), pannello: $("proprieta-disegno"), codice: iniziale.codice, ruoli,
-  campi: () => moduli.campi(), cambiato, apriModulo: (id) => { moduli.apri(id); vaiA("moduli"); } });
+  campi: () => moduli.campi(), chi: (id, breve) => moduli.assegnata(id, breve), cambiato, apriModulo: (id) => { moduli.apri(id); vaiA("moduli"); } });
 const moduli = new Moduli({ elenco: $("elenco-attivita"), foglio: $("foglio"), pannello: $("proprieta-modulo"), valori: $("valori"),
-  moduli: iniziale.moduli, disegno, elenchi: JSON.parse($("elenchi").textContent), unita: JSON.parse($("unita").textContent), amministraElenchi: radice.dataset.amministraElenchi,
+  moduli: iniziale.moduli, disegno, elenchi: JSON.parse($("elenchi").textContent), unita: JSON.parse($("unita").textContent), gruppi: JSON.parse($("gruppi").textContent), utenti: JSON.parse($("utenti").textContent), amministraElenchi: radice.dataset.amministraElenchi,
   anteprima: async (scheda, altre) => invia(anteprima, { scheda, altre }), cambiato });
 const documenti = new Documenti({ elenco: $("elenco-documenti"), foglio: $("foglio-documento"), pannello: $("proprieta-documento"),
   moduli, disegno, invia, immagini, anteprimaPdf, avvisa, cambiato });

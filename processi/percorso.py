@@ -15,8 +15,11 @@ RAGGIUNTI = TaskState.COMPLETED | TaskState.READY | TaskState.WAITING | TaskStat
 
 def disegno(richiesta):
     """Il BPMN in vigore all'avvio della richiesta; None se non è fra le versioni conservate."""
-    if richiesta.versione_id:
-        return richiesta.versione.bpmn
+    versione = richiesta.versione or versione_dell_avvio(richiesta)
+    return versione and versione.bpmn
+
+
+def versione_dell_avvio(richiesta):
     # Le richieste nate prima della 1.9.0 non ricordano la versione: si cerca quella con gli stessi moduli e gli stessi passi.
     uguali = [v for v in richiesta.processo.versioni.all() if v.moduli == richiesta.moduli]
     if not uguali:
@@ -27,7 +30,7 @@ def disegno(richiesta):
     for versione in uguali:
         try:
             if _passi(leggi_bpmn(versione.bpmn)) == passi:
-                return versione.bpmn
+                return versione
         except DefinizioneNonValida:
             continue
     return None

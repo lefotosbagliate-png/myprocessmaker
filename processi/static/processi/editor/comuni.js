@@ -14,7 +14,7 @@ export function el(nome, attributi = {}, ...figli) {
 
 // Un campo calcolato ha il tipo del suo risultato e, in più, una formula.
 export const tipoDi = (campo) => (campo.formula === undefined ? campo.tipo : "calcolato");
-export const ALLEGATI = new Set(["allegato", "allegati"]);
+export const ALLEGATI = new Set(["allegato", "allegati", "immagine"]);
 
 // Come `totali` in definizione.py: i totali di una tabella sono dati a sé, usabili in condizioni e documenti.
 export function totali(campo) {

@@ -112,12 +112,13 @@ La guida completa è in [LEGGIMI.md](LEGGIMI.md): copie, posta, aggiornamenti, c
 
 - **Dashboard:** prima le attività da svolgere, poi i collegamenti rapidi secondo il ruolo e i grafici cliccabili, fra cui le richieste per stato e per procedura.
 - **Editor dei processi:** disegno BPMN con corsie, attività e bivi. Le modifiche restano in bozza finché non si pubblicano.
-- **Editor dei moduli:** testi, date, importi, scelte, tabelle con righe, campi calcolati, liste e allegati multipli.
-- **Variabili:** ogni modulo può memorizzare dei valori quando viene inviato, per esempio chi l'ha compilato e quando. Un'attività successiva si può assegnare a quella stessa persona.
+- **Editor dei moduli:** testi, date, importi, scelte, tabelle con righe, campi calcolati, liste, immagini e allegati multipli.
+- **Chi svolge ogni attività:** chi ha il ruolo della corsia, un altro gruppo, un utente preciso, chi ha avviato la richiesta o la persona memorizzata in una variabile, per esempio chi ha compilato un modulo precedente.
 - **A che punto è:** ogni richiesta mostra il disegno del processo, con i passaggi fatti e il punto in cui si trova adesso.
 - **Documenti:** stampa unione con i dati della richiesta, in PDF e in Word, anche partendo da un file HTML.
 - **Email:** avvisi automatici, con qualunque server SMTP.
-- **Tabelle:** richieste e attività filtrabili, esportabili in Excel.
+- **Tabelle:** richieste e attività filtrabili, esportabili in Excel o in PDF.
+- **Report:** stampe in PDF già pronte, con filtri e anteprima. Tutti hanno il fascicolo di una richiesta, l'elenco delle richieste, le proprie attività e un riepilogo con grafici. Gli amministratori hanno anche i tempi delle procedure, le attività ferme, il carico di lavoro, la scheda di una procedura, il registro degli interventi, le persone e i gruppi.
 - **Amministrazione:** ruoli, elenchi e storico di ogni passaggio. L'amministratore può riassegnare un'attività, correggere i dati inseriti, cambiare gli allegati e riportare indietro una richiesta.
 - **Pannello di controllo:** un programma separato che mostra se tutto funziona, avvia e ferma il programma, lo apre alla rete, fa le copie di sicurezza, le ripristina, installa le nuove versioni e gestisce il certificato. Si può usare anche da un altro computer della rete.
 - **Lingue:** italiano e inglese, scelte da ogni persona, con un editor dei testi e file di lingua da importare ed esportare. Date, numeri, valuta e unità di misura seguono la lingua.
@@ -137,7 +138,13 @@ Un'attività assegnata alla persona memorizzata in una variabile:
 
 ![Le impostazioni dell'attività, con «Chi la svolge» su una variabile](docs/immagini/variabili.png)
 
-### Tabelle da esportare in Excel
+### Report e stampe
+
+![La pagina Report, con le stampe per tutti e per gli amministratori](docs/immagini/report.png)
+
+![Due stampe: il riepilogo con grafici e il fascicolo di una richiesta](docs/immagini/stampe.png)
+
+### Tabelle da esportare in Excel o in PDF
 
 ![Le richieste di acquisto in una tabella](docs/immagini/tabelle.png)
 
@@ -147,7 +154,7 @@ Un'attività assegnata alla persona memorizzata in una variabile:
 
 ## Stato del progetto
 
-La versione attuale è la 1.17.1. Le novità di ogni versione sono in [CHANGELOG.it.md](CHANGELOG.it.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite: se lì qualcosa non funziona, apri una [segnalazione](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
+La versione attuale è la 1.20.0. Le novità di ogni versione sono in [CHANGELOG.it.md](CHANGELOG.it.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite: se lì qualcosa non funziona, apri una [segnalazione](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
 
 ## Sviluppo
 

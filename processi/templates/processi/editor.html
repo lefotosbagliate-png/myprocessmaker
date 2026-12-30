@@ -34,7 +34,7 @@
   <p class="annulla"><a class="bottone pericolo" href="{% url 'elimina_bozza' bozza.pk %}">Elimina la bozza</a></p>
 </section>
 </div>
-{{ iniziale|json_script:"dati-iniziali" }}{{ ruoli|json_script:"ruoli" }}{{ mittenti|json_script:"mittenti" }}{{ elenchi|json_script:"elenchi" }}{{ unita|json_script:"unita" }}
+{{ iniziale|json_script:"dati-iniziali" }}{{ ruoli|json_script:"ruoli" }}{{ mittenti|json_script:"mittenti" }}{{ elenchi|json_script:"elenchi" }}{{ unita|json_script:"unita" }}{{ gruppi|json_script:"gruppi" }}{{ utenti|json_script:"utenti" }}
 <script src="{% static 'processi/vendor/bpmn-js/bpmn-modeler.production.min.js' %}"></script>
 <script type="module" src="{% static 'processi/editor/editor.js' %}"></script>
 {% endblock %}

@@ -85,12 +85,12 @@ class Comandi {
 }
 
 export class Disegno {
-  constructor({ tela, pannello, codice, ruoli, campi, cambiato, apriModulo }) {
-    Object.assign(this, { pannello, codice, ruoli, campi, cambiato, apriModulo });
+  constructor({ tela, pannello, codice, ruoli, campi, chi, cambiato, apriModulo }) {
+    Object.assign(this, { pannello, codice, ruoli, campi, chi, cambiato, apriModulo });
     this.modeler = new window.BpmnJS({ container: tela, additionalModules: [{
       paletteProvider: ["type", Tavolozza], contextPadProvider: ["type", Comandi], translate: ["value", traduci] }] });
-    for (const servizio of ["modeling", "elementRegistry", "selection", "canvas", "moddle", "bpmnReplace"]) this[servizio] = this.modeler.get(servizio);
-    this.modeler.on("commandStack.changed", () => { if (this.pronto) { this.cambiato(); this.mostra(); } });
+    for (const servizio of ["modeling", "elementRegistry", "selection", "canvas", "moddle", "bpmnReplace", "overlays"]) this[servizio] = this.modeler.get(servizio);
+    this.modeler.on("commandStack.changed", () => { if (this.pronto) { this.cambiato(); this.scriviChi(); this.mostra(); } });
     this.modeler.on("selection.changed", () => this.mostra());
   }
 
@@ -101,7 +101,18 @@ export class Disegno {
     if (processi.length === 1) processi[0].id = this.codice;
     this.pronto = true;
     this.adatta();
+    this.scriviChi();
     this.mostra();
+  }
+
+  // Sotto le attività che non vanno a chi ha il ruolo della corsia c'è scritto a chi vanno. Non entra nel file BPMN.
+  scriviChi() {
+    this.overlays.remove({ type: "a-chi" });
+    for (const e of this.elementRegistry.filter((e) => è(e, "Task") && e.type !== "label")) {
+      const testo = this.chi(e.id), breve = this.chi(e.id, true);
+      if (testo && breve !== this.corsia(e)) this.overlays.add(e.id, "a-chi", { position: { bottom: 9, left: 4 }, show: { minZoom: 0 },
+        html: el("span", { className: "a-chi", title: testo, style: `max-width:${e.width + 20}px` }, breve) });
+    }
   }
 
   // Tutto il disegno in vista, lasciando libera la barra degli strumenti a sinistra.
@@ -180,7 +191,9 @@ export class Disegno {
     if (è(elemento, "SequenceFlow")) return this.freccia(elemento);
     if (è(elemento, "Gateway")) return this.bivio(elemento);
     if (è(elemento, "Task")) return [el("h2", {}, t("Attività")), this.nome(elemento, t("Nome")),
-      el("p", {}, t("Ruolo: "), el("strong", {}, this.corsia(elemento) || t("nessuna corsia"))),
+      el("p", {}, t("Ruolo della corsia: "), el("strong", {}, this.corsia(elemento) || t("nessuna corsia"))),
+      this.chi(elemento.id) && el("p", {}, t("La svolge invece: "), el("strong", {}, this.chi(elemento.id))),
+      el("p", { className: "tenue" }, t("Per assegnarla a un altro gruppo o a un utente preciso apri il modulo e usa «Chi la svolge».")),
       el("button", { type: "button", onclick: () => this.apriModulo(elemento.id) }, t("Modifica il modulo"))];
     if (è(elemento, "EndEvent")) return [el("h2", {}, t("Fine")), this.nome(elemento, t("Esito"), {}, t("Per esempio Approvata o Rifiutata."))];
     if (è(elemento, "StartEvent")) return [el("h2", {}, t("Inizio")), this.nome(elemento, t("Nome"))];

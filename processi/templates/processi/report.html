@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titolo %}Report e stampe{% endblock %}
+{% block contenuto %}
+<h1>Report e stampe</h1>
+<p class="tenue">Scegli che cosa stampare. Prima di scaricare il PDF puoi restringerlo con i filtri e vederlo nella pagina.</p>
+{% for nome, voci in gruppi %}<section aria-labelledby="g{{ forloop.counter }}"><h2 id="g{{ forloop.counter }}">{{ nome }}</h2>
+<ul class="stampe">{% for v in voci %}<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ v.icona }}"/></svg><div><a href="{% url 'report_scelta' v.codice %}">{{ v.nome }}</a><p class="tenue">{{ v.descrizione }}</p></div></li>{% endfor %}</ul></section>{% endfor %}
+<p class="tenue sotto-stampe">Per una tabella con i campi che scegli tu, vai in <a href="{% url 'tabelle' %}">Tabelle</a>: si esporta in PDF o in Excel.</p>
+{% endblock %}

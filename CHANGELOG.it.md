@@ -2,6 +2,35 @@
 
 English: [CHANGELOG.md](CHANGELOG.md)
 
+## 1.20.0 (30 dicembre 2026)
+
+- Nuova pagina «Report»: stampe in PDF con filtri e anteprima. Per tutti ci sono il fascicolo di una richiesta, l'elenco delle richieste, le attività di una persona e un riepilogo con grafici. Ognuno stampa solo le richieste che può già aprire.
+- Per chi amministra ci sono anche i tempi delle procedure, le attività ferme, il carico di lavoro, la scheda di una procedura, il registro degli interventi e l'elenco di persone e gruppi.
+- Il fascicolo può unire in un solo PDF i dati, le immagini, lo storico, il disegno con il punto raggiunto, i documenti creati e gli allegati in PDF. Si apre anche dalla pagina della richiesta, con «Stampa il fascicolo».
+- In «Tabelle» c'è «Esporta in PDF», con i campi, i filtri e l'ordine scelti nella pagina.
+
+## 1.19.0 (30 dicembre 2026)
+
+- Un'attività si può assegnare anche a un altro gruppo o a un utente preciso, al posto del ruolo della corsia. Si sceglie in Progettazione, «Moduli», nella sezione «Chi la svolge», fra tutti i gruppi e tutti gli utenti attivi.
+- Nel disegno, sotto ogni attività che non va al ruolo della corsia, si legge a chi va: sia in Progettazione sia nelle richieste.
+- Se l'utente scelto non è più attivo, o se nel gruppo non c'è nessuna persona attiva, l'attività compare agli amministratori fra quelle da assegnare. Vale anche per i ruoli delle corsie rimasti senza persone.
+- Gruppi e utenti si possono rinominare senza cambiare il processo. Quelli a cui un processo pubblicato assegna un'attività non si possono eliminare.
+- Importando un processo, gruppi e utenti si cercano per nome. Quelli che mancano vengono segnalati e vanno scelti prima di pubblicare.
+
+## 1.18.1 (30 dicembre 2026)
+
+- I campi aggiunti o cambiati in un modulo si vedono anche nelle richieste già avviate, in tutti i passaggi non ancora completati. Vale subito dopo la pubblicazione, anche per le attività già aperte.
+- I passaggi completati restano com'erano, con i loro dati. Se la richiesta viene riportata indietro, il passaggio da rifare usa il modulo nuovo; nello storico quello di prima si legge ancora com'era.
+- Un campo tolto resta nelle richieste in corso solo se serve ancora: a un bivio, a una formula o a un'email di quella richiesta, oppure se contiene già un dato.
+- Se il modulo cambia mentre qualcuno lo sta compilando, al momento dell'invio un avviso lo dice e quello che ha scritto resta nella pagina.
+
+## 1.18.0 (30 dicembre 2026)
+
+- Nei moduli c'è il campo «Immagine»: chi compila carica la propria immagine, per esempio un documento di identità, e la vede subito, ridotta per stare nel modulo. Con un clic si apre a dimensione reale.
+- L'immagine appartiene alla richiesta: si vede nella sua pagina, nello storico e nei passaggi successivi. La apre solo chi può già leggere quella richiesta.
+- Il campo si aggiunge in Progettazione, «Moduli». Come gli altri campi, compare nelle richieste avviate dopo la pubblicazione.
+- Tra gli allegati si possono caricare anche file GIF e WebP.
+
 ## 1.17.1 (30 dicembre 2026)
 
 - Le variabili e «Chi la svolge» valgono anche per le richieste già avviate, dalla prossima attività che si apre dopo la pubblicazione. Prima una richiesta in corso continuava ad assegnare le attività come quando era partita.

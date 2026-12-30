@@ -1,0 +1,1 @@
+{% for f in file %}<a class="figura" href="{% url 'allegato' f.pk %}?mostra" target="_blank" title="Apri a dimensione reale" data-immagine="{{ f.nome }}"><img src="{% url 'allegato' f.pk %}?mostra" alt="{{ etichetta }}: {{ f.nome }}"></a>{% endfor %}

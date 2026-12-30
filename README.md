@@ -113,12 +113,13 @@ The full guide is in [GUIDE.md](GUIDE.md): backups, email, updates, certificates
 
 - **Dashboard:** your tasks first, then quick links that depend on your role and clickable charts, including requests by status and by procedure.
 - **Process editor:** BPMN diagrams with lanes, tasks and gateways. Changes stay in a draft until you publish them.
-- **Form editor:** text, dates, amounts, choices, tables with rows, calculated fields, lists and multiple attachments.
-- **Variables:** each form can store values when it is submitted, such as who filled it in and when. A later task can be assigned to that same person.
+- **Form editor:** text, dates, amounts, choices, tables with rows, calculated fields, lists, images and multiple attachments.
+- **Who does each task:** the people with the lane's role, another group, a specific user, whoever started the request, or a person stored in a variable, such as whoever filled in an earlier form.
 - **Where it stands:** every request shows the process diagram, with the steps done and the point where it is now.
 - **Documents:** mail merge with the request data, as PDF and Word, also starting from an HTML file.
 - **Email:** automatic notices, with any SMTP server.
-- **Tables:** requests and tasks you can filter and export to Excel.
+- **Tables:** requests and tasks you can filter and export to Excel or PDF.
+- **Reports:** ready-made PDF prints with filters and a preview. Everyone has the dossier of a request, the list of requests, their own tasks and a summary with charts. Administrators also have procedure times, stalled tasks, workload, the sheet of a procedure, the register of interventions, and people and groups.
 - **Administration:** roles, lists and the history of every step. The administrator can reassign a task, correct the data entered, change the attachments and send a request back.
 - **Control panel:** a separate program that shows whether everything works, starts and stops the program, opens it to the network, makes and restores backups, installs new versions and manages the certificate. It can also be used from another computer on the network.
 - **Languages:** English and Italian, chosen by each person, with a text editor and language files to import and export. Dates, numbers, currency and units of measurement follow the language.
@@ -138,7 +139,13 @@ A task assigned to the person stored in a variable:
 
 ![The task settings, with «Who does it» set to a variable](docs/immagini/variabili.png)
 
-### Tables to export to Excel
+### Reports and prints
+
+![The Reports page, with the prints for everyone and for administrators](docs/immagini/report.png)
+
+![Two prints: the summary with charts and the dossier of a request](docs/immagini/stampe.png)
+
+### Tables to export to Excel or PDF
 
 ![Purchase requests in a table](docs/immagini/tabelle.png)
 
@@ -152,7 +159,7 @@ A task assigned to the person stored in a variable:
 
 ## Project status
 
-The current version is 1.17.1. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet: if something does not work there, please open an [issue](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
+The current version is 1.20.0. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet: if something does not work there, please open an [issue](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
 
 ## Development
 

@@ -1,5 +1,5 @@
 // Variabili di un'attività: valori che si memorizzano quando il modulo viene inviato. Le voci sono le stesse di `variabili.py`.
-import { el, leggiImporto, menu, nomeInterno, riga, scriviImporto, totali } from "./comuni.js";
+import { ALLEGATI, el, leggiImporto, menu, nomeInterno, riga, scriviImporto, totali } from "./comuni.js";
 import { FORMATI, t } from "../lingua.js";
 
 const SISTEMA = [
@@ -83,7 +83,7 @@ function sceltaOrigine(moduli, v, cambia) {
 }
 
 function campiPropri(moduli) {
-  return moduli.scheda.campi.filter((c) => !["titolo", "testo_fisso", "allegato", "allegati"].includes(c.tipo)).flatMap((c) => (c.tipo === "tabella" ? totali(c) : [c]));
+  return moduli.scheda.campi.filter((c) => !["titolo", "testo_fisso"].includes(c.tipo) && !ALLEGATI.has(c.tipo)).flatMap((c) => (c.tipo === "tabella" ? totali(c) : [c]));
 }
 
 function valoreFisso(v, imposta) {

@@ -2,10 +2,14 @@ import json
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from . import posta
+from .destinatari import processi_che_usano, ritrova
 from .formati import breve_ora, con_valuta
 from .forms import ModuloAssegnazione
 from .lingue import t, tl
@@ -50,6 +54,13 @@ class ModuloProcesso(forms.ModelForm):
                 self.instance.moduli = json.loads(file.read().decode("utf-8-sig"))
             except (UnicodeDecodeError, ValueError) as errore:
                 raise ValidationError(t("Il file non è un JSON valido: {errore}", errore=errore)) from errore
+            try:
+                mancano = ritrova(self.instance.moduli)[1]
+            except (AttributeError, TypeError):  # la forma sbagliata la spiega il controllo del modello
+                mancano = []
+            if mancano:
+                raise ValidationError(t("I moduli assegnano attività a gruppi o utenti che qui non ci sono: {mancano}. Importa il processo "
+                                        "da Progettazione e scegline altri.", mancano=", ".join(mancano)))
         return file
 
     def clean(self):
@@ -158,6 +169,33 @@ class ElencoAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         # Si elimina uno per volta, e solo se non serve a nessuno.
         return obj is not None and super().has_delete_permission(request, obj) and not obj.usato_da()
+
+
+class SeNonUsato:
+    """Un gruppo o un utente a cui un processo pubblicato assegna un'attività non si elimina: prima si cambia il processo."""
+
+    def has_delete_permission(self, request, obj=None):
+        return super().has_delete_permission(request, obj) and (obj is None or not processi_che_usano(obj))
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        obj = self.get_object(request, object_id) if request.method == "GET" else None
+        if obj and (usato := processi_che_usano(obj)):
+            messages.info(request, t("Non si può eliminare: gli assegnano un'attività i processi {usato}.", usato=", ".join(usato)))
+        return super().change_view(request, object_id, form_url, extra_context)
+
+
+admin.site.unregister(Group)
+admin.site.unregister(get_user_model())
+
+
+@admin.register(Group)
+class GruppoAdmin(SeNonUsato, GroupAdmin):
+    pass
+
+
+@admin.register(get_user_model())
+class UtenteAdmin(SeNonUsato, UserAdmin):
+    pass
 
 
 class SolaLettura(admin.ModelAdmin):
