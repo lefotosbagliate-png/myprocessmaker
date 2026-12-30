@@ -322,7 +322,8 @@ class Richiesta(models.Model):
     titolo = models.CharField(max_length=200, blank=True)
     stato = models.CharField(max_length=20, choices=Stato.choices, default=Stato.IN_CORSO)
     esito = models.CharField(max_length=200, blank=True)
-    # La definizione resta quella in vigore all'avvio, anche se il processo cambia.
+    # La definizione resta quella in vigore all'avvio, anche se il processo cambia. Il motore ne aggiorna solo le variabili e chi svolge
+    # le attività non ancora raggiunte.
     moduli = models.JSONField(editable=False)
     versione = models.ForeignKey(  # il disegno da mostrare; manca nelle richieste nate prima della 1.9.0
         VersioneProcesso, on_delete=models.PROTECT, null=True, editable=False, related_name="+")
@@ -451,6 +452,10 @@ class AttivitaQuerySet(models.QuerySet):
     def aperte(self):
         return self.filter(completata_il=None, superata_da=None, richiesta__stato=Richiesta.Stato.IN_CORSO)
 
+    def senza_persona(self):
+        """Quelle che nessuno può svolgere finché l'amministratore non le assegna."""
+        return self.aperte().filter(Q(assegnata_a=None, ruolo=None) | Q(assegnata_a__is_active=False))
+
 
 class Attivita(models.Model):
     """Un passaggio affidato a una persona. Quelle completate formano lo storico."""
@@ -465,6 +470,10 @@ class Attivita(models.Model):
     assegnata_da = models.ForeignKey(  # chi l'ha affidata dall'amministrazione: in quel caso il ruolo non serve
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, editable=False, related_name="+")
     regola_ignorata = models.CharField(  # compilata solo se l'amministrazione ha forzato l'assegnazione
+        max_length=300, blank=True, editable=False)
+    variabile = models.CharField(  # il nome che si legge della variabile da cui viene la persona: in quel caso non c'è un ruolo
+        max_length=300, blank=True, editable=False)
+    da_assegnare = models.CharField(  # perché la variabile non ha dato una persona: la sceglie l'amministratore
         max_length=300, blank=True, editable=False)
     creata = models.DateTimeField(auto_now_add=True)
     completata_da = models.ForeignKey(
@@ -515,7 +524,16 @@ class Attivita(models.Model):
         return [f for f in self.allegati.all() if f.tolto_da_id is None]
 
     def in_attesa_di(self):
-        return self.assegnata_a.get_full_name() or self.assegnata_a.username if self.assegnata_a else self.ruolo.name
+        if self.assegnata_a:
+            return self.assegnata_a.get_full_name() or self.assegnata_a.username
+        return self.ruolo.name if self.ruolo else t("un amministratore, che deve assegnarla")
+
+    @property
+    def perche_da_assegnare(self):
+        """Vuoto se qualcuno può svolgerla."""
+        if self.assegnata_a:
+            return "" if self.assegnata_a.is_active else t("{persona} non è più un utente attivo.", persona=self.in_attesa_di())
+        return "" if self.ruolo_id else self.da_assegnare
 
 
 class Intervento(models.Model):

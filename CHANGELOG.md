@@ -2,6 +2,20 @@
 
 Italiano: [CHANGELOG.it.md](CHANGELOG.it.md)
 
+## 1.17.1 (30 December 2026)
+
+- Variables and «Who does it» also apply to requests already started, from the next task that opens after publishing. Before, a request in progress went on assigning tasks as it did when it started.
+- If the step that sets a variable had already been completed, the value is worked out from what the request has recorded, for example who filled it in.
+- Tasks already open stay with whoever has them. To change them use «Reassign», or take the request back to the earlier step.
+
+## 1.17.0 (30 December 2026)
+
+- Every form can store variables, which take their value on their own when it is submitted: a fixed value, a field already filled in, the person who filled it in with id, first name, last name and email, the date and time. They are defined in Design, «Forms», in the task settings.
+- A task can be assigned to the person stored in a variable, for example to give it back to whoever carried out an earlier step. The person is recognised by their id: a change of name makes no difference.
+- If the variable is empty or the user is no longer active, the task goes to the administrator, who finds it on the Dashboard, under «To assign», with the reason.
+- Variables can be used in gateways, documents, emails, calculated fields and Tables. They apply to requests started after the process is published.
+- The «To assign» tasks also include those given to a person who has since been deactivated.
+
 ## 1.16.0 (29 December 2026)
 
 - The test environment can also be opened from PCs on the network: it follows the same choices as the live environment for who can open it, names and certificate, even if you start it with prova.bat. The data stays separate and the top of every page says «Test environment».

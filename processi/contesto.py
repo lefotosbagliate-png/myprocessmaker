@@ -2,7 +2,7 @@ from django.urls import reverse
 from django.utils.functional import SimpleLazyObject
 
 from . import lingue
-from .motore import da_fare
+from .motore import da_assegnare, da_fare
 from .versione import VERSIONE
 
 
@@ -13,7 +13,8 @@ def avvisi(request):
     if utente is None or not utente.is_authenticated:
         return {}
     pagina = getattr(request.resolver_match, "url_name", None)
-    return {"numero_da_fare": SimpleLazyObject(lambda: sum(map(len, da_fare(utente)))),
+    return {"numero_da_fare": SimpleLazyObject(lambda: sum(map(len, da_fare(utente))) + (
+                len(da_assegnare()) if utente.has_perm("processi.change_richiesta") else 0)),
             "versione_programma": VERSIONE, "parte_aiuto": PAGINE.get(pagina, "")}
 
 

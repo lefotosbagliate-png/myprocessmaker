@@ -296,6 +296,8 @@ class ModuloRiassegna(ModuloAssegnazione):
         for persona in campo.queryset:
             (con if ruolo in persona.groups.all() else senza).append((persona.pk, persona.get_full_name() or persona.username))
         nessuno = [("", t("Nessuno: può prenderla chi ha il ruolo {ruolo}", ruolo=ruolo))] if ruolo else []
+        if self.instance.assegnata_a_id is None and not ruolo:
+            nessuno = [("", t("Scegli..."))]
         campo.choices = nessuno + ([(t("Con il ruolo {ruolo}", ruolo=ruolo), con)] if con else []) + (
             [(t("Altre persone") if ruolo else t("Persone"), senza)] if senza else [])
 

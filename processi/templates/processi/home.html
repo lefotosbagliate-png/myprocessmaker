@@ -5,12 +5,21 @@
 <div class="indicatori">
   <a class="indicatore"{% if mie %} href="#mie"{% endif %}><span>In carico a te</span><strong>{{ mie|length }}</strong></a>
   <a class="indicatore"{% if libere %} href="#libere"{% endif %}><span>Da prendere in carico</span><strong>{{ libere|length }}</strong></a>
+  {% if da_assegnare %}<a class="indicatore ritardo" href="#da-assegnare"><span>Da assegnare</span><strong>{{ da_assegnare|length }}</strong></a>{% endif %}
   <div class="indicatore{% if in_ritardo %} ritardo{% endif %}"><span>Da svolgere, da oltre 7 giorni</span><strong>{{ in_ritardo }}</strong></div>
   <a class="indicatore" href="{% if quante_avviate %}#avviate{% else %}{% url 'richieste' %}{% endif %}"><span>Tue richieste in corso</span><strong>{{ quante_avviate }}</strong></a>
 </div>
-<div class="{% if mie or libere or escluse or avviate %}lavoro{% endif %}">
+<div class="{% if mie or libere or escluse or avviate or da_assegnare %}lavoro{% endif %}">
 <div class="attivita">
-{% if not mie and not libere and not escluse %}<p class="vuoto">Non hai attività da svolgere.</p>{% endif %}
+{% if da_assegnare %}
+<h2 id="da-assegnare">Da assegnare</h2>
+<p class="tenue">Nessuno può svolgerle finché non scegli una persona.</p>
+<ul class="elenco">{% for a in da_assegnare %}
+  <li><div><a class="voce" href="{{ a.richiesta.get_absolute_url }}">{{ a.nome }}</a>
+    <p>{{ a.richiesta }}</p><p class="tenue">Da {{ a.richiesta.richiedente|persona }}. {{ a.perche_da_assegnare }}</p></div>
+    {% include "processi/_attesa.html" %}<a class="bottone" href="{% url 'riassegna' a.pk %}" aria-label="Assegna {{ a.nome }}">Assegna</a></li>{% endfor %}
+</ul>{% endif %}
+{% if not mie and not libere and not escluse and not da_assegnare %}<p class="vuoto">Non hai attività da svolgere.</p>{% endif %}
 {% for g in gruppi %}{% if g.prime %}
 <h2 id="{{ g.id }}">{{ g.nome }}</h2>
 <ul class="elenco">{% for a in g.prime %}{% include "processi/_da_fare.html" %}{% endfor %}</ul>

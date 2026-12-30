@@ -5,6 +5,7 @@ from datetime import date, datetime
 from functools import lru_cache
 from typing import NamedTuple
 
+from django.contrib.auth import get_user_model
 from django.utils.dateformat import format as scrivi_data
 
 from . import lingue
@@ -91,7 +92,15 @@ def leggibile(voce, valore):
             return dict(voce["scelte"]).get(valore, valore)
         case "casella":
             return t("Sì") if valore else t("No")
+        case "persona":
+            return nome_persona(valore)
     return str(valore)
+
+
+def nome_persona(valore):
+    """Di una persona nei dati c'è solo l'id: il nome è sempre quello di adesso."""
+    trovata = get_user_model().objects.filter(pk=valore).first() if type(valore) is int else None
+    return (trovata.get_full_name() or trovata.username) if trovata else t("(utente {valore}, non esiste più)", valore=valore)
 
 
 def come_si_legge(valore):

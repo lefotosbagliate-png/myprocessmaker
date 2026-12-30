@@ -15,7 +15,7 @@ from math import floor
 from .formati import breve, con_valuta, leggibile
 from .lingue import adesso, in_lingua, t
 
-GENERI = {"numero": "n", "importo": "e", "data": "d", "testo": "t", "testo_lungo": "t", "email": "t", "lista": "t", "scelta": "t"}
+GENERI = {"numero": "n", "importo": "e", "data": "d", "testo": "t", "testo_lungo": "t", "email": "t", "lista": "t", "scelta": "t", "persona": "t"}
 RISULTATI = {"numero": "ne", "importo": "ne", "data": "d", "testo": "nedt"}
 SEGNI = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/"}
 INIZIO = date(1970, 1, 1)
@@ -58,6 +58,14 @@ def nomi(testo):
         return {n.id for n in ast.walk(_leggi(testo)) if isinstance(n, ast.Name)}
     except FormulaNonValida:
         return set()
+
+
+def cambia_nomi(testo, nuovi):
+    """La stessa formula con altri nomi al posto di alcuni. Le parti tra virgolette restano com'erano."""
+    parti = TRA_VIRGOLETTE.split(testo)
+    for i in range(0, len(parti), 2):
+        parti[i] = re.sub(r"[A-Za-z_]\w*", lambda m: nuovi.get(m[0], m[0]), parti[i])
+    return "".join(parti)
 
 
 def albero(testo, voci, valori=None):

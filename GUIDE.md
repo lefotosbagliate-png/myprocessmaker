@@ -185,13 +185,15 @@ Processes are created and changed in **Design**. The administrator and the peopl
 - **Calculated field:** worked out from other fields and updated while the form is filled in; people cannot change it. The formula uses the field names, chosen from a menu, with `+ - * /` and brackets: `quantity * price`, `net * 22%`, `to - from + 1` for days, `delivery + 7` for a date, `name + " " + surname` for text. It can use the data of earlier tasks, table totals and adjustable values. In a table column it uses the other columns of the same row. Empty numbers count as zero; if a date is missing the result stays empty.
 - **List from a stored list:** people choose a value from a list, such as suppliers or offices. Only the administrator creates and changes the lists, in Administration, «Lists», one value per line. Changes apply immediately in every form, without publishing the processes again, and do not touch the values already chosen. The same list serves several forms; it can be deleted only if nobody uses it.
 - **Multiple attachments:** several files in the same field, also chosen in several goes: up to 20, each 10 MB at most, and 50 MB in the whole form.
+- **Variables:** data stored on its own when a form is submitted: a fixed value, a field, who filled it in (person, id, username, first name, last name, email), the date and time. They can then be used in gateways, documents, emails, calculated fields and Tables.
+- **Task assigned to a variable:** in «Who does it» choose «The person in a variable», to give a step back to whoever carried out an earlier one. If the variable is empty or the user is no longer active, the task goes to the administrator, who finds it on the Dashboard under «To assign». The same happens if a rule of the task excludes that person, for example «Whoever started the request cannot do it».
 - **Documents:** mail-merge texts, with fixed parts and data taken from the request. For each one you choose after which task to create it. The document opens from the request page and from that of every following task, together with all those generated earlier. It is downloaded as PDF or Word and does not change any more, even if the data is corrected. «New from HTML» and «HTML» import a file or some code; you can also paste from Word or from a web page. In the file, fields are written `{{oggetto}}` or `{{Importo stimato}}`. Text, headings, lists, tables and included images are kept, colours are not.
 - **Email:** notices that go out when a task is due or completed, or when the request concludes or is cancelled. For each one you choose who sends it, to whom, the text, fixed or with the request data, and the PDFs to attach.
 - **Exporting and importing:** «Export» downloads the diagram, forms, documents, emails, images and lists used in a single zip. «Import a process» accepts that zip or a BPMN file, from another program too, on its own or with its forms file. The result is a draft, to check and publish. The BPMN and the forms can also be downloaded and uploaded separately, in «File and versions».
 - **Adjustable values:** values such as a spending threshold, later changed in the administration.
 - **File and versions:** downloads or uploads the BPMN and takes up an earlier version again.
 
-Changes are saved by themselves in a draft. **Publish** checks them and activates them for new requests; those already started go on with their original diagram and fields. For them only the documents to create and the form width change.
+Changes are saved by themselves in a draft. **Publish** checks them and activates them for new requests; those already started go on with their original diagram and fields. For them only the documents to create, the form width, the variables and who does the next tasks change; tasks already open stay with whoever has them.
 **Delete draft**, in Design, removes a draft after a confirmation: the published process stays as it is.
 
 ## For developers
@@ -202,6 +204,7 @@ The code, its comments and its names are in Italian.
 - `processi/motore.py` connects SpiffWorkflow to the database; `processi/definizione.py` checks uploaded files.
 - `processi/percorso.py` works out from the engine the point where a request is; `static/processi/percorso.js` shows it on the diagram.
 - `processi/formule.py` works out calculated fields; `static/processi/calcoli.js` does the same while the form is filled in.
+- `processi/variabili.py` works out the form variables; the same entries are in `static/processi/editor/variabili.js`.
 - `processi/stampa.py` creates the PDFs and `processi/word.py` the Word files; the PDF fonts are in `processi/caratteri/`.
 - `processi/posta.py` prepares and sends emails.
 - `processi/prospetti.py` prepares the tables and the Excel files.

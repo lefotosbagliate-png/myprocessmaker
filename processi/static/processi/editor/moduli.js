@@ -1,6 +1,7 @@
 // Editor dei moduli: ogni attività ha una scheda con campi, testi e regole.
 import { ALLEGATI, el, leggiImporto, menu, nomeInterno, riga, scriviImporto, spunta, tipoDi, totali } from "./comuni.js";
 import { FORMATI, t } from "../lingua.js";
+import { aggiungiVariabile, pannelloVariabili, sceltaAssegnazione, variabiliDiPersone, voceVariabile } from "./variabili.js";
 
 const TIPI = {
   testo: t("Testo breve"), testo_lungo: t("Testo lungo"), numero: t("Numero"), importo: t("Importo ({valuta})", { valuta: FORMATI.valuta }), data: t("Data"),
@@ -10,7 +11,7 @@ const TIPI = {
 const SENZA_DATO = new Set(["titolo", "testo_fisso"]);
 const COLONNE = Object.fromEntries(["testo", "numero", "importo", "data", "scelta", "lista", "casella", "calcolato"].map((t) => [t, TIPI[t]]));
 const RISULTATI = { numero: t("Numero intero"), importo: t("Importo ({valuta})", { valuta: FORMATI.valuta }), data: t("Data"), testo: t("Testo") };
-const IN_FORMULA = new Set(["numero", "importo", "data", "testo", "testo_lungo", "email", "lista", "scelta"]);
+const IN_FORMULA = new Set(["numero", "importo", "data", "testo", "testo_lungo", "email", "lista", "scelta", "persona"]);
 const TIPI_VALORE = { importo: t("Importo ({valuta})", { valuta: FORMATI.valuta }), numero: t("Numero"), testo: t("Testo") };
 
 export class Moduli {
@@ -34,11 +35,13 @@ export class Moduli {
     const compilati = this.disegno.attivita().flatMap((a) => (this.moduli.attivita[a.id]?.campi ?? [])
       .filter((c) => !SENZA_DATO.has(c.tipo) && !ALLEGATI.has(c.tipo))
       .flatMap((c) => (c.tipo !== "tabella" ? [c] : conTabelle ? [c, ...totali(c)] : totali(c))).map((c) => ({ ...c, attivita: a.nome, codice: a.id })));
-    return [...compilati, ...this.moduli.parametri].filter((c) => !visti.has(c.nome) && visti.add(c.nome));
+    const origini = new Map([...compilati, ...this.moduli.parametri].map((c) => [c.nome, c]));
+    const variabili = this.disegno.attivita().flatMap((a) => (this.moduli.attivita[a.id]?.variabili ?? []).map((v) => ({ ...voceVariabile(v, origini), attivita: a.nome, codice: a.id })));
+    return [...compilati, ...this.moduli.parametri, ...variabili].filter((c) => !visti.has(c.nome) && visti.add(c.nome));
   }
 
   nomiUsati() {
-    return new Set([...this.moduli.parametri, ...Object.values(this.moduli.attivita).flatMap((s) => s.campi ?? []).flatMap((c) => [c, ...totali(c)])].map((c) => c.nome));
+    return new Set([...this.moduli.parametri, ...Object.values(this.moduli.attivita).flatMap((s) => s.variabili ?? []), ...Object.values(this.moduli.attivita).flatMap((s) => s.campi ?? []).flatMap((c) => [c, ...totali(c)])].map((c) => c.nome));
   }
 
   // Applica una modifica e la rende annullabile. Le digitazioni di seguito contano come una sola.
@@ -48,6 +51,8 @@ export class Moduli {
     this.ultimaChiave = chiave;
     fai();
     this.cambiato();
+    const attivita = this.disegno.attivita();
+    this.elenco.querySelectorAll(".scelte-attivita .tenue").forEach((s, i) => { s.textContent = this.chi(attivita[i]); });
     this.disegnaFoglio();
     if (!chiave) this.disegnaPannello();
     else for (const t of this.pannello.querySelectorAll("textarea")) t.riallinea?.();
@@ -75,7 +80,7 @@ export class Moduli {
     const oggetto = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
     const elenco = (x) => x === undefined || (Array.isArray(x) && x.every(oggetto));
     if (!oggetto(nuovi) || !oggetto(nuovi.attivita) || ![nuovi.parametri, nuovi.documenti, nuovi.email].every(elenco)
-      || !Object.values(nuovi.attivita).every((s) => oggetto(s) && elenco(s.campi))
+      || !Object.values(nuovi.attivita).every((s) => oggetto(s) && elenco(s.campi) && elenco(s.variabili))
       || ![...(nuovi.documenti ?? []), ...(nuovi.email ?? [])].every((d) => oggetto(d.contenuto))) return false;
     this.moduli = { parametri: nuovi.parametri ?? [], attivita: nuovi.attivita, documenti: nuovi.documenti ?? [], email: nuovi.email ?? [] };
     this.storia = [];
@@ -92,7 +97,7 @@ export class Moduli {
     if (!attivita.some((a) => a.id === this.attiva)) { this.attiva = attivita[0]?.id; this.scelto = null; }
     this.elenco.replaceChildren(el("h2", {}, t("Attività¦plurale")), el("ul", { className: "scelte-attivita" }, attivita.map((a) =>
       el("li", {}, el("button", { type: "button", "aria-current": a.id === this.attiva ? "true" : null, onclick: () => this.apri(a.id) },
-        a.nome, el("span", { className: "tenue" }, a.ruolo || t("nessun ruolo")))))));
+        a.nome, el("span", { className: "tenue" }, this.chi(a)))))));
     if (!this.attiva) {
       this.foglio.replaceChildren(el("p", { className: "vuoto" }, t("Aggiungi un'attività al disegno per creare il suo modulo.")));
       this.pannello.replaceChildren();
@@ -101,10 +106,18 @@ export class Moduli {
     this.elenco.append(el("h2", {}, t("Aggiungi al modulo")), el("div", { className: "tipi" }, Object.entries(TIPI).map(([tipo, nome]) =>
       el("button", { type: "button", className: "secondario piccolo", draggable: true, onclick: () => this.aggiungi(tipo),
         ondragstart: (e) => { this.trascinato = { tipo }; e.dataTransfer.effectAllowed = "copyMove"; e.dataTransfer.setData("text/plain", nome); },
-        ondragend: () => this.fineTrascinamento() }, nome))));
+        ondragend: () => this.fineTrascinamento() }, nome))),
+    el("h2", {}, t("Variabili")), el("div", { className: "tipi" }, el("button", { type: "button", className: "secondario piccolo", onclick: () => aggiungiVariabile(this) }, t("Aggiungi una variabile"))));
     this.attivitaCorrente = attivita.find((a) => a.id === this.attiva);
     this.disegnaFoglio();
     this.disegnaPannello();
+  }
+
+  // Sotto il nome di ogni attività: il ruolo della corsia o la variabile a cui è assegnata.
+  chi(attivita) {
+    const nome = this.moduli.attivita[attivita.id]?.assegnata_a_variabile;
+    if (nome === undefined) return attivita.ruolo || t("nessun ruolo");
+    return t("Variabile: {nome}", { nome: variabiliDiPersone(this.moduli).find(([n]) => n === nome)?.[1] ?? t("da scegliere") });
   }
 
   aggiungi(tipo, posizione = null) {
@@ -303,7 +316,7 @@ export class Moduli {
       pezzi.push(riga(t("Tipo"), menu(compatibili, tipoDi(campo), (tipo) => this.modifica(() => this.cambiaTipo(campo, tipo)))),
         this.testo(campo, "aiuto", t("Suggerimento sotto il campo")));
       if (campo.formula === undefined) pezzi.push(...this.obbligo(campo, i));
-      else pezzi.push(...this.formula(campo, `${campo.nome}`, () => this.campi().filter((c) => c.nome !== campo.nome)));
+      else pezzi.push(...this.formula(campo, `${campo.nome}`, () => this.campi().filter((c) => c.nome !== campo.nome && !(c.variabile && c.codice === this.attiva))));
       if (campo.tipo === "numero") pezzi.push(this.sceltaUnita(campo));
       if (campo.tipo === "lista") pezzi.push(this.sceltaElenco(campo));
       if (campo.tipo === "allegati") pezzi.push(el("p", { className: "tenue" }, t("Chi compila può scegliere fino a 20 file, anche in più volte.")));
@@ -392,12 +405,15 @@ export class Moduli {
     riga(t("Inserisci nella formula"), inserisci)];
   }
 
-  // Quando cambia un nome interno, le formule che lo usano lo seguono. I testi tra virgolette restano com'erano.
+  // Quando cambia un nome interno, le formule e le variabili che lo usano lo seguono. I testi tra virgolette restano com'erano.
   static cambiaNome(formula, vecchio, nuovo) {
     return formula.split(/("[^"]*"|'[^']*')/).map((p, i) => (i % 2 ? p : p.replace(new RegExp(`\\b${vecchio}\\b`, "g"), nuovo))).join("");
   }
   rinominaNelleFormule(vecchio, nuovo) {
-    for (const s of Object.values(this.moduli.attivita)) for (const c of s.campi ?? []) if (c.formula) c.formula = Moduli.cambiaNome(c.formula, vecchio, nuovo);
+    for (const s of Object.values(this.moduli.attivita)) {
+      for (const c of s.campi ?? []) if (c.formula) c.formula = Moduli.cambiaNome(c.formula, vecchio, nuovo);
+      for (const v of s.variabili ?? []) if (v.origine === `campo:${vecchio}`) v.origine = `campo:${nuovo}`;
+    }
   }
 
   scelte(campo) {
@@ -501,11 +517,15 @@ export class Moduli {
           if (nuovi.length) s.modificabili = nuovi; else delete s.modificabili;
         }))), el("p", { className: "tenue" }, t("Compaiono nel modulo già compilati. Lo storico conserva anche il valore precedente. I campi calcolati che ne dipendono si aggiornano da soli."))));
     }
-    pezzi.push(el("h2", {}, t("Chi la svolge")), riga(t("Assegnata a"), menu([["ruolo", t("Una persona con il ruolo {ruolo}", { ruolo: ruolo || t("(manca la corsia)") })], ["richiedente", t("Chi ha avviato la richiesta")]],
-      s.al_richiedente ? "richiedente" : "ruolo", (v) => this.modifica(() => {
+    pezzi.push(...pannelloVariabili(this), el("h2", {}, t("Chi la svolge")), riga(t("Assegnata a"), menu([["ruolo", t("Una persona con il ruolo {ruolo}", { ruolo: ruolo || t("(manca la corsia)") })], ["richiedente", t("Chi ha avviato la richiesta")], ["variabile", t("La persona in una variabile")]],
+      s.al_richiedente ? "richiedente" : s.assegnata_a_variabile !== undefined ? "variabile" : "ruolo", (v) => this.modifica(() => {
+        delete s.al_richiedente; delete s.assegnata_a_variabile;
         if (v === "richiedente") { s.al_richiedente = true; delete s.non_richiedente; delete s.diverso_da; }
-        else { delete s.al_richiedente; delete s.annullabile; delete s.ripropone; }
+        else { delete s.annullabile; delete s.ripropone; }
+        if (v === "variabile") s.assegnata_a_variabile = variabiliDiPersone(this.moduli)[0]?.[0] ?? "";
       }))));
+    if (s.assegnata_a_variabile !== undefined) pezzi.push(sceltaAssegnazione(this),
+      this.segnala(s, "ripropone", t("Ripropone i dati già inseriti"), t("Utile se la richiesta può tornare indietro per correzioni.")));
     if (s.al_richiedente) {
       pezzi.push(this.segnala(s, "ripropone", t("Ripropone i dati già inseriti"), t("Utile se la richiesta può tornare indietro per correzioni.")),
         this.segnala(s, "annullabile", t("Da qui può annullare la richiesta")));

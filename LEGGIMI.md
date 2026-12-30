@@ -235,6 +235,10 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
   dei campi, che si scelgono da un menu, con `+ - * /` e le parentesi: `quantita * prezzo`, `imponibile * 22%`, `al - dal + 1` per i giorni,
   `consegna + 7` per una data, `nome + " " + cognome` per un testo. Può usare i dati delle attività precedenti, i totali delle tabelle e i valori
   da impostare. In una colonna di tabella usa le altre colonne della stessa riga. I numeri vuoti valgono zero; se manca una data il risultato resta vuoto.
+- **Variabili:** dati che si memorizzano da soli quando un modulo viene inviato: un valore fisso, un campo, chi ha compilato (persona, id, nome utente, nome,
+  cognome, email), la data e l'ora. Si usano poi nei bivi, nei documenti, nelle email, nei campi calcolati e nelle Tabelle.
+- **Attività assegnata a una variabile:** in «Chi la svolge» si sceglie «La persona in una variabile», per ridare un passaggio a chi ne ha svolto uno
+  precedente. Se la variabile è vuota o l'utente non è più attivo, l'attività va all'amministratore, che la trova nella Dashboard sotto «Da assegnare».
 - **Lista da un elenco:** chi compila sceglie un valore da un elenco, come i fornitori o le sedi. Gli elenchi li crea e li modifica solo
   l'amministratore, in Amministrazione, «Elenchi», un valore per riga. Le modifiche valgono subito in tutti i moduli, senza ripubblicare i processi, e non
   toccano i valori già scelti. Lo stesso elenco serve più moduli; si può eliminare solo se non lo usa nessuno.
@@ -252,7 +256,7 @@ Da **Progettazione** si creano e si modificano i processi. La vedono l'amministr
 - **Valori da impostare:** valori come una soglia di spesa, che poi si cambiano dall'amministrazione.
 - **File e versioni:** scarica o carica il BPMN e riprende una versione precedente.
 
-Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive per le nuove richieste; quelle già avviate proseguono con il disegno e i campi di partenza. Per loro cambiano solo i documenti da creare e la larghezza dei moduli.
+Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le rende attive per le nuove richieste; quelle già avviate proseguono con il disegno e i campi di partenza. Per loro cambiano solo i documenti da creare, la larghezza dei moduli, le variabili e chi svolge le prossime attività; quelle già aperte restano a chi le ha.
 **Elimina bozza**, in Progettazione, toglie una bozza dopo una conferma: il processo pubblicato resta com'è.
 
 ## Per chi sviluppa
@@ -260,6 +264,7 @@ Le modifiche si salvano da sole in una bozza. **Pubblica** le controlla e le ren
 - `processi/progettazione.py` e `processi/static/processi/editor/` contengono gli editor.
 - `processi/motore.py` collega SpiffWorkflow al database; `processi/definizione.py` controlla i file caricati.
 - `processi/percorso.py` ricava dal motore il punto in cui si trova una richiesta; `static/processi/percorso.js` lo mostra sul disegno.
+- `processi/variabili.py` calcola le variabili dei moduli; le stesse voci sono in `static/processi/editor/variabili.js`.
 - `processi/formule.py` calcola i campi calcolati; `static/processi/calcoli.js` fa lo stesso mentre si compila.
 - `processi/stampa.py` crea i PDF e `processi/word.py` i file Word; i caratteri dei PDF sono in `processi/caratteri/`.
 - `processi/posta.py` prepara e invia le email.

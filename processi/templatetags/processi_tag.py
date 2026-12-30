@@ -81,6 +81,17 @@ def righe_dati(moduli, dati, scheda=None, visibili=None):
     return righe
 
 
+@register.simple_tag
+def righe_variabili(moduli, dati, scheda=None):
+    """Coppie (nome, valore leggibile) delle variabili memorizzate; con `scheda` solo quelle che imposta."""
+    sue = None if scheda is None else {v["nome"] for v in scheda.get("variabili", [])}
+    def valore(voce, nome):
+        testo = leggibile(voce, dati[nome]) or t("(vuota)")
+        return t("{nome} (id {id})", nome=testo, id=dati[nome]) if voce["tipo"] == "persona" and dati[nome] is not None else testo
+    return [(voce["etichetta"], valore(voce, nome)) for nome, voce in voci_dati(moduli).items()
+            if voce.get("variabile") and nome in dati and (sue is None or nome in sue)]
+
+
 @register.filter
 def cambi(intervento, richiesta):
     """Terne (etichetta, prima, dopo) dei dati corretti; `prima` è None per un file aggiunto."""

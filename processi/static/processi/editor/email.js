@@ -144,10 +144,10 @@ export class EditorEmail extends Documenti {
   }
 
   destinatari(d, attivita, cambia) {
-    const campi = this.moduli.campi().filter((c) => c.tipo === "email");
+    const campi = this.moduli.campi().filter((c) => c.tipo === "email" || c.tipo === "persona");
     const possibili = new Map([["richiedente", t("Chi ha avviato la richiesta")], ...(d.quando === "attivata" ? [["incaricato", t("Chi deve svolgere l'attività")]] : []),
       ...attivita.map((a) => [`svolta:${a.id}`, t("Chi ha svolto «{nome}»", { nome: a.nome })]), ...this.ruoli.map((r) => [`ruolo:${r}`, t("Tutto il ruolo {r}", { r })]),
-      ...campi.map((c) => [`campo:${c.nome}`, t("Indirizzo scritto in «{etichetta}»", { etichetta: c.etichetta })])]);
+      ...campi.map((c) => [`campo:${c.nome}`, c.tipo === "persona" ? t("La persona memorizzata in «{etichetta}»", { etichetta: c.etichetta }) : t("Indirizzo scritto in «{etichetta}»", { etichetta: c.etichetta })])]);
     const nome = (a) => possibili.get(a) ?? (a.includes("@") && !a.includes(":") ? a : t("{a} (non c'è più)", { a }));
     const aggiungi = (a) => cambia(() => { if (!d.a.includes(a)) d.a.push(a); });
     const indirizzo = el("input", { type: "email", placeholder: "nome@ente.it", ariaLabel: t("Altro indirizzo"), onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); aggiungiIndirizzo(); } } });

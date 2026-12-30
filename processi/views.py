@@ -39,13 +39,15 @@ def home(request):
     for codice, nome, elenco in (("mie", t("In carico a te"), mie), ("libere", t("Da prendere in carico"), libere)):
         quante = PRIME_ATTIVITA if len(elenco) > PRIME_ATTIVITA + 1 else len(elenco)
         gruppi.append({"id": codice, "nome": nome, "prime": elenco[:quante], "altre": elenco[quante:]})
+    amministra = request.user.has_perm("processi.change_richiesta")
     grafici = cruscotto.grafici(request.user)
     avviabili = list(cruscotto.avviabili(request.user))
     avviate = [r for r in Richiesta.objects.filter(richiedente=request.user, stato=Richiesta.Stato.IN_CORSO).select_related(
         "processo").prefetch_related("attivita__assegnata_a", "attivita__ruolo") if r.attive]
     avviate.sort(key=lambda r: r.attive[0].creata)
     return render(request, "processi/home.html", {
-        "mie": mie, "libere": libere, "gruppi": gruppi, "escluse": motore.escluse(request.user), "attese": attese, "in_ritardo": attese[-1]["n"],
+        "mie": mie, "libere": libere, "gruppi": gruppi, "escluse": motore.escluse(request.user),
+        "da_assegnare": motore.da_assegnare() if amministra else [], "attese": attese, "in_ritardo": attese[-1]["n"],
         "attese_max": max(a["n"] for a in attese), **grafici, "ferme_max": max((f["n"] for f in grafici["ferme"]), default=0),
         "collegamenti": cruscotto.collegamenti(request.user), "avviabili": avviabili[:cruscotto.AVVII], "altri_avvii": len(avviabili) > cruscotto.AVVII,
         "vede_tutto": request.user.has_perm("processi.view_richiesta"), "avviate": avviate[:5], "quante_avviate": len(avviate)})
@@ -310,7 +312,7 @@ def riassegna(request, pk):
     if trovata.completata_il or trovata.superata_da_id or sua.stato != Richiesta.Stato.IN_CORSO:
         messages.error(request, t("Si riassegnano solo le attività ancora da svolgere."))
         return redirect(sua)
-    prima = trovata.in_attesa_di()
+    prima, da_assegnare = trovata.in_attesa_di(), trovata.perche_da_assegnare
     modulo = ModuloRiassegna(request.POST or None, instance=trovata)
     if request.method == "POST" and modulo.is_valid():
         persona_scelta = modulo.cleaned_data["assegnata_a"]
@@ -323,7 +325,7 @@ def riassegna(request, pk):
                              t("«{nome}» assegnata a {persona_scelta}.", nome=trovata.nome, persona_scelta=persona(persona_scelta)) if persona_scelta else
                              t("«{nome}» è di nuovo disponibile per chi ha il ruolo {ruolo}.", nome=trovata.nome, ruolo=trovata.ruolo))
         return redirect(sua)
-    return render(request, "processi/riassegna.html", {"attivita": trovata, "richiesta": sua, "modulo": modulo, "prima": prima})
+    return render(request, "processi/riassegna.html", {"attivita": trovata, "richiesta": sua, "modulo": modulo, "prima": prima, "da_assegnare": da_assegnare})
 
 
 def _cambia_carico(request, pk, operazione, destinazione):

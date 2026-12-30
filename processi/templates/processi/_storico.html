@@ -11,6 +11,7 @@
 {% if a.superata_da_id %}<p>Non vale più: la richiesta è stata riportata a «{{ a.superata_da.attivita.nome }}».</p>{% endif %}
 {% righe_dati richiesta.moduli a.dati a.scheda as righe %}
 <details><summary>Dati inseriti</summary><dl>{% for etichetta, valore in righe %}<dt>{{ etichetta }}</dt><dd>{{ valore|mostra }}</dd>{% empty %}<dt>Nessun dato</dt><dd></dd>{% endfor %}</dl></details>
+{% righe_variabili richiesta.moduli a.dati a.scheda as variabili %}{% if variabili %}<details><summary>Variabili memorizzate</summary><dl>{% for nome, valore in variabili %}<dt>{{ nome }}</dt><dd>{{ valore|mostra }}</dd>{% endfor %}</dl></details>{% endif %}
 {% for f in a.allegati_validi %}<p><a href="{% url 'allegato' f.pk %}">Scarica {{ f.nome }}</a></p>{% endfor %}
 {% if interventi %}<p class="azioni">{% if not a.superata_da_id %}<a class="bottone secondario piccolo" href="{% url 'correggi' a.pk %}" aria-label="Correggi i dati di {{ a.nome }}">Correggi i dati</a>{% endif %}<a class="bottone secondario piccolo" href="{% url 'allegati' a.pk %}" aria-label="Allegati di {{ a.nome }}">Allegati</a>{% if not a.superata_da_id %}<a class="bottone secondario piccolo" href="{% url 'riporta' a.pk %}" aria-label="Riporta la richiesta a {{ a.nome }}">Riporta qui</a>{% endif %}</p>{% endif %}</li>{% endif %}{% endfor %}
 </ol>{% else %}<p class="tenue">Nessun passaggio completato.</p>{% endif %}

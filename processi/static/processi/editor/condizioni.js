@@ -53,6 +53,10 @@ export function descriviCondizione(testo, campi) {
 export function editorCondizione(testo, campi, cambia) {
   const contenitore = el("div", { className: "condizioni" });
   let righe = leggiCondizione(testo);
+  // Una persona si confronta solo con un'altra persona.
+  if (campi.filter((c) => c.tipo === "persona").length < 2) campi = campi.filter((c) => c.tipo !== "persona");
+  const nuova = (campo) => (campo.tipo === "persona" ? { campo: campo.nome, operatore: "==", altro: campi.find((c) => c.tipo === "persona" && c !== campo).nome }
+    : { campo: campo.nome, operatore: "==", valore: valoreIniziale(campo) });
   if (righe === null) {
     contenitore.append(el("p", { className: "tenue" }, t("Questa condizione è troppo articolata per le righe guidate.")),
       el("textarea", { rows: 3, value: testo, ariaLabel: t("Condizione"), onchange: (e) => cambia(e.target.value) }));
@@ -71,7 +75,7 @@ export function editorCondizione(testo, campi, cambia) {
       if (!campo) opzioni.unshift([r.campo, t("{campo} (non esiste più)", { campo: r.campo })]);
       const gruppo = el("div", { className: "condizione" }, i > 0 && el("p", { className: "tenue" }, t("e inoltre")));
       const sceltaCampo = menu(opzioni, r.campo, (nome) => {
-        righe[i] = { campo: nome, operatore: "==", valore: valoreIniziale(campi.find((c) => c.nome === nome)) }; salva();
+        righe[i] = nuova(campi.find((c) => c.nome === nome)); salva();
       });
       sceltaCampo.ariaLabel = t("Campo");
       const operatori = Object.entries(OPERATORI).filter(([o]) => ["==", "!="].includes(o) || !campo || ORDINABILI.has(campo.tipo));
@@ -82,7 +86,7 @@ export function editorCondizione(testo, campi, cambia) {
       gruppo.append(el("button", { type: "button", className: "link", onclick: () => { righe.splice(i, 1); salva(); } }, t("Togli")));
       return gruppo;
     }), el("button", { type: "button", className: "secondario piccolo", onclick: () => {
-      righe.push({ campo: campi[0].nome, operatore: "==", valore: valoreIniziale(campi[0]) }); salva();
+      righe.push(nuova(campi[0])); salva();
     } }, righe.length ? t("Aggiungi condizione") : t("Scrivi la condizione")));
   }
 
@@ -90,7 +94,7 @@ export function editorCondizione(testo, campi, cambia) {
     const altri = campi.filter((c) => c.nome !== campo.nome && famiglia(c.tipo) === famiglia(campo.tipo) && c.tipo !== "scelta" && c.tipo !== "casella");
     const pezzi = [];
     if (altri.length || r.altro) {
-      const scelta = menu([["", t("un valore preciso")], ...altri.map((c) => [c.nome, c.etichetta])], r.altro ?? "", (nome) => {
+      const scelta = menu([...(campo.tipo === "persona" ? [] : [["", t("un valore preciso")]]), ...altri.map((c) => [c.nome, c.etichetta])], r.altro ?? "", (nome) => {
         if (nome) { r.altro = nome; delete r.valore; } else { delete r.altro; r.valore = valoreIniziale(campo); }
         salva();
       });

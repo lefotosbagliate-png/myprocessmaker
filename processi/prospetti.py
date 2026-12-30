@@ -9,6 +9,7 @@ from typing import Any, NamedTuple
 
 import xlsxwriter
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db.models import Prefetch
 from django.http import HttpResponse, QueryDict
@@ -18,8 +19,8 @@ from django.utils.http import content_disposition_header
 from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET
 
-from .definizione import ALLEGATI, nomi_compiti, totali
-from .formati import breve, breve_ora, con_unita, con_valuta, leggi_tabella
+from .definizione import ALLEGATI, nomi_compiti, totali, voci_dati
+from .formati import breve, breve_ora, con_unita, con_valuta, leggi_tabella, nome_persona
 from .lingue import adesso, t, tl, unita
 from .models import Allegato, Attivita, Processo, Richiesta
 
@@ -43,6 +44,7 @@ class Colonna(NamedTuple):
     gruppo: str
     valore: Callable[[Any], Any]
     unita: str = ""
+    variabile: bool = False
 
 
 # --- colonne
@@ -87,7 +89,7 @@ def _colonne_fisse(vista):
             ("titolo", t("Oggetto"), "testo", lambda a: a.richiesta.titolo),
             ("nome", t("Attività"), "testo", lambda a: a.nome),
             ("richiedente", t("Richiedente"), "testo", lambda a: _persona(a.richiesta.richiedente)),
-            ("ruolo", t("Funzione"), "testo", lambda a: a.ruolo.name if a.ruolo else t("Richiedente")),
+            ("ruolo", t("Funzione"), "testo", lambda a: a.ruolo.name if a.ruolo else t("Variabile «{nome}»", nome=a.variabile) if a.variabile else t("Richiedente")),
             ("persona", t("Svolta da / affidata a"), "testo", lambda a: _persona(a.completata_da or a.assegnata_a)),
             ("stato", t("Stato"), "testo", _stato_attivita),
             ("esito", t("Esito"), "testo", lambda a: a.esito),
@@ -99,7 +101,7 @@ def _colonne_fisse(vista):
     return [Colonna(f"r:{nome}", etichetta, tipo, gruppo, valore) for nome, etichetta, tipo, valore in voci]
 
 
-def _leggi(voce, valore):
+def _leggi(voce, valore, persone=None):
     """Il valore di un campo nel suo tipo. Se il campo in passato era di un altro tipo resta un testo."""
     if valore in (None, "", []):
         return None
@@ -115,6 +117,10 @@ def _leggi(voce, valore):
             return t("Sì") if valore else t("No")
         case "scelta" if isinstance(valore, str):
             return voce["scelte"].get(valore, valore)
+        case "persona" if persone is not None and valore in persone:
+            return persone[valore]
+        case "persona":
+            return nome_persona(valore)
         case "tabella" if isinstance(valore, list):
             return "\n".join(" · ".join(filter(None, riga)) for riga in leggi_tabella(voce, valore).righe)
     return str(valore)
@@ -141,18 +147,27 @@ class Definizioni:
                         trovata["scelte"] = voce["scelte"] | trovata["scelte"]  # le scelte tolte nel frattempo
                     for totale in totali(voce):
                         self.campi.setdefault(totale["nome"], {**totale, "passo": codice})
+            for codice, scheda in moduli.get("attivita", {}).items():
+                sue = {v["nome"] for v in scheda.get("variabili", [])}
+                for nome, voce in voci_dati(moduli).items() if sue else ():
+                    if nome in sue:
+                        voce = {**voce, "passo": codice} | ({"scelte": dict(voce["scelte"])} if "scelte" in voce else {})
+                        self.campi.setdefault(nome, voce)
 
     def colonne(self, vista, allegati):
         ordine = list(self.passi)
+        persone = {}  # lette una volta sola, e solo se c'è una colonna che le usa
+        if any(v["tipo"] == "persona" for v in self.campi.values()):
+            persone = {p.pk: _persona(p) for p in get_user_model().objects.all()}
         if vista in self.passi:  # prima i campi dell'attività scelta
             ordine.sort(key=lambda codice: codice != vista)
         voci = sorted(self.campi.values(), key=lambda v: ordine.index(v["passo"]) if v["passo"] in ordine else len(ordine))
         return _colonne_fisse(vista) + [Colonna(
             f"c:{v['nome']}", v["etichetta"], v["tipo"], self.passi.get(v["passo"], v["passo"]),
-            self._lettore(v, vista, allegati), v.get("unita", "")) for v in voci]
+            self._lettore(v, vista, allegati, persone), v.get("unita", ""), v.get("variabile", False)) for v in voci]
 
     @staticmethod
-    def _lettore(voce, vista, allegati):
+    def _lettore(voce, vista, allegati, persone):
         nome, sua = voce["nome"], voce["passo"] == vista
         if voce["tipo"] in ALLEGATI:
             def leggi(riga):
@@ -160,10 +175,10 @@ class Definizioni:
                 return ", ".join(allegati.get((*chiave, nome), [])) or None
         elif sua or vista == RICHIESTE:  # di un'attività si mostra ciò che è stato scritto quella volta, anche se poi è cambiato
             def leggi(riga):
-                return _leggi(voce, riga.dati.get(nome))
+                return _leggi(voce, riga.dati.get(nome), persone)
         else:
             def leggi(riga):
-                return _leggi(voce, riga.richiesta.dati.get(nome))
+                return _leggi(voce, riga.richiesta.dati.get(nome), persone)
         return leggi
 
 
@@ -239,7 +254,7 @@ class Prospetto:
         fisse = {"r:numero", "r:titolo", "r:richiedente", "r:stato", "r:creata"}
         if self.vista != RICHIESTE:
             fisse |= {"r:persona", "r:completata"} | ({"r:nome"} if self.vista == TUTTE else set())
-        principali = [c.chiave for c in self.colonne if c.chiave.startswith("c:") and c.chiave != "c:oggetto"
+        principali = [c.chiave for c in self.colonne if c.chiave.startswith("c:") and c.chiave != "c:oggetto" and not c.variabile
                       and c.tipo not in ("testo_lungo", "tabella", "allegato", "allegati", "casella")
                       and (self.vista not in self.definizioni.passi or c.gruppo == self.definizioni.passi[self.vista])]
         return fisse | set([] if self.vista == TUTTE else principali[:CAMPI_INIZIALI])

@@ -1,7 +1,7 @@
 """Pagine per disegnare i processi e i loro moduli.
 
 Si lavora su una bozza, che si salva anche incompleta. Solo la pubblicazione
-la controlla e la rende attiva; le richieste già avviate non cambiano.
+la controlla e la rende attiva; le richieste già avviate tengono disegno e campi con cui sono partite.
 """
 
 import json
@@ -282,7 +282,7 @@ def pubblica(request, pk):
     processo.save()
     bozza.delete()
     messages.success(request, t("«{nome}» pubblicato. Vale per le richieste avviate da ora in poi. Per quelle già in corso cambiano solo "
-                                "i documenti da creare e la larghezza dei moduli.", nome=processo.nome))
+                                "i documenti da creare, la larghezza dei moduli, le variabili e chi svolge le prossime attività.", nome=processo.nome))
     return JsonResponse({"vai": "/progettazione/"})
 
 

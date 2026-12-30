@@ -114,6 +114,7 @@ The full guide is in [GUIDE.md](GUIDE.md): backups, email, updates, certificates
 - **Dashboard:** your tasks first, then quick links that depend on your role and clickable charts, including requests by status and by procedure.
 - **Process editor:** BPMN diagrams with lanes, tasks and gateways. Changes stay in a draft until you publish them.
 - **Form editor:** text, dates, amounts, choices, tables with rows, calculated fields, lists and multiple attachments.
+- **Variables:** each form can store values when it is submitted, such as who filled it in and when. A later task can be assigned to that same person.
 - **Where it stands:** every request shows the process diagram, with the steps done and the point where it is now.
 - **Documents:** mail merge with the request data, as PDF and Word, also starting from an HTML file.
 - **Email:** automatic notices, with any SMTP server.
@@ -133,6 +134,10 @@ The full guide is in [GUIDE.md](GUIDE.md): backups, email, updates, certificates
 
 ![The form editor](docs/immagini/editor_moduli.png)
 
+A task assigned to the person stored in a variable:
+
+![The task settings, with «Who does it» set to a variable](docs/immagini/variabili.png)
+
 ### Tables to export to Excel
 
 ![Purchase requests in a table](docs/immagini/tabelle.png)
@@ -147,7 +152,7 @@ The full guide is in [GUIDE.md](GUIDE.md): backups, email, updates, certificates
 
 ## Project status
 
-The current version is 1.16.0. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet: if something does not work there, please open an [issue](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
+The current version is 1.17.1. The news of each version is in [CHANGELOG.md](CHANGELOG.md). The automated tests pass on Linux, with SQLite and PostgreSQL. They have not been run on Windows yet: if something does not work there, please open an [issue](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
 
 ## Development
 

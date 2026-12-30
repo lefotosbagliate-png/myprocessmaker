@@ -48,3 +48,4 @@ main.largo { max-width: none; padding: 1rem 1rem 0; }
 .oggetto-email { display: flex; gap: .75rem; border-bottom: 1px solid #d5dade; margin-bottom: 1rem; padding-bottom: .5rem; } .oggetto-email > span { color: #4a545c; } .oggetto-email > div { flex: 1; font-weight: 700; } .oggetto-email p { margin: 0; }
 .destinatari { list-style: none; padding: 0 !important; } .destinatari li { display: flex; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
 #proprieta-email fieldset { margin-top: 1.25rem; }
+#aggiungi-variabile { margin-bottom: 1rem; }

@@ -3,6 +3,18 @@
 from datetime import date
 
 NOVITA = [
+    ("1.17.1", "30 dicembre 2026", [
+        "Le variabili e «Chi la svolge» valgono anche per le richieste già avviate, dalla prossima attività che si apre dopo la pubblicazione. Prima una richiesta in corso continuava ad assegnare le attività come quando era partita.",
+        "Se il passaggio che imposta una variabile era già stato completato, il valore si ricava da ciò che la richiesta ha registrato, per esempio chi l'ha compilato.",
+        "Le attività già aperte restano a chi le ha. Per cambiarle si usa «Riassegna», oppure si riporta la richiesta al passaggio precedente.",
+    ]),
+    ("1.17.0", "30 dicembre 2026", [
+        "Ogni modulo può memorizzare delle variabili, che prendono il valore da sole quando viene inviato: un valore fisso, un campo già compilato, la persona che ha compilato con id, nome, cognome ed email, la data e l'ora. Si definiscono in Progettazione, «Moduli», nelle impostazioni dell'attività.",
+        "Un'attività si può assegnare alla persona memorizzata in una variabile, per esempio per ridarla a chi ha svolto un passaggio precedente. La persona si riconosce dal suo id: se cambia nome non succede niente.",
+        "Se la variabile è vuota o l'utente non è più attivo, l'attività va all'amministratore: la trova nella Dashboard, sotto «Da assegnare», con il motivo.",
+        "Le variabili si usano nei bivi, nei documenti, nelle email, nei campi calcolati e nelle Tabelle. Valgono per le richieste avviate dopo la pubblicazione del processo.",
+        "Tra le attività «Da assegnare» compaiono anche quelle affidate a una persona che nel frattempo è stata disattivata.",
+    ]),
     ("1.16.0", "29 dicembre 2026", [
         "Anche l'ambiente di prova si apre dai PC della rete: segue le stesse scelte dell'ambiente effettivo per chi può entrare, nomi e certificato, anche se lo avvii con prova.bat. I dati restano separati e in alto in ogni pagina c'è scritto «Ambiente di prova».",
         "Attenzione: se il programma è già aperto alla rete, dopo l'aggiornamento lo è anche l'ambiente di prova quando lo avvii. Ci entra chiunque, perché la password è scritta nella pagina di accesso: non metterci dati veri.",

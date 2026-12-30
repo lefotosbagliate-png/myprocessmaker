@@ -50,7 +50,7 @@ export class Documenti {
     const parametri = new Set(this.moduli.moduli.parametri.map((p) => p.nome));
     const campi = this.moduli.campi(true).filter((c) => !parametri.has(c.nome));
     const attivita = this.disegno.attivita().map((a) => ({ nome: a.nome, aperto: true, voci: [
-      ...campi.filter((c) => c.codice === a.id).map((c) => [`campo:${c.nome}`, c.etichetta]),
+      ...campi.filter((c) => c.codice === a.id).map((c) => [`campo:${c.nome}`, c.variabile ? t("{etichetta} (variabile)", { etichetta: c.etichetta }) : c.etichetta]),
       ...Object.entries(SVOLTA).map(([k, v]) => [`attivita:${a.id}:${k}`, `${a.nome}: ${v}`])] }));
     gruppi.splice(2, 0, ...attivita);
     if (parametri.size) gruppi.push({ nome: t("Valori da impostare"), voci: this.moduli.moduli.parametri.map((p) => [`valore:${p.nome}`, p.etichetta]) });

@@ -25,8 +25,9 @@ from django.db import close_old_connections, transaction
 from django.utils import timezone
 from django.utils.html import escape
 
-from .definizione import indirizzo_valido
-from .formati import ValoreTabella
+from . import variabili
+from .definizione import indirizzo_valido, voci_dati
+from .formati import ValoreTabella, nome_persona
 from .lingue import in_lingua, t
 from .models import AccountPosta, Email
 from .stampa import valori_richiesta
@@ -366,7 +367,7 @@ def _nome(persona):
 
 def _destinatari(email, richiesta, dati, attivita, incaricati):
     """Elenco di (persona, indirizzo, nome, problema). Le persone senza indirizzo restano nel registro, con il motivo."""
-    persone, altri = [], []
+    persone, altri, voci = [], [], voci_dati(richiesta.moduli)
     for a in email["a"]:
         tipo, _, resto = a.partition(":")
         if tipo == "richiedente":
@@ -382,6 +383,12 @@ def _destinatari(email, richiesta, dati, attivita, incaricati):
             persone += trovate
             if not trovate:
                 altri.append((None, "", t("ruolo {resto}", resto=resto), t("Nessuna persona attiva ha questo ruolo.")))
+        elif tipo == "campo" and voci.get(resto, {}).get("tipo") == "persona":
+            persona = variabili.persona(dati.get(resto))
+            if persona and persona.is_active:
+                persone.append(persona)
+            elif dati.get(resto):
+                altri.append((None, "", nome_persona(dati[resto]), t("Questa persona non è più un utente attivo.")))
         else:
             indirizzo = str(dati.get(resto) or "").strip() if tipo == "campo" else a
             if indirizzo:  # un campo lasciato vuoto non è un errore

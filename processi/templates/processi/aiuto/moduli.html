@@ -22,5 +22,19 @@
 <tr><td>Un testo unito</td><td><code>nome + " " + cognome</code></td></tr>
 </tbody></table>
 <p>Una formula può usare i campi dello stesso modulo, i dati delle attività precedenti, i totali delle tabelle e i valori da impostare. In una colonna di tabella può usare solo le altre colonne della stessa riga. Un campo vuoto vale zero; se manca una data, o si divide per zero, il risultato resta vuoto.</p>
+<h3>Variabili</h3>
+<p>Una variabile è un dato che si memorizza da solo quando il modulo viene inviato. Chi compila non la vede nel modulo; dopo resta nella richiesta e la usano le attività successive.</p>
+<ol>
+<li>Scegli l'attività a sinistra e premi «Aggiungi una variabile».</li>
+<li>Dalle un nome, per esempio «Chi ha verificato».</li>
+<li>In «Valore da memorizzare» scegli un valore fisso, chi compila il modulo (la persona, il suo id, il nome utente, il nome, il cognome, l'email), la data e l'ora di invio, oppure un campo di questo modulo o di uno precedente.</li>
+</ol>
+<p>Le variabili si trovano poi nelle condizioni dei bivi, tra i dati di documenti ed email, nelle formule delle attività successive e tra i campi delle Tabelle. La stessa variabile può essere impostata in più attività: vale l'ultimo valore. Nella pagina di ogni richiesta, «Variabili memorizzate» mostra quelle che ha.</p>
+<p>Se l'amministratore corregge un campo, la variabile che lo ricopia si aggiorna. Se riporta indietro la richiesta, tornano i valori di prima.</p>
+<h3>Assegnare un'attività a una variabile</h3>
+<p>Serve per ridare un passaggio a chi ne ha svolto uno precedente. Nella prima attività aggiungi una variabile con valore «La persona (utente)». Nell'attività da assegnare, in «Chi la svolge», scegli «La persona in una variabile» e poi la variabile. L'attività arriva direttamente a quella persona, anche se non ha il ruolo della corsia. La persona si riconosce dal suo id, quindi può anche cambiare nome.</p>
+<p>Se la variabile è vuota, se l'utente non è più attivo o se le regole del processo lo escludono, l'attività va agli amministratori: la trovano nella Dashboard, sotto «Da assegnare», e scelgono loro la persona.</p>
+<h3>Se la richiesta è già avviata</h3>
+<p>Dopo la pubblicazione, variabili e «Chi la svolge» valgono anche per le richieste in corso, dalla prossima attività che si apre. Se il passaggio che imposta la variabile era già stato completato, il valore si ricava da ciò che la richiesta ha registrato: chi l'ha compilato, quando e con quali dati. Le attività già aperte restano a chi le ha: per spostarle c'è «Riassegna», oppure «Riporta qui» sul passaggio precedente.</p>
 <h3>Chi svolge l'attività</h3>
-<p>Nelle impostazioni dell'attività scegli se spetta a chi ha il ruolo della corsia o a chi ha avviato la richiesta, chi non può svolgerla, quali dati già inseriti mostrare e quali si possono correggere. Se si corregge un dato, i campi calcolati che ne dipendono si aggiornano da soli.</p>
+<p>Nelle impostazioni dell'attività scegli se spetta a chi ha il ruolo della corsia, a chi ha avviato la richiesta o alla persona in una variabile, chi non può svolgerla, quali dati già inseriti mostrare e quali si possono correggere. Se si corregge un dato, i campi calcolati che ne dipendono si aggiornano da soli.</p>

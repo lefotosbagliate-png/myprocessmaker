@@ -113,6 +113,7 @@ La guida completa è in [LEGGIMI.md](LEGGIMI.md): copie, posta, aggiornamenti, c
 - **Dashboard:** prima le attività da svolgere, poi i collegamenti rapidi secondo il ruolo e i grafici cliccabili, fra cui le richieste per stato e per procedura.
 - **Editor dei processi:** disegno BPMN con corsie, attività e bivi. Le modifiche restano in bozza finché non si pubblicano.
 - **Editor dei moduli:** testi, date, importi, scelte, tabelle con righe, campi calcolati, liste e allegati multipli.
+- **Variabili:** ogni modulo può memorizzare dei valori quando viene inviato, per esempio chi l'ha compilato e quando. Un'attività successiva si può assegnare a quella stessa persona.
 - **A che punto è:** ogni richiesta mostra il disegno del processo, con i passaggi fatti e il punto in cui si trova adesso.
 - **Documenti:** stampa unione con i dati della richiesta, in PDF e in Word, anche partendo da un file HTML.
 - **Email:** avvisi automatici, con qualunque server SMTP.
@@ -132,6 +133,10 @@ La guida completa è in [LEGGIMI.md](LEGGIMI.md): copie, posta, aggiornamenti, c
 
 ![L'editor dei moduli](docs/immagini/editor_moduli.png)
 
+Un'attività assegnata alla persona memorizzata in una variabile:
+
+![Le impostazioni dell'attività, con «Chi la svolge» su una variabile](docs/immagini/variabili.png)
+
 ### Tabelle da esportare in Excel
 
 ![Le richieste di acquisto in una tabella](docs/immagini/tabelle.png)
@@ -142,7 +147,7 @@ La guida completa è in [LEGGIMI.md](LEGGIMI.md): copie, posta, aggiornamenti, c
 
 ## Stato del progetto
 
-La versione attuale è la 1.16.0. Le novità di ogni versione sono in [CHANGELOG.it.md](CHANGELOG.it.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite: se lì qualcosa non funziona, apri una [segnalazione](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
+La versione attuale è la 1.17.1. Le novità di ogni versione sono in [CHANGELOG.it.md](CHANGELOG.it.md). Le prove automatiche passano su Linux, con SQLite e PostgreSQL. Su Windows non sono ancora state eseguite: se lì qualcosa non funziona, apri una [segnalazione](https://github.com/lefotosbagliate-png/myprocessmaker/issues).
 
 ## Sviluppo
 

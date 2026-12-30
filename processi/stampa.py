@@ -21,7 +21,7 @@ from reportlab.platypus import (
     HRFlowable, Image, ListFlowable, ListItem, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
-from .definizione import totali
+from .definizione import totali, voci_dati
 from .formati import ValoreTabella, breve, con_valuta, giorno, leggi_tabella, leggibile, ora
 from .lingue import t
 from .models import ImmagineDocumento
@@ -77,6 +77,9 @@ def valori_richiesta(richiesta, dati, fino_a=None):
                 leggi_tabella(voce, valore) if voce["tipo"] == "tabella" else leggibile(voce, valore))
             for totale in totali(voce):
                 valori[f"campo:{totale['nome']}"] = leggibile(totale, dati.get(totale["nome"]))
+    for nome, voce in voci_dati(moduli).items():
+        if voce.get("variabile"):
+            valori[f"campo:{nome}"] = leggibile(voce, dati.get(nome))
     # In ordine di completamento: se un'attività è stata ripetuta vale l'ultima volta.
     fatte = richiesta.attivita.exclude(completata_il=None).filter(superata_da=None)
     for fatta in (fatte.filter(completata_il__lte=fino_a) if fino_a else fatte).select_related("completata_da").order_by("completata_il"):

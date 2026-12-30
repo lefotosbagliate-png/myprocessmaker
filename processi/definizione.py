@@ -8,6 +8,7 @@ un file caricato non può eseguire codice.
 import ast
 import keyword
 from dataclasses import dataclass
+from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
@@ -18,6 +19,7 @@ from SpiffWorkflow.bpmn.workflow import BpmnWorkflow
 from SpiffWorkflow.util.task import TaskState
 
 from . import formule
+from . import variabili as memoria
 from .lingue import UNITA, t
 
 BPMN = "{http://www.omg.org/spec/BPMN/20100524/MODEL}"
@@ -45,6 +47,7 @@ TIPI_PARAMETRO = {"testo", "numero", "importo"}
 CHIAVI_ATTIVITA = {
     "campi", "al_richiedente", "non_richiedente", "diverso_da", "annullabile", "ripropone", "campo_esito",
     "istruzioni", "pulsante", "dati_visibili", "modificabili", "larghezza",
+    "variabili", "assegnata_a_variabile",
 }
 CORREGGIBILI = set(TIPI_DATO) - ALLEGATI  # un allegato si aggiunge, non si corregge
 DATI_FISSI = {
@@ -197,6 +200,7 @@ def esamina(xml, moduli):
     _controlla_percorsi(nodi, flussi)
     _controlla_condizioni(nodi, flussi, moduli, variabili)
     _controlla_dati_delle_formule(nodi, flussi, moduli, variabili)
+    _controlla_assegnazioni(flussi, moduli)
     try:
         flusso = BpmnWorkflow(_specifica(codice, radice))
         flusso.do_engine_steps()
@@ -207,6 +211,9 @@ def esamina(xml, moduli):
         _errore(t("Il processo non parte: {errore}", errore=errore))
     if len(prime) != 1:
         _errore(t("Il processo deve iniziare con una sola attività."))
+    prima = prime[0].task_spec.bpmn_id
+    if "assegnata_a_variabile" in moduli.get("attivita", {}).get(prima, {}):
+        _errore(t("La prima attività non può essere assegnata a una variabile: nessuna ha ancora un valore."), prima)
     return Esame(codice, list(dict.fromkeys(corsie[c.get("id")] for c in compiti)), prime[0].task_spec.lane)
 
 
@@ -277,18 +284,19 @@ def _controlla_condizioni(nodi, flussi, moduli, variabili):
                 continue
             if not testo:
                 _errore(t("Una freccia del bivio «{nodo}» non ha una condizione.", nodo=_nome(nodo)), freccia.get("id"))
-            _controlla_tipi(testo, freccia.get("id"), variabili, noti[origine])
+            _controlla_tipi(testo, freccia.get("id"), variabili, noti[origine][1])
 
 
 def _campi_noti(nodi, flussi, moduli, variabili):
-    """Per ogni nodo, i campi certamente compilati quando il processo ci arriva."""
+    """Per ogni nodo, i dati che ci sono di certo quando il processo ci arriva e quelli che ci sono quando lo lascia."""
     precedenti = {i: [] for i in nodi}
     for flusso in flussi:
         precedenti[flusso.get("targetRef")].append(flusso.get("sourceRef"))
     parametri = {p["nome"] for p in moduli.get("parametri", [])}
-    propri = {i: {v["nome"] for c in moduli.get("attivita", {}).get(i, {}).get("campi", []) for v in (c, *totali(c))}
-              for i in nodi}
-    noti = {i: set(variabili) for i in nodi}
+    schede = {i: moduli.get("attivita", {}).get(i, {}) for i in nodi}
+    propri = {i: {v["nome"] for c in s.get("campi", []) for v in (c, *totali(c))} | {v["nome"] for v in s.get("variabili", [])}
+              for i, s in schede.items()}
+    prima, noti = {}, {i: set(variabili) for i in nodi}
     cambiato = True
     while cambiato:
         cambiato = False
@@ -300,10 +308,11 @@ def _campi_noti(nodi, flussi, moduli, variabili):
                 insieme = set.union(*arrivi)
             else:
                 insieme = set.intersection(*arrivi)
+            prima[i] = insieme
             insieme = (insieme | propri[i]) & set(variabili)
             if insieme != noti[i]:
                 noti[i], cambiato = insieme, True
-    return noti
+    return {i: (prima[i], noti[i]) for i in nodi}
 
 
 def _controlla_tipi(testo, flusso, variabili, noti):
@@ -372,15 +381,52 @@ def controlla_moduli(moduli, compiti):
         for nome, sempre in controlla_formule(scheda, voci, codice).items():
             altri = [c for s in attivita.values() for c in s.get("campi", []) if c["nome"] == nome and "formula" not in c]
             variabili[nome].obbligatorio = sempre and all(c.get("obbligatorio") for c in altri)
+    _controlla_variabili_del_processo(attivita, voci, variabili)
     return variabili
+
+
+def _controlla_variabili_del_processo(attivita, voci, variabili):
+    """Aggiunge a `variabili` quelle definite nei moduli. Più attività possono impostare la stessa: vale l'ultimo valore."""
+    dati, nuove = dict(variabili), {}
+    for codice, scheda in attivita.items():
+        for variabile in scheda.get("variabili", []):
+            nome, etichetta, da = variabile["nome"], variabile["etichetta"], memoria.campo(variabile)
+            if nome in dati:
+                _errore(t("Il nome {nome} è già usato per un altro tipo di dato.", nome=nome), codice)
+            if da is not None and da not in dati:
+                _errore(t("La variabile «{etichetta}» prende il valore da un campo che non c'è più.", etichetta=etichetta), codice)
+            voce = memoria.voce(variabile, voci)
+            if voce["tipo"] == "tabella":
+                _errore(t("La variabile «{etichetta}» non può contenere una tabella: usa il totale di una sua colonna.", etichetta=etichetta), codice)
+            sempre = dati[da].obbligatorio if da is not None else voce["obbligatorio"]
+            campo, altra = Campo(voce["tipo"], sempre, dati[da].scelte if da is not None else ()), nuove.get(nome)
+            if altra:
+                if altra.tipo != campo.tipo:
+                    _errore(t("La variabile «{etichetta}» è impostata in più attività con valori di tipo diverso.", etichetta=etichetta), codice)
+                campo = Campo(campo.tipo, campo.obbligatorio and altra.obbligatorio, campo.scelte + altra.scelte)
+            nuove[nome] = campo
+    variabili |= nuove
 
 
 def voci_dati(moduli):
     """Tutti i dati di un processo per nome: campi, totali delle tabelle e valori da impostare."""
     voci = {p["nome"]: p for p in moduli.get("parametri", [])}
-    for scheda in moduli.get("attivita", {}).values():
+    schede = moduli.get("attivita", {}).values()
+    for scheda in schede:
         voci |= _voci_scheda(scheda)
-    return voci
+    nuove = {}
+    for variabile in (v for s in schede for v in s.get("variabili", [])):
+        voce = memoria.voce(variabile, voci)
+        altra = nuove.setdefault(voce["nome"], voce)
+        if altra is not voce and "scelte" in altra and "scelte" in voce:
+            altra["scelte"] = altra["scelte"] + [s for s in voce["scelte"] if s not in altra["scelte"]]
+        altra["obbligatorio"] = bool(altra.get("obbligatorio") and voce.get("obbligatorio"))
+    return nuove | voci
+
+
+def variabili_di_persone(moduli):
+    """I nomi delle variabili che contengono un utente: a loro si può assegnare un'attività."""
+    return {v["nome"] for s in moduli.get("attivita", {}).values() for v in s.get("variabili", []) if v["origine"] in memoria.DI_PERSONE}
 
 
 def _voci_scheda(scheda):
@@ -427,12 +473,41 @@ def _controlla_ordine(voce, dopo, codice):
 
 
 def _controlla_dati_delle_formule(nodi, flussi, moduli, variabili):
-    """Una formula può usare i dati di altre attività solo se a quel punto ci sono di sicuro."""
+    """Una formula o una variabile può usare i dati di altre attività solo se a quel punto ci sono di sicuro."""
     noti = _campi_noti(nodi, flussi, moduli, variabili)
     for codice, scheda in moduli.get("attivita", {}).items():
+        # Le variabili di questa attività si impostano all'invio: mentre si compila non ci sono ancora.
+        prima, propri = noti[codice][0], set(_voci_scheda(scheda))
+        for variabile in scheda.get("variabili", []):
+            if (da := memoria.campo(variabile)) is not None and da not in prima | propri:
+                _errore(t("La variabile «{etichetta}» usa un dato che a quel punto può non esserci ancora: {da}.", etichetta=variabile["etichetta"], da=da), codice)
         for campo in scheda.get("campi", []):
-            if mancano := formule.nomi(campo.get("formula", "")) - noti[codice]:
+            if mancano := formule.nomi(campo.get("formula", "")) - prima - propri:
                 _errore(t("Il campo calcolato «{etichetta}» usa dati che a quel punto possono non esserci ancora: {mancano}.", etichetta=campo['etichetta'], mancano=', '.join(sorted(mancano))), codice)
+
+
+def _controlla_assegnazioni(flussi, moduli):
+    """Un'attività si può assegnare a una variabile che contiene una persona, se un'attività precedente la imposta.
+
+    Che poi abbia sempre un valore non è richiesto: se è vuota, l'attività la assegna l'amministratore.
+    """
+    schede, persone, precedenti = moduli.get("attivita", {}), variabili_di_persone(moduli), {}
+    for flusso in flussi:
+        precedenti.setdefault(flusso.get("targetRef"), []).append(flusso.get("sourceRef"))
+    for codice, scheda in schede.items():
+        if "assegnata_a_variabile" not in scheda:
+            continue
+        nome = scheda["assegnata_a_variabile"]
+        if nome not in persone:
+            _errore(t("Scegli la variabile con la persona a cui assegnare l'attività."), codice)
+        viste, da_vedere = set(), list(precedenti.get(codice, []))
+        while da_vedere:
+            nodo = da_vedere.pop()
+            if nodo not in viste:
+                viste.add(nodo)
+                da_vedere += precedenti.get(nodo, [])
+        if not any(v["nome"] == nome for c in viste for v in schede.get(c, {}).get("variabili", [])):
+            _errore(t("Nessuna attività precedente imposta la variabile a cui questa è assegnata."), codice)
 
 
 def elenchi_usati(moduli):
@@ -460,7 +535,42 @@ def controlla_scheda(scheda, codice=None):
         _controlla_campo(codice, campo, propri, nomi)
     if scheda.get("campo_esito") and getattr(propri.get(scheda["campo_esito"]), "tipo", None) != "scelta":
         _errore(t("Il campo che dà l'esito deve essere una scelta di questo modulo."), codice)
+    _controlla_variabili(scheda.get("variabili", []), codice)
+    if "assegnata_a_variabile" in scheda and (not isinstance(scheda["assegnata_a_variabile"], str) or scheda.get("al_richiedente")):
+        _errore(t("Scegli la variabile con la persona a cui assegnare l'attività."), codice)
     return {n: c for n, c in propri.items() if c.tipo not in ALLEGATI}
+
+
+def _controlla_variabili(variabili, codice):
+    if not isinstance(variabili, list):
+        _errore(t("Le variabili del modulo devono essere un elenco."), codice)
+    nomi = set()
+    for variabile in variabili:
+        chiavi = {"nome", "etichetta", "origine"} | ({"tipo", "valore"} if isinstance(variabile, dict) and variabile.get("origine") == "valore" else set())
+        if not isinstance(variabile, dict) or set(variabile) != chiavi:
+            _errore(t("Una variabile del modulo ha voci mancanti o sconosciute."), codice)
+        nome, etichetta, origine = variabile["nome"], variabile["etichetta"], variabile["origine"]
+        _controlla_nome(nome, codice)
+        _controlla_testo(etichetta, t("Una variabile non ha un nome."), codice)
+        if nome in nomi:
+            _errore(t("La variabile «{etichetta}» è ripetuta nella stessa attività.", etichetta=etichetta), codice)
+        nomi.add(nome)
+        if origine == "valore":
+            if not _valore_fisso(variabile["tipo"], variabile["valore"]):
+                _errore(t("Il valore della variabile «{etichetta}» non corrisponde al tipo.", etichetta=etichetta), codice)
+        elif not isinstance(origine, str) or origine not in memoria.SISTEMA and not (origine.startswith("campo:") and origine != "campo:"):
+            _errore(t("Scegli da dove la variabile «{etichetta}» prende il valore.", etichetta=etichetta), codice)
+
+
+def _valore_fisso(tipo, valore):
+    if not isinstance(tipo, str) or tipo not in memoria.TIPI_FISSI or type(valore) is not memoria.TIPI_FISSI[tipo]:
+        return False
+    if tipo == "data":
+        try:
+            date.fromisoformat(valore)
+        except ValueError:
+            return False
+    return len(valore) <= 5000 if isinstance(valore, str) else abs(valore) < formule.MASSIMO
 
 
 def _controlla_nome(nome, codice=None):
@@ -684,7 +794,7 @@ def _destinatario_valido(a, variabili, compiti, quando):
         case "ruolo":
             return bool(resto.strip())
         case "campo":
-            return resto in variabili and variabili[resto].tipo in ("email", "testo")
+            return resto in variabili and variabili[resto].tipo in ("email", "testo", "persona")
     return indirizzo_valido(a)
 
 

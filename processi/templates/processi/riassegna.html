@@ -1,13 +1,13 @@
 {% extends "base.html" %}{% load processi_tag %}
-{% block titolo %}Riassegna «{{ attivita.nome }}»{% endblock %}
+{% block titolo %}{% if da_assegnare %}Assegna{% else %}Riassegna{% endif %} «{{ attivita.nome }}»{% endblock %}
 {% block contenuto %}
 <p><a href="{{ richiesta.get_absolute_url }}">{{ richiesta }}</a></p>
-<h1>Riassegna «{{ attivita.nome }}»</h1>
+<h1>{% if da_assegnare %}Assegna{% else %}Riassegna{% endif %} «{{ attivita.nome }}»</h1>
 <form method="post" class="modulo" novalidate>{% csrf_token %}
-<p class="istruzioni">Adesso è in attesa di {{ prima }}.</p>
+<p class="istruzioni">{% if da_assegnare %}{{ da_assegnare }} Scegli chi deve svolgerla.{% else %}Adesso è in attesa di {{ prima }}.{% endif %}</p>
 {% if modulo.errors %}<p class="messaggio error" role="alert">Controlla i campi segnalati.</p>{% endif %}
-<div class="campo"><label for="{{ modulo.assegnata_a.id_for_label }}">Assegna a</label>{{ modulo.assegnata_a }}<p class="tenue">Può svolgerla anche chi non ha il ruolo richiesto. Vale solo per questa attività.</p>{{ modulo.assegnata_a.errors }}</div>
+<div class="campo"><label for="{{ modulo.assegnata_a.id_for_label }}">Assegna a</label>{{ modulo.assegnata_a }}<p class="tenue">{% if attivita.ruolo_id %}Può svolgerla anche chi non ha il ruolo richiesto. {% endif %}Vale solo per questa attività.</p>{{ modulo.assegnata_a.errors }}</div>
 <div class="campo"><label class="scelta">{{ modulo.forza }} Forza l'assegnazione</label><p class="tenue">Serve solo se le regole del processo la vietano, per esempio perché la persona approverebbe la propria richiesta. Resta scritto nello storico.</p></div>
-<div class="azioni"><button>Riassegna</button><a class="bottone secondario" href="{{ richiesta.get_absolute_url }}">Lascia com'è</a></div>
+<div class="azioni"><button>{% if da_assegnare %}Assegna{% else %}Riassegna{% endif %}</button><a class="bottone secondario" href="{{ richiesta.get_absolute_url }}">Lascia com'è</a></div>
 </form>
 {% endblock %}
